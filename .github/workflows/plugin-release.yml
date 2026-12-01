@@ -9,7 +9,7 @@
 #
 # 产物形态（与宿主端契约一致）：
 #   zip 根就是 <目标名>/ 子目录，内含动态库与 plugin.json，
-#   解压目标为 <程序目录>/module/
+#   解压目标为 <程序目录>/plugins/
 #
 # 需要的 secrets：
 #   PAT_PLUGIN_RELEASE    —— 插件仓库的写权限 token，用于创建 Release 与上传资产
@@ -236,8 +236,8 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           # 定位与打包都在 python 里做，避免依赖 find 的遍历顺序
-          # CMake 把插件复制到 <app 输出目录>/module/，构建树里同时还留着一份普通输出
-          # （build/Release/<目标名>.dll 或 build/<目标名>.so），只认 module/ 内的落点
+          # CMake 把插件复制到 <app 输出目录>/plugins/，构建树里同时还留着一份普通输出
+          # （build/Release/<目标名>.dll 或 build/<目标名>.so），只认 plugins/ 内的落点
           PYTHONIOENCODING=utf-8 python - <<'PY'
           import hashlib
           import json
@@ -260,20 +260,20 @@ jobs:
                   print("  " + path.as_posix())
               sys.exit(1)
 
-          # 侧车目录是 dgl_add_plugin 的既定落点 module/<目标名>/，路径最浅的一份优先
+          # 侧车目录是 dgl_add_plugin 的既定落点 plugins/<目标名>/，路径最浅的一份优先
           sidecars = sorted(
               (
                   path
                   for path in build_dir.rglob("plugin.json")
-                  if path.parent.name == target and path.parent.parent.name == "module"
+                  if path.parent.name == target and path.parent.parent.name == "plugins"
               ),
               key=lambda item: (len(item.parts), item.as_posix()),
           )
           if not sidecars:
-              fail("侧车缺失", "build 下没有 */module/" + target + "/plugin.json")
+              fail("侧车缺失", "build 下没有 */plugins/" + target + "/plugin.json")
           meta_dir = sidecars[0].parent
 
-          # 动态库可能在侧车目录内，也可能在上一级 module/ 下
+          # 动态库可能在侧车目录内，也可能在上一级 plugins/ 下
           library = None
           for candidate in (meta_dir, meta_dir.parent):
               for suffix in suffixes:
@@ -284,7 +284,7 @@ jobs:
               if library is not None:
                   break
           if library is None:
-              fail("产物缺失", "module/" + target + "/ 与 module/ 下都没有 " + target + " 的动态库")
+              fail("产物缺失", "plugins/" + target + "/ 与 plugins/ 下都没有 " + target + " 的动态库")
           print("侧车目录：" + meta_dir.as_posix())
           print("动态库：" + library.as_posix())
 
@@ -416,7 +416,7 @@ jobs:
           print("- 作者：" + str(meta.get("author", "")))
           print("- 源码提交：[" + commit + "](https://github.com/" + repo + "/commit/" + commit + ")")
           print()
-          print("安装：把 zip 解压到程序目录的 module/ 下，保持 " + target + "/ 目录名不变")
+          print("安装：把 zip 解压到程序目录的 plugins/ 下，保持 " + target + "/ 目录名不变")
           PY
           cat "$RUNNER_TEMP/notes.md"
 
@@ -514,7 +514,7 @@ jobs:
           # --source-commit 记录触发本次发布的源码提交，便于从 registry.json 溯源
           PYTHONIOENCODING=utf-8 python scripts/gen_registry.py \
             --repo "$PLUGIN_REPO" \
-            --modules-dir module \
+            --modules-dir plugins \
             --banner-dir deploy/cloudflare/public/banners \
             --banner-base-url "$BANNER_BASE_URL" \
             --source-commit "$GITHUB_SHA" \

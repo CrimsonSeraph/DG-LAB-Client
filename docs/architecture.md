@@ -13,7 +13,7 @@ DG-LAB-Client 是一个为 DG-LAB（地牢实验室）设备设计的桌面客�
 - **C++ 主程序**: 负责界面桥接、多级配置（main/system/user）、规则与规则图、波形库、日志系统与传输调度。
 - **内置 WebSocket 中转服务**: 应用自身托管 DG-LAB 中转服务（V3 端口 9999 / V4 端口 9998），由 DG-LAB APP 扫码配对，应用直接下发强度/波形/清除指令并接收回传；配对二维码由内嵌 `qrcodegen` 生成，载荷按官方终端二维码协议拼成 `https://www.dungeon-lab.com/app-download.php#DGLAB-SOCKET#ws://<局域网 IP>:<V3 端口>/<终端 ID>`（恰好两个 `#`，SOCKET 地址后不带额外路径），缺少官网下载地址或 `DGLAB-SOCKET` 标签时 APP 无法识别。`Bridge.py` / `WebSocketCore.py` 已退出 WebSocket 链路，Python 不再是宿主依赖：游戏目录查找由插件 SDK 的 `dglab_find_game_dir` 承担，`python/` 目录只留给插件自带的脚本。
 - **规则引擎**: 支持加载带占位符 `{}` 的 JSON 规则文件，动态填入参数（例如从外部数据模块接收的数值），生成最终命令。规则可指定通道（A/B）、模式（0~4）和值计算表达式（支持四则运算、括号）。
-- **数据扩展机制（插件化）**: 通过动态库插件（`plugins/`）从不同外部源获取数据——仓库自带 CS2 GSI 与战争雷霆两个插件源码，插件**独立构建与分发**（app 安装包不含插件，由 `plugin-release.yml` 单独发布，详见 [distribution.md](distribution.md)），主程序仅负责扫描 `<程序目录>/module/`、接收数值序列并按规则处理，不关心数据具体含义。
+- **数据扩展机制（插件化）**: 通过动态库插件（`plugins/`）从不同外部源获取数据——仓库自带 CS2 GSI 与战争雷霆两个插件源码，插件**独立构建与分发**（app 安装包不含插件，由 `plugin-release.yml` 单独发布，详见 [distribution.md](distribution.md)），主程序仅负责扫描 `<程序目录>/plugins/`、接收数值序列并按规则处理，不关心数据具体含义。
 
 ## 界面层与配置层
 
@@ -60,7 +60,7 @@ DG-LAB-Client/
 | 是什么 | 动态库扩展，实现 `IPlugin` 契约，由 `QLibrary` 在运行时加载 | 规则与事件引擎订阅的命名数值通道（如 `cs2`、`paw_430C`、`civet_430C`） |
 | 源码位置 | `plugins/<name>/`（各自带 `CMakeLists.txt` 与 `meta/plugin.json`） | `include/module/` 与 `src/module/`；C++20 模块迁移完成后并入 `Dglab.Module` |
 | 契约头 / 接口 | `include/plugin/`：`IPlugin.h`、`PluginHost.h`、`plugin_export.h`、`PluginMeta.h`、`PathFinder.h`、`PythonRunner.h` | `include/module/`：`ModuleValue.h`、`Module.h`、`ModuleManager.h`、`DataListener.h` |
-| 二进制形态 | `dglab_plugin_sdk` 共享库只导出 C ABI；插件动态库落在 `<程序目录>/module/`（**运行期目录改名另行提交**） | 编进宿主可执行文件（`ModuleManager` 等），没有独立二进制 |
+| 二进制形态 | `dglab_plugin_sdk` 共享库只导出 C ABI；插件动态库落在 `<程序目录>/plugins/`（运行期目录已硬切到 `plugins/`，不回退旧目录） | 编进宿主可执行文件（`ModuleManager` 等），没有独立二进制 |
 | 数值来源 | 插件只是数值的提供方之一 | 来源可以是插件，也可以是**内置蓝牙设备**：`src/device/DeviceValueBridge.cpp` 用 `ModuleManager::register_module_values` 注册 `paw_` / `civet_` 数值 |
 
 **一句话规则**：新代码里「插件」只能用 plugin 相关标识（`plugin/`、`plugins/`、`DGLAB_BUILD_PLUGINS`、`dgl_*_plugin`），「数值模块」只能用 module 相关标识（`module/`、`ModuleValue`、`ModuleManager`、`Dglab.Module`），两者不得互相借用命名。
@@ -183,7 +183,7 @@ DG-LAB-Client/
 
 **主题与令牌**: 17 套预设，默认 `classic`（DefaultConfigs、出厂 `config/user.json` 与 ThemeManager 回退值三处统一）。颜色只走 `Theme` 令牌，QML 不出现颜色字面量；令牌清单见 [theme.md](theme.md)。
 
-**插件侧车元数据**: 展示元数据放在 `<exe>/module/<dll主干名>/plugin.json`（源码侧 `plugins/<name>/meta/`，经 `dgl_add_plugin(META_DIR ...)` 部署）。展示名与模块标识分离，`IPlugin::name()` 仍是模块标识（规则引用依赖它，不得改）。
+**插件侧车元数据**: 展示元数据放在 `<exe>/plugins/<dll主干名>/plugin.json`（源码侧 `plugins/<name>/meta/`，经 `dgl_add_plugin(META_DIR ...)` 部署）。展示名与模块标识分离，`IPlugin::name()` 仍是模块标识（规则引用依赖它，不得改）。
 
 **事件模型**: 声明在侧车 `events`；触发由宿主按「已注册数值 + compare」判定；映射存 `user.json`；事件只产出数值，走向与强度由规则决定；事件不落 `enabled`（只由级联决定）；`dataType` 取 strength / percent / wave；无子选项事件用隐式子选项 id `default`。语义见 [event-mapping.md](event-mapping.md)。
 

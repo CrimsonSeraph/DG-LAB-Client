@@ -38,7 +38,7 @@ nlohmann::json DefaultConfigs::get_default_config(const std::string& config_name
                     {"file_max_mb", 5}
                 }},
                 {"module", {
-                    {"path", "./module"},
+                    {"path", "./plugins"},
                     {"scan_load", false}
                 }},
                 {"update", {

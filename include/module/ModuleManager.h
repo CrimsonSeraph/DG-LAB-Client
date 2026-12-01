@@ -141,7 +141,7 @@ public:
     int get_base_period_ms() const;
 
     // 插件管理
-    /// @brief 获取插件扫描目录（config app.module.path，默认 <程序目录>/module）
+    /// @brief 获取插件扫描目录（config app.module.path，默认 <程序目录>/plugins）
     /// @return 插件目录绝对路径
     std::string get_plugin_dir() const;
 

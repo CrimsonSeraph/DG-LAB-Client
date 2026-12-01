@@ -11,7 +11,7 @@
 
 // ExamplePlugin - 社区插件模板
 // 演示 IPlugin 接口实现、数值注册与动态库导出约定（无实际功能）；
-// 复制整个模板目录到 module/<插件名>/ 后按需改写类名与数值
+// 复制整个模板目录到 plugins/<插件名>/ 后按需改写类名与数值
 class ExamplePlugin : public IPlugin {
 public:
     // 自描述

@@ -49,7 +49,7 @@ public:
 
 private:
     // 数值与配置解析
-    /// @brief 创建数值列表（数值表与定标见 module/warthunder/README.md）
+    /// @brief 创建数值列表（数值表与定标见 plugins/warthunder/README.md）
     /// @return 数值列表
     static std::vector<ModuleValue> create_default_values();
 

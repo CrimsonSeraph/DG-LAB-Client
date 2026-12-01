@@ -451,7 +451,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.PAT_PLUGIN_RELEASE }}
         run: |
           set -euo pipefail
-          PYTHONIOENCODING=utf-8 python scripts/gen_registry.py --repo "$PLUGIN_REPO" --modules-dir module --out deploy/cloudflare/public/registry.json
+          PYTHONIOENCODING=utf-8 python scripts/gen_registry.py --repo "$PLUGIN_REPO" --modules-dir plugins --out deploy/cloudflare/public/registry.json
           python -m json.tool deploy/cloudflare/public/registry.json > /dev/null
 
       - name: 部署静态资源 Worker

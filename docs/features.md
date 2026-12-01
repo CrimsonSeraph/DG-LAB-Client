@@ -50,7 +50,7 @@
 - **调度机制**: 以所有数值中最短的查询周期为基准周期（最小 250ms），每经过一个基准周期查询一次；周期为基准周期整数倍的数值按对应倍率间隔查询（如基准 250ms 时，500ms 的数值每 2 次查询一次，2s 的数值每 8 次查询一次），周期设置变化时自动重建调度器。
 - **数据源**: 未设置数据源时数值保持“未获取”状态（「数值」页签显示「暂无」），不产生模拟数值；通过 `ModuleManager::instance().set_data_source(callback)` 接入真实数据（如 CS2 GSI）后开始取值。规则中引用无数据的数值视为空值，忽略该次计算。
 - **通用数据接收器 (DataListener)**: 负责统一接收外部推送的数据。单实例监听单个端口（支持 TCP HTTP POST 与 UDP 数据报两种协议），解析为 JSON 后按数据包携带的来源标识分发：数据包信封格式为 `{"source": "<模块名>", "type": "<信息类型>", "data": {...}}`，无信封字段时回退到监听器配置的默认来源（如 CS2 GSI 数据默认来源 `CS2 GSI`、类型 `gsi`）。各模块通过 `register_handler(source, type, callback)` 注册处理器，即可共享同一端口或多端口并行接收。
-- **插件加载**: `ModuleManager` 启动时扫描插件目录（默认 `<程序目录>/module/`，可由 `app.module.path` 更改），扫描到的插件默认**不立即加载**，插件中心卡片显示为「未启用」；`app.module.scan_load` 设为 `true` 时扫描即加载（调试用）。插件加载流程：`QLibrary` 动态加载 → `get_plugin_api_version` 版本校验 → 依赖校验（`dependencies()` 需已加载）→ `create_plugin` 创建实例 → 注入日志回调与宿主上下文 → `initialize()`（插件在此通过 `IPluginHost` 注册数值与数据处理器）。加载失败时记录失败原因，插件中心卡片显示「加载失败」。
+- **插件加载**: `ModuleManager` 启动时扫描插件目录（默认 `<程序目录>/plugins/`，可由 `app.module.path` 更改），扫描到的插件默认**不立即加载**，插件中心卡片显示为「未启用」；`app.module.scan_load` 设为 `true` 时扫描即加载（调试用）。插件加载流程：`QLibrary` 动态加载 → `get_plugin_api_version` 版本校验 → 依赖校验（`dependencies()` 需已加载）→ `create_plugin` 创建实例 → 注入日志回调与宿主上下文 → `initialize()`（插件在此通过 `IPluginHost` 注册数值与数据处理器）。加载失败时记录失败原因，插件中心卡片显示「加载失败」。
 
 ### Python 脚本（可选）
 

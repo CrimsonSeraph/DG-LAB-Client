@@ -2,13 +2,13 @@
 
 本目录存放 **动态库插件** 的源码。插件是符合 `IPlugin` 接口的动态库模块，由主程序（`ModuleManager`）在启动时扫描并动态加载/卸载，实现数值模块的热插拔扩展，无需重新编译主程序。
 
-> 运行时扫描目录为 **可执行文件旁的 `module/` 目录**（不是本源码目录）；构建后插件 DLL 由 CMake `POST_BUILD` 自动复制到该目录。扫描路径可通过 `config/main.json` 的 `app.module.path` 更改。
+> 运行时扫描目录为 **可执行文件旁的 `plugins/` 目录**（不是本源码目录）；构建后插件 DLL 由 CMake `POST_BUILD` 自动复制到该目录。扫描路径可通过 `config/main.json` 的 `app.module.path` 更改。
 
 ## 构建与分发
 
 - **每个插件自带 `CMakeLists.txt`**（`plugins/warthunder/CMakeLists.txt`、`plugins/gsi/CMakeLists.txt`）：在自己的目录里调用 `dgl_add_plugin`，宿主侧的公共源码与头文件由 `dgl_add_plugin` 以工程根目录为基准补上。
-- **默认不参与 app 构建**：根 `CMakeLists.txt` 的 `option(DGLAB_BUILD_PLUGINS ... OFF)` 为 OFF 时根本不进 `plugins/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的安装目录与安装包里没有 `module/`。「安装包不含插件」是既定契约，三个 app 构建工作流都对它做反向断言。
-- **本地调试插件**：配置时加 `-DDGLAB_BUILD_PLUGINS=ON`，根脚本扫描 `plugins/*/CMakeLists.txt` 并 `add_subdirectory`，构建后插件动态库与侧车落到 `<输出目录>/module/`，宿主启动即可扫描到。
+- **默认不参与 app 构建**：根 `CMakeLists.txt` 的 `option(DGLAB_BUILD_PLUGINS ... OFF)` 为 OFF 时根本不进 `plugins/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的安装目录与安装包里没有 `plugins/`。「安装包不含插件」是既定契约，三个 app 构建工作流都对它做反向断言。
+- **本地调试插件**：配置时加 `-DDGLAB_BUILD_PLUGINS=ON`，根脚本扫描 `plugins/*/CMakeLists.txt` 并 `add_subdirectory`，构建后插件动态库与侧车落到 `<输出目录>/plugins/`，宿主启动即可扫描到。
 - **发布**：插件版本由 `.github/workflows/plugin-release.yml` 单独构建与发布（该工作流配置时同样打开 `DGLAB_BUILD_PLUGINS=ON`），产物是插件仓库 Release 上的 `<插件>-<版本>-<平台>.zip`，不经过 app 安装包。两条发布线的分工见 [../docs/distribution.md](../docs/distribution.md)。
 
 ## 目录结构
@@ -50,7 +50,7 @@ plugins/
 
 ## 展示元数据侧车（plugin.json）
 
-模块页的名称、作者、简介、头图、版本与标签来自侧车 `plugin.json`，源码侧固定放在 `plugins/<插件名>/meta/plugin.json`，部署后位于 `<exe>/module/<目标名>/plugin.json`（宿主按动态库主干名定位该目录）。字段全部可选，缺失或 JSON 损坏时回退到既有展示名称。
+模块页的名称、作者、简介、头图、版本与标签来自侧车 `plugin.json`，源码侧固定放在 `plugins/<插件名>/meta/plugin.json`，部署后位于 `<exe>/plugins/<目标名>/plugin.json`（宿主按动态库主干名定位该目录）。字段全部可选，缺失或 JSON 损坏时回退到既有展示名称。
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -74,9 +74,9 @@ dgl_add_plugin(dgl_warthunder_plugin
 )
 ```
 
-`dgl_add_plugin` 用 `copy_directory` 把 `META_DIR` 的内容整体复制到 `<exe>/module/<目标名>/`；若把插件源码目录当作 `META_DIR`，源码会被一起复制进部署目录。`META_DIR` 可写多个目录，未指定时只复制动态库。
+`dgl_add_plugin` 用 `copy_directory` 把 `META_DIR` 的内容整体复制到 `<exe>/plugins/<目标名>/`；若把插件源码目录当作 `META_DIR`，源码会被一起复制进部署目录。`META_DIR` 可写多个目录，未指定时只复制动态库。
 
-头图有两种来源。侧车同目录的普通图片文件放进 `plugins/<插件名>/meta/` 就会随整目录一起部署到 `<exe>/module/<目标名>/`（`copy_directory` 复制的是目录内容，不只 `plugin.json`），侧车只写文件名，宿主用 `image://modulebanner/<插件文件名>/<banner>` 读取；或者侧车写绝对 http(s) URL，宿主直接把 URL 当 `Image.source` 联网加载，不经过该提供器。文件缺失、不是图片、`banner` 里带路径分隔符或 URL 不是 http(s) 时按无图处理（插件卡与详情页都保持空态）。
+头图有两种来源。侧车同目录的普通图片文件放进 `plugins/<插件名>/meta/` 就会随整目录一起部署到 `<exe>/plugins/<目标名>/`（`copy_directory` 复制的是目录内容，不只 `plugin.json`），侧车只写文件名，宿主用 `image://modulebanner/<插件文件名>/<banner>` 读取；或者侧车写绝对 http(s) URL，宿主直接把 URL 当 `Image.source` 联网加载，不经过该提供器。文件缺失、不是图片、`banner` 里带路径分隔符或 URL 不是 http(s) 时按无图处理（插件卡与详情页都保持空态）。
 
 本仓库不自带第三方游戏封面：CS2 与战争雷霆的头图由 [DG-LAB-Client-Plugin](https://github.com/CrimsonSeraph/DG-LAB-Client-Plugin) 仓库的 `banners/` 分发，侧车只写 URL；版权归属见 [../assets/banners/NOTICE.md](../assets/banners/NOTICE.md)。
 

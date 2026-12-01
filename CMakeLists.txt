@@ -840,7 +840,7 @@ endif()
 
 # 插件
 # 每个插件自带 plugins/<插件>/CMakeLists.txt，由这里统一扫描后加入；关闭时完全不进
-# plugins/ 子目录，插件的 install 规则也就不存在，安装包里自然没有 module/
+# plugins/ 子目录，插件的 install 规则也就不存在，安装包里自然没有 plugins/
 if(DGLAB_BUILD_PLUGINS)
 	# CONFIGURE_DEPENDS：新增或删除插件目录后重新配置会自动跟进，不必改本文件
 	file(GLOB _dglab_plugin_cmake_files CONFIGURE_DEPENDS

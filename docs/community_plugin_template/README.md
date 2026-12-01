@@ -88,18 +88,18 @@ target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 ## 构建与部署
 
 1. 配置时加 `-DDGLAB_BUILD_PLUGINS=ON` 并构建（插件默认不参与 app 构建）。
-2. 构建后 `dgl_add_plugin` 的 `POST_BUILD` 步骤把动态库复制到 `<构建目录>/module/`，并把 `META_DIR` 内容整体复制到 `<构建目录>/module/<目标名>/`。
-3. 打开该开关时安装规则 `dgl_install_plugins()` 也会把同样的布局装到 `<安装目录>/module/` 与 `<安装目录>/module/<目标名>/`；关闭时安装包里没有 `module/`。
+2. 构建后 `dgl_add_plugin` 的 `POST_BUILD` 步骤把动态库复制到 `<构建目录>/plugins/`，并把 `META_DIR` 内容整体复制到 `<构建目录>/plugins/<目标名>/`。
+3. 打开该开关时安装规则 `dgl_install_plugins()` 也会把同样的布局装到 `<安装目录>/plugins/` 与 `<安装目录>/plugins/<目标名>/`；关闭时安装包里没有 `plugins/`。
 4. 启动主程序，在模块页点击「启用」加载插件。
 
 ## META_DIR 必须指向侧车子目录
 
 `dgl_add_plugin` 用 `copy_directory` 把 `META_DIR` 的内容整体搬到 `<目标名>/` 下，因此：
 
-- 正确：`META_DIR meta`（相对插件自身目录）→ 部署为 `<exe>/module/dgl_my_plugin/plugin.json`。
+- 正确：`META_DIR meta`（相对插件自身目录）→ 部署为 `<exe>/plugins/dgl_my_plugin/plugin.json`。
 - 错误：`META_DIR .` → 插件源码目录被整份复制进部署目录，源码混入安装包。
 
-宿主按「动态库主干名」定位侧车：`<exe>/module/<动态库主干名>/plugin.json`。`dgl_add_plugin` 已把主干名固定为等于目标名（`PREFIX ""`，无 `lib` 前缀），所以目录名就是 `dgl_my_plugin`。
+宿主按「动态库主干名」定位侧车：`<exe>/plugins/<动态库主干名>/plugin.json`。`dgl_add_plugin` 已把主干名固定为等于目标名（`PREFIX ""`，无 `lib` 前缀），所以目录名就是 `dgl_my_plugin`。
 
 ## 调用插件 SDK 与运行自带脚本
 
@@ -128,7 +128,7 @@ if (code == DGLAB_FIND_FOUND) {
 
 ### 运行自带的 Python 脚本
 
-脚本放 `meta/python/` 下，构建后随 `META_DIR` 落到 `<exe>/module/<目标名>/python/`，运行时由 SDK 拉起宿主配置里的解释器：
+脚本放 `meta/python/` 下，构建后随 `META_DIR` 落到 `<exe>/plugins/<目标名>/python/`，运行时由 SDK 拉起宿主配置里的解释器：
 
 ```cpp
 #include "PluginHost.h"
@@ -142,7 +142,7 @@ if (code == DGLAB_FIND_FOUND) {
 std::string MyPlugin::run_script() {
     const std::string interpreter = host_->get_config_value("python.path", "python");
     const QString script_path = QCoreApplication::applicationDirPath() +
-        QStringLiteral("/module/dgl_my_plugin/python/read_stats.py");
+        QStringLiteral("/plugins/dgl_my_plugin/python/read_stats.py");
     const QByteArray script = script_path.toUtf8();
 
     char out[4096] = {};

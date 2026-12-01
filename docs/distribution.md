@@ -2,7 +2,7 @@
 
 插件与应用各有一条独立的发布线：应用打 `v<版本>` 标签，插件打 `<插件>-v<版本>` 标签。两条线的产物都落在 GitHub Release 上，再由 Cloudflare 上的同一个静态资源 Worker 汇总成两份清单交给宿主读取。本文说明每一段的输入输出、产物落点，以及出错时先看哪里。
 
-两条线的产物互不包含：**应用安装包与压缩包里没有插件**——app 构建固定带 `-DDGLAB_BUILD_PLUGINS=OFF`，各工作流反向断言安装目录与包内都不存在 `module/`；插件只经插件线单独构建与发布，用户从插件市场装到 `<程序目录>/module/` 下。唯一同时属于两者的部件是共享库 `dglab_plugin_sdk`，它随 app 分发，不随插件 zip 分发（见本文末「插件 SDK 随应用分发」）。
+两条线的产物互不包含：**应用安装包与压缩包里没有插件**——app 构建固定带 `-DDGLAB_BUILD_PLUGINS=OFF`，各工作流反向断言安装目录与包内都不存在 `plugins/`；插件只经插件线单独构建与发布，用户从插件市场装到 `<程序目录>/plugins/` 下。唯一同时属于两者的部件是共享库 `dglab_plugin_sdk`，它随 app 分发，不随插件 zip 分发（见本文末「插件 SDK 随应用分发」）。
 
 ## 链路总览
 
@@ -45,7 +45,7 @@ release-all.yml                   plugin-release.yml
 | 触发标签 | `v<主>.<次>.<修订>`，如 `v2.5.0` | `<插件>-v<主>.<次>.<修订>`，如 `warthunder-v0.1.0` |
 | 工作流 | `.github/workflows/release-all.yml` | `.github/workflows/plugin-release.yml` |
 | 构建范围 | 全部平台的全部产物 | 只有标签点名的那个插件 |
-| 插件动态库 | 不含（app 构建固定 `-DDGLAB_BUILD_PLUGINS=OFF`，安装包与压缩包里都没有 `module/`） | 每个插件一份 `<插件>-<版本>-<平台>.zip` |
+| 插件动态库 | 不含（app 构建固定 `-DDGLAB_BUILD_PLUGINS=OFF`，安装包与压缩包里都没有 `plugins/`） | 每个插件一份 `<插件>-<版本>-<平台>.zip` |
 | 产物落点 | 主仓库 Release | 插件仓库 `DG-LAB-Client-Plugin` 的 Release |
 | 生成的清单 | `manifest.json`（只服务应用自更新） | `registry.json`（只服务插件市场） |
 | 消费方 | 客户端自更新 | 客户端插件市场 |
@@ -68,7 +68,7 @@ release-all.yml                   plugin-release.yml
 
 每个插件都出四个 zip，平台标识固定：`windows-x64`、`linux-x64`、`macos-x64`、`macos-arm64`。资产名格式为 `<插件>-<版本>-<平台>.zip`，例如 `warthunder-0.1.0-macos-arm64.zip`。
 
-zip 根目录是插件的 CMake 目标名，解压目标为宿主程序目录下的 `module/`：
+zip 根目录是插件的 CMake 目标名，解压目标为宿主程序目录下的 `plugins/`：
 
 ```text
 warthunder-0.1.0-windows-x64.zip
@@ -217,8 +217,8 @@ binding = "ASSETS"
 | 插件工作流报「版本不一致」 | 标签版本与 `plugins/<插件>/meta/plugin.json` 的 `version` 不同 | 改 `plugin.json` 再重打标签，删掉旧标签与旧 Release |
 | 插件工作流报「标识不一致」 | 侧车 `id` 与 `plugins/` 下的目录名不同 | 让两者一致，`id` 同时是市场里的插件键 |
 | 插件工作流报「插件未注册」 | `plugins/<插件>/CMakeLists.txt` 里没有 `dgl_add_plugin(dgl_<插件>_plugin ...)` | 补注册；目标名规则固定为 `dgl_<插件>_plugin` |
-| 打包报「侧车缺失」/`build 下没有 */module/<目标名>/plugin.json` | `META_DIR` 没指向侧车目录，或 `dgl_add_plugin` 参数漏写 | 检查 `META_DIR`，确认构建后侧车随动态库复制到 `module/<目标名>/` |
-| 打包报「产物缺失」 | 动态库没落到 `module/` | 看失败日志里列出的候选路径，确认 CMake 目标确实构建成功 |
+| 打包报「侧车缺失」/`build 下没有 */plugins/<目标名>/plugin.json` | `META_DIR` 没指向侧车目录，或 `dgl_add_plugin` 参数漏写 | 检查 `META_DIR`，确认构建后侧车随动态库复制到 `plugins/<目标名>/` |
+| 打包报「产物缺失」 | 动态库没落到 `plugins/` | 看失败日志里列出的候选路径，确认 CMake 目标确实构建成功 |
 | 打包报「zip 结构错误」 | 根目录不是 `<目标名>/` 或缺少 `plugin.json` | 不要手改打包逻辑，回到 `dgl_add_plugin` 配置 |
 | 应用发版报「缺少 Windows 安装包 / macOS dmg / Linux AppImage」 | `dist/` 里没有匹配 `DG-LAB-Client-*-win64*.exe` / `*-macos-universal.dmg` / `*-linux-x64.AppImage` 的文件 | 补构建产物，或确认产物命名仍符合挑包通配 |
 | `wrangler deploy` 报 `Cannot use assets with a binding in an assets-only Worker` | `[assets]` 里有 `binding` 却没有 `main` | 保留 `main = "worker.js"`，不要退回纯 assets |

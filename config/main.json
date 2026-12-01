@@ -13,7 +13,7 @@
             "file_max_mb": 5
         },
         "module": {
-            "path": "./module",
+            "path": "./plugins",
             "scan_load": false
         },
         "update": {

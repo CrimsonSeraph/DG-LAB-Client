@@ -77,7 +77,7 @@ dgl_add_plugin(dgl_warthunder_plugin
 target_link_libraries(dgl_warthunder_plugin PRIVATE dglab_plugin_sdk)
 ```
 
-构建后动态库复制到 `<程序目录>/module/`，侧车目录 `meta/` 的内容整体复制到 `<程序目录>/module/dgl_warthunder_plugin/`，即展示元数据位于 `<程序目录>/module/dgl_warthunder_plugin/plugin.json`。
+构建后动态库复制到 `<程序目录>/plugins/`，侧车目录 `meta/` 的内容整体复制到 `<程序目录>/plugins/dgl_warthunder_plugin/`，即展示元数据位于 `<程序目录>/plugins/dgl_warthunder_plugin/plugin.json`。
 
 ## 使用
 

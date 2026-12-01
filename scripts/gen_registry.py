@@ -11,7 +11,7 @@
 # 用法：
 #   # 真实模式：读取插件仓库全部 Release，并把封面镜像进 Worker 的静态资源目录
 #   python scripts/gen_registry.py --repo CrimsonSeraph/DG-LAB-Client-Plugin \
-#       --modules-dir module \
+#       --modules-dir plugins \
 #       --banner-dir deploy/cloudflare/public/banners \
 #       --banner-base-url https://dglab-registry.crimsonseraph.top \
 #       --out deploy/cloudflare/public/registry.json
@@ -129,7 +129,7 @@ def variant_platform(plugin: str, version: str, asset_name: str) -> Optional[str
 
 
 def load_plugin_metadata(modules_dir: str) -> Dict[str, Dict[str, Any]]:
-    """读取 module/<插件>/meta/plugin.json，得到契约需要的展示字段"""
+    """读取 plugins/<插件>/meta/plugin.json，得到契约需要的展示字段"""
     root = pathlib.Path(modules_dir)
     if not root.is_dir():
         raise RegistryError(f"插件源码目录不存在：{root}")
@@ -374,7 +374,7 @@ def build_registry(
         version, variants = latest[plugin_id]
         meta = metadata.get(plugin_id)
         if meta is None:
-            _warn(f"{plugin_id} 缺少 module/{plugin_id}/meta/plugin.json，展示字段回退为 id")
+            _warn(f"{plugin_id} 缺少 plugins/{plugin_id}/meta/plugin.json，展示字段回退为 id")
             meta = {
                 "name": plugin_id,
                 "author": "",
@@ -793,7 +793,7 @@ def run_self_test() -> int:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="扫描插件仓库全部 Release 生成 registry.json")
     parser.add_argument("--repo", help="插件仓库，形如 owner/name")
-    parser.add_argument("--modules-dir", default="module", help="本仓库插件源码目录，读取展示元数据")
+    parser.add_argument("--modules-dir", default="plugins", help="本仓库插件源码目录，读取展示元数据")
     parser.add_argument("--out", default="registry.json", help="registry.json 输出路径")
     parser.add_argument(
         "--token",

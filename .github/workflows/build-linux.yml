@@ -180,9 +180,9 @@ jobs:
             || { echo "::error title=缺少可执行文件::install_root/DG-LAB-Client 不存在"; ls -R install_root | head -50; exit 1; }
           file install_root/DG-LAB-Client
           # 反向断言：插件由 plugin-release.yml 单独构建与发布，app 安装包里不应出现插件
-          if [ -e install_root/module ]; then
-            echo "::error title=安装包不应包含插件::install_root/module 存在，插件由 plugin-release.yml 单独构建；app 构建请保持 -DDGLAB_BUILD_PLUGINS=OFF"
-            ls -R install_root/module | head -50
+          if [ -e install_root/plugins ]; then
+            echo "::error title=安装包不应包含插件::install_root/plugins 存在，插件由 plugin-release.yml 单独构建；app 构建请保持 -DDGLAB_BUILD_PLUGINS=OFF"
+            ls -R install_root/plugins | head -50
             exit 1
           fi
           STRAY=$(find install_root -name '*dgl*_plugin.so' -print -quit)
@@ -190,7 +190,7 @@ jobs:
             echo "::error title=安装包不应包含插件::install_root 下发现插件动态库 $STRAY；插件由 plugin-release.yml 单独构建"
             exit 1
           fi
-          echo "检查通过：安装目录中没有插件（module/ 不存在，也没有 *dgl*_plugin.so）"
+          echo "检查通过：安装目录中没有插件（plugins/ 不存在，也没有 *dgl*_plugin.so）"
 
       - name: 解析版本号
         id: ver
@@ -289,13 +289,13 @@ jobs:
           echo "检查 $TGZ"
           tar tzf "$TGZ" > "${RUNNER_TEMP}/tar_list.txt"
           # 反向断言：插件不进 app 压缩包，插件 zip 由 plugin-release.yml 产出
-          if grep -qE '(^|/)module/[^/]+\.so$' "${RUNNER_TEMP}/tar_list.txt"; then
-            echo "::error title=压缩包不应包含插件::tgz 内出现 module/*.so"
-            grep -E '(^|/)module/' "${RUNNER_TEMP}/tar_list.txt" | head -20 || true
+          if grep -qE '(^|/)plugins/[^/]+\.so$' "${RUNNER_TEMP}/tar_list.txt"; then
+            echo "::error title=压缩包不应包含插件::tgz 内出现 plugins/*.so"
+            grep -E '(^|/)plugins/' "${RUNNER_TEMP}/tar_list.txt" | head -20 || true
             echo "插件由 plugin-release.yml 单独构建与发布；app 构建请保持 -DDGLAB_BUILD_PLUGINS=OFF"
             exit 1
           fi
-          echo "检查通过：tgz 内没有 module/*.so（插件独立发布）"
+          echo "检查通过：tgz 内没有 plugins/*.so（插件独立发布）"
       - name: 清理 CPack 临时目录
         shell: bash
         run: rm -rf package/_CPack_Packages

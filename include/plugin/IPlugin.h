@@ -80,7 +80,7 @@ using PluginLogCallback = std::function<void(PluginLogLevel level,
 // IPlugin - 插件纯虚基类
 // 所有可动态加载的模块必须实现本接口，并通过 extern "C" 的
 // create_plugin / destroy_plugin / get_plugin_api_version 导出
-// 内存隔离与错误处理约定见 include/README.md 与 module/README.md
+// 内存隔离与错误处理约定见 include/README.md 与 plugins/README.md
 class PLUGIN_API IPlugin {
 public:
     virtual ~IPlugin() = default;

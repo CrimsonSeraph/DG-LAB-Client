@@ -404,7 +404,7 @@ void ModuleManager::init() {
         rebuild_scheduler();
         initialized_ = true;
     }
-    // 扫描插件目录（config app.module.path，默认 <程序目录>/module）
+    // 扫描插件目录（config app.module.path，默认 <程序目录>/plugins）
     scan_plugins();
     // 扫描即加载（config app.module.scan_load，用于调试或特定场景）
     if (scan_load_) {
@@ -1133,7 +1133,7 @@ bool ModuleManager::query_value_locked(Module& module, ModuleValue& value) {
 
 std::string ModuleManager::resolve_plugin_dir() const {
     auto& config = AppConfig::instance();
-    std::string configured = config.get_value<std::string>("app.module.path", "./module");
+    std::string configured = config.get_value<std::string>("app.module.path", "./plugins");
     QDir dir(QString::fromStdString(configured));
     if (dir.isRelative()) {
         // 相对路径相对于程序目录解析（与 config/python 复制行为一致）

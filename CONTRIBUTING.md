@@ -206,7 +206,7 @@ git push origin warthunder-v0.1.0
 ```
 
 - 工作流产出 `windows-x64`、`linux-x64`、`macos-x64`、`macos-arm64` 四个资产，命名为 `<插件>-<版本>-<平台>.zip`
-- zip 根就是 CMake 目标名（`dgl_<插件>_plugin/`），内含动态库与 `plugin.json`，解压到程序目录的 `module/` 即可
+- zip 根就是 CMake 目标名（`dgl_<插件>_plugin/`），内含动态库与 `plugin.json`，解压到程序目录的 `plugins/` 即可
 - 发布是幂等的：同名 Release 已存在时只更新说明与资产，不会因为标签重推而失败
 
 ### 失败后重建

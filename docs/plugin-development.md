@@ -4,7 +4,7 @@
 
 ## 插件系统
 
-- **插件系统（IPlugin）** 提供插件化模块接口 `IPlugin`（纯虚基类）：生命周期（`initialize`/`uninitialize`/`cleanup`/`can_unload`）、自描述（名称、版本、API 版本、能力标志、依赖列表）、线程安全声明与错误码返回；统一跨平台导出宏 `PLUGIN_EXPORT`（Windows `_WIN32` / GCC/Clang 可见性），约定 `extern "C"` 的 `create_plugin`/`destroy_plugin`/`get_plugin_api_version` 工厂导出，主程序加载时校验 API 版本（`PLUGIN_API_VERSION`）。插件日志通过回调转发由宿主统一记录（不直接使用 `LOG_MODULE`，类名/方法名自动为插件自身名称与函数名）；内存隔离约定插件自行 `new`/`delete`（宿主仅调用 `destroy_plugin`）。`ModuleManager` 作为插件宿主：启动时扫描 `<程序目录>/module/`（路径由 `config/main.json` 的 `app.module.path` 配置，`app.module.scan_load` 控制"扫描即加载"），通过 `QLibrary` 动态加载、校验 API 版本与依赖、注入日志回调与宿主上下文（`IPluginHost`：数值注册/写入、共享 `DataListener`），并管理加载状态（暂未加载/已加载/加载失败）；卸载时执行 `can_unload` 检查 → `uninitialize` → `cleanup` → `destroy_plugin`。社区插件模板（`docs/community_plugin_template/`）演示完整的接口实现、导出与侧车样例；已注册的插件（`gsi`/`warthunder`）构建后自动复制到 `<程序目录>/module/` 供扫描加载，展示元数据侧车随动态库放入 `module/<目标名>/plugin.json`。
+- **插件系统（IPlugin）** 提供插件化模块接口 `IPlugin`（纯虚基类）：生命周期（`initialize`/`uninitialize`/`cleanup`/`can_unload`）、自描述（名称、版本、API 版本、能力标志、依赖列表）、线程安全声明与错误码返回；统一跨平台导出宏 `PLUGIN_EXPORT`（Windows `_WIN32` / GCC/Clang 可见性），约定 `extern "C"` 的 `create_plugin`/`destroy_plugin`/`get_plugin_api_version` 工厂导出，主程序加载时校验 API 版本（`PLUGIN_API_VERSION`）。插件日志通过回调转发由宿主统一记录（不直接使用 `LOG_MODULE`，类名/方法名自动为插件自身名称与函数名）；内存隔离约定插件自行 `new`/`delete`（宿主仅调用 `destroy_plugin`）。`ModuleManager` 作为插件宿主：启动时扫描 `<程序目录>/plugins/`（路径由 `config/main.json` 的 `app.module.path` 配置，`app.module.scan_load` 控制"扫描即加载"），通过 `QLibrary` 动态加载、校验 API 版本与依赖、注入日志回调与宿主上下文（`IPluginHost`：数值注册/写入、共享 `DataListener`），并管理加载状态（暂未加载/已加载/加载失败）；卸载时执行 `can_unload` 检查 → `uninitialize` → `cleanup` → `destroy_plugin`。社区插件模板（`docs/community_plugin_template/`）演示完整的接口实现、导出与侧车样例；已注册的插件（`gsi`/`warthunder`）构建后自动复制到 `<程序目录>/plugins/` 供扫描加载，展示元数据侧车随动态库放入 `plugins/<目标名>/plugin.json`。
 
 ## 接口与约定
 
@@ -13,7 +13,7 @@
 ### 1. 目录与现有插件
 
 - **源码目录**: `plugins/`（每个插件一个子目录，如 `plugins/gsi/`、`plugins/warthunder/`），每个插件目录自带 `CMakeLists.txt`。
-- **运行时扫描目录**: 默认 `<程序目录>/module/`，构建后插件 DLL 自动复制至此；路径可由 `config/main.json` 的 `app.module.path` 更改。
+- **运行时扫描目录**: 默认 `<程序目录>/plugins/`，构建后插件 DLL 自动复制至此；路径可由 `config/main.json` 的 `app.module.path` 更改。
 - **现有插件**: `plugins/gsi/`（CS2 GSI 插件）、`plugins/warthunder/`（战争雷霆遥测插件）；社区模板见 [`docs/community_plugin_template/`](community_plugin_template/README.md)。
 - **构建归属**: 插件默认不参与 app 构建（`DGLAB_BUILD_PLUGINS=OFF`），因此 app 安装包与压缩包里没有插件；本地调试传 `-DDGLAB_BUILD_PLUGINS=ON`，发布走 `.github/workflows/plugin-release.yml`。见 [build.md](build.md) 的「插件（可选构建）」与 [distribution.md](distribution.md)。
 
@@ -93,9 +93,9 @@ target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 
 根 `CMakeLists.txt` 不再硬编码插件：`DGLAB_BUILD_PLUGINS=ON` 时用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `plugins/*/CMakeLists.txt` 并 `add_subdirectory`，新增插件目录不需要改根脚本。
 
-`META_DIR` 指向存放 `plugin.json` 的侧车目录：配置期解析为绝对路径，构建后连同动态库复制到 `<程序目录>/module/<目标名>/`，安装时同样随动态库落位；宿主按 `<插件目录>/<动态库主干名>/plugin.json` 读取。
+`META_DIR` 指向存放 `plugin.json` 的侧车目录：配置期解析为绝对路径，构建后连同动态库复制到 `<程序目录>/plugins/<目标名>/`，安装时同样随动态库落位；宿主按 `<插件目录>/<动态库主干名>/plugin.json` 读取。
 
-include 路径（`include/plugin`、`include/module`）、`PLUGIN_BUILD` 编译定义、`ModuleValue` 编译、`PREFIX ""`（动态库主干名恒等于目标名，侧车目录名才与之对应），以及构建后复制到 `module/` 目录，全部由 `dgl_add_plugin` 处理，插件作者无需手写；这些宿主侧路径以 `${PROJECT_SOURCE_DIR}` 为基准，因为 `dgl_add_plugin` 的调用点在插件子目录里。
+include 路径（`include/plugin`、`include/module`）、`PLUGIN_BUILD` 编译定义、`ModuleValue` 编译、`PREFIX ""`（动态库主干名恒等于目标名，侧车目录名才与之对应），以及构建后复制到 `plugins/` 目录，全部由 `dgl_add_plugin` 处理，插件作者无需手写；这些宿主侧路径以 `${PROJECT_SOURCE_DIR}` 为基准，因为 `dgl_add_plugin` 的调用点在插件子目录里。
 
 侧车 `plugin.json` 最小示例（字段均可选，缺失时回退到插件自描述的名称）：
 
@@ -244,7 +244,7 @@ int dglab_run_python(const char* interpreter, const char* script_path, const cha
 std::string MyPlugin::run_script(const std::string& args) {
     const std::string interpreter = host_->get_config_value("python.path", "python");
     const QString script_path = QCoreApplication::applicationDirPath() +
-        QStringLiteral("/module/dgl_my_plugin/python/read_stats.py");
+        QStringLiteral("/plugins/dgl_my_plugin/python/read_stats.py");
     const QByteArray script = script_path.toUtf8();
 
     char out[4096] = {};
@@ -262,7 +262,7 @@ std::string MyPlugin::run_script(const std::string& args) {
 }
 ```
 
-`QCoreApplication::applicationDirPath()` 拼的是默认扫描目录 `<程序目录>/module/`；把 `app.module.path` 改过的话，按同一配置值去定位。
+`QCoreApplication::applicationDirPath()` 拼的是默认扫描目录 `<程序目录>/plugins/`；把 `app.module.path` 改过的话，按同一配置值去定位。
 
 ### 版本与 ABI 约定
 
@@ -287,8 +287,8 @@ std::string MyPlugin::run_script(const std::string& args) {
 
 | 位置 | 内容 |
 | --- | --- |
-| 源码 `plugins/<插件>/meta/python/<脚本>.py` | 随 `META_DIR` 一起被 `dgl_add_plugin` 复制到 `<构建目录>/module/<目标名>/python/` |
-| 安装后 `<程序目录>/module/<目标名>/python/<脚本>.py` | 插件运行时的脚本目录，`<目标名>` 即动态库主干名（如 `dgl_gsi_plugin`） |
+| 源码 `plugins/<插件>/meta/python/<脚本>.py` | 随 `META_DIR` 一起被 `dgl_add_plugin` 复制到 `<构建目录>/plugins/<目标名>/python/` |
+| 安装后 `<程序目录>/plugins/<目标名>/python/<脚本>.py` | 插件运行时的脚本目录，`<目标名>` 即动态库主干名（如 `dgl_gsi_plugin`） |
 | 插件 zip 内 `<目标名>/python/<脚本>.py` | 打包脚本把侧车目录下的非图片文件递归打进 zip，`.py` 自然随行 |
 
 插件 zip 只装你的东西：动态库、侧车与脚本。解释器与 `dglab_plugin_sdk` 都由应用提供，跟随应用安装目录，不随 zip 分发。

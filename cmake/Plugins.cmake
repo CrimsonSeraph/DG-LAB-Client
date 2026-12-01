@@ -36,12 +36,12 @@ function(dgl_add_plugin _target)
 		endforeach()
 		list(APPEND _meta_commands
 			COMMAND ${CMAKE_COMMAND} -E make_directory
-				"$<TARGET_FILE_DIR:${PROJECT_NAME}>/module/${_target}"
+				"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/${_target}"
 		)
 		foreach(_meta IN LISTS _meta_dirs)
 			list(APPEND _meta_commands
 				COMMAND ${CMAKE_COMMAND} -E copy_directory "${_meta}"
-					"$<TARGET_FILE_DIR:${PROJECT_NAME}>/module/${_target}"
+					"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/${_target}"
 			)
 		endforeach()
 	endif()
@@ -51,14 +51,14 @@ function(dgl_add_plugin _target)
 		TARGET ${_target}
 		POST_BUILD
 		COMMAND ${CMAKE_COMMAND} -E make_directory
-			"$<TARGET_FILE_DIR:${PROJECT_NAME}>/module"
+			"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins"
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${_target}>"
-			"$<TARGET_FILE_DIR:${PROJECT_NAME}>/module"
+			"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins"
 		${_meta_commands}
-		COMMENT "Copying ${_target} to module directory"
+		COMMENT "Copying ${_target} to plugins directory"
 	)
 
-	# 插件与宿主共用插件 SDK，SDK 装在应用目录、插件装在应用目录的 module 子目录
+	# 插件与宿主共用插件 SDK，SDK 装在应用目录、插件装在应用目录的 plugins 子目录
 	# 因此插件需要指回上一级的 RPATH，否则打包与运行期都解析不到 SDK 动态库
 	if(APPLE)
 		set_target_properties(${_target} PROPERTIES INSTALL_RPATH "@loader_path/..")
@@ -80,18 +80,18 @@ function(dgl_install_plugins)
 	get_property(_meta_plugins GLOBAL PROPERTY DGLAB_PLUGIN_METAS)
 	foreach(_t IN LISTS _plugins)
 		if(WIN32)
-			install(TARGETS ${_t} RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/module")
-			set(_module_dest "${CMAKE_INSTALL_BINDIR}/module")
+			install(TARGETS ${_t} RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}/plugins")
+			set(_module_dest "${CMAKE_INSTALL_BINDIR}/plugins")
 		elseif(APPLE)
 			# 必须放进 .app 内，dmg/zip 才会打包，codesign --deep 和公证才会覆盖
 			install(
 				TARGETS ${_t}
-				LIBRARY DESTINATION "${PROJECT_NAME}.app/Contents/MacOS/module"
+				LIBRARY DESTINATION "${PROJECT_NAME}.app/Contents/MacOS/plugins"
 			)
-			set(_module_dest "${PROJECT_NAME}.app/Contents/MacOS/module")
+			set(_module_dest "${PROJECT_NAME}.app/Contents/MacOS/plugins")
 		else()
-			install(TARGETS ${_t} LIBRARY DESTINATION "module")
-			set(_module_dest "module")
+			install(TARGETS ${_t} LIBRARY DESTINATION "plugins")
+			set(_module_dest "plugins")
 		endif()
 		# 侧车目录随动态库安装到同一目录下的 <目标名> 子目录
 		if(_t IN_LIST _meta_plugins)
