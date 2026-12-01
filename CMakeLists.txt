@@ -71,6 +71,10 @@ set(CMAKE_AUTORCC ON)
 # 应用输出目录；需要跑测试时显式传 -DDGLAB_BUILD_TESTS=ON（见 docs/build.md）
 option(DGLAB_BUILD_TESTS "构建单元测试" OFF)
 
+# 插件默认不构建（OFF）：插件独立构建、独立发布，app 安装包与压缩包里不含插件；
+# 本地调试插件时显式传 -DDGLAB_BUILD_PLUGINS=ON（见 docs/build.md）
+option(DGLAB_BUILD_PLUGINS "构建 module/ 下的插件" OFF)
+
 # 第三方库：nlohmann/json 单头文件（MIT）
 # 单文件 release（v3.12.0），来源与许可见 third_party/nlohmann/README.md
 set(NLOHMANN_JSON_INCLUDE_DIR
@@ -814,30 +818,21 @@ elseif(UNIX)
 endif()
 
 # 插件
-
-dgl_add_plugin(dgl_warthunder_plugin
-	SOURCES
-		module/warthunder/WarThunderPlugin.h
-		module/warthunder/WarThunderPlugin.cpp
-	QT_LIBS
-		Qt::Core
-		Qt::Network
-	META_DIR module/warthunder/meta
-)
-
-dgl_add_plugin(dgl_gsi_plugin
-	SOURCES
-		module/gsi/CS2GsiPlugin.h
-		module/gsi/CS2GsiPlugin.cpp
-	QT_LIBS
-		Qt::Core
-		Qt::Network
-	META_DIR module/gsi/meta
-)
-
-# 插件与宿主共用同一个 SDK 动态库；SDK 随应用分发，不打进插件 zip
-target_link_libraries(dgl_warthunder_plugin PRIVATE dglab_plugin_sdk)
-target_link_libraries(dgl_gsi_plugin PRIVATE dglab_plugin_sdk)
+# 每个插件自带 module/<插件>/CMakeLists.txt，由这里统一扫描后加入；关闭时完全不进
+# module/ 子目录，插件的 install 规则也就不存在，安装包里自然没有 module/
+if(DGLAB_BUILD_PLUGINS)
+	# CONFIGURE_DEPENDS：新增或删除插件目录后重新配置会自动跟进，不必改本文件
+	file(GLOB _dglab_plugin_cmake_files CONFIGURE_DEPENDS
+		"${CMAKE_CURRENT_SOURCE_DIR}/module/*/CMakeLists.txt"
+	)
+	foreach(_dglab_plugin_cmake IN LISTS _dglab_plugin_cmake_files)
+		get_filename_component(_dglab_plugin_dir "${_dglab_plugin_cmake}" DIRECTORY)
+		add_subdirectory("${_dglab_plugin_dir}")
+	endforeach()
+	if(NOT _dglab_plugin_cmake_files)
+		message(WARNING "DGLAB_BUILD_PLUGINS=ON，但 module/ 下没有含 CMakeLists.txt 的插件目录")
+	endif()
+endif()
 
 # 单元测试
 # 纯函数测试只链接 Qt::Core，不含 ModuleManager / AppConfig / WaveLibrary

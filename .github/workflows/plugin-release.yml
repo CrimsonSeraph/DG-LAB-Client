@@ -92,8 +92,8 @@ jobs:
             exit 1
           fi
           TARGET="dgl_${PLUGIN}_plugin"
-          if ! grep -q "dgl_add_plugin(${TARGET}" CMakeLists.txt; then
-            echo "::error title=插件未注册::CMakeLists.txt 里没有 dgl_add_plugin(${TARGET} ...)"
+          if ! grep -q "dgl_add_plugin(${TARGET}" "module/${PLUGIN}/CMakeLists.txt"; then
+            echo "::error title=插件未注册::module/${PLUGIN}/CMakeLists.txt 里没有 dgl_add_plugin(${TARGET} ...)"
             exit 1
           fi
           echo "plugin=$PLUGIN" >> "$GITHUB_OUTPUT"
@@ -190,7 +190,8 @@ jobs:
             '-DCMAKE_BUILD_TYPE=Release',
             "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR",
             "-DPython_ROOT_DIR=$env:pythonLocation",
-            '-DDGLAB_BUILD_TESTS=OFF'
+            '-DDGLAB_BUILD_TESTS=OFF',
+            '-DDGLAB_BUILD_PLUGINS=ON'
           )
           cmake @cmakeArgs
           if ($LASTEXITCODE -ne 0) { throw "CMake 配置失败" }
@@ -212,6 +213,7 @@ jobs:
             -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
             -DPython_ROOT_DIR="$pythonLocation" \
             -DDGLAB_BUILD_TESTS=OFF \
+            -DDGLAB_BUILD_PLUGINS=ON \
             $EXTRA
 
       - name: 编译单个插件目标

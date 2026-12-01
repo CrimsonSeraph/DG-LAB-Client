@@ -141,7 +141,7 @@ CS2 的 GSI 里有若干字符串/布尔字段，规则与事件只能吃整数�
 
 ## 构建与部署
 
-插件由根 `CMakeLists.txt` 的插件小节注册（`dgl_gsi_plugin`，链接 Qt Core/Network，`META_DIR module/gsi/meta`）。构建后动态库复制到 `<程序目录>/module/`，侧车整体复制到 `<程序目录>/module/dgl_gsi_plugin/plugin.json`。
+插件由本目录的 `CMakeLists.txt` 注册（`dgl_gsi_plugin`，链接 Qt Core/Network，`META_DIR meta`）；默认不参与 app 构建，配置时加 `-DDGLAB_BUILD_PLUGINS=ON` 才会构建。构建后动态库复制到 `<程序目录>/module/`，侧车整体复制到 `<程序目录>/module/dgl_gsi_plugin/plugin.json`。
 
 ## 使用
 

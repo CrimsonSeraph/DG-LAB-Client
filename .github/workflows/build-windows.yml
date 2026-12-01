@@ -128,7 +128,8 @@ jobs:
             -DCMAKE_PREFIX_PATH="$env:QTDIR" `
             -DPython_ROOT_DIR="$env:pythonLocation" `
             -DPYTHON_PACKAGES_DIR="${{ github.workspace }}/_packages" `
-            -DDGLAB_BUILD_TESTS=ON
+            -DDGLAB_BUILD_TESTS=ON `
+            -DDGLAB_BUILD_PLUGINS=OFF
           if ($LASTEXITCODE -ne 0) { throw "CMake 配置失败" }
 
       - name: 编译
@@ -155,24 +156,18 @@ jobs:
             Get-ChildItem install_root -Recurse | Select-Object -First 50 FullName
             exit 1
           }
-          $moduleDir = "install_root/bin/module"
-          if (-not (Test-Path $moduleDir)) {
-              Write-Host "::error title=插件缺失::install_root/bin/module 不存在，检查 dgl_install_plugins() 是否被调用"
-              Get-ChildItem install_root -Recurse | Select-Object -First 50 FullName
+          # 反向断言：插件由 plugin-release.yml 单独构建与发布，app 安装包里不应出现插件
+          if (Test-Path "install_root/bin/module") {
+              Write-Host "::error title=安装包不应包含插件::install_root/bin/module 存在，插件由 plugin-release.yml 单独构建；app 构建请保持 -DDGLAB_BUILD_PLUGINS=OFF"
+              Get-ChildItem install_root/bin/module -Recurse | Select-Object -First 20 FullName
               exit 1
           }
-          $dlls = Get-ChildItem $moduleDir -Filter *.dll -ErrorAction SilentlyContinue
-          if (-not $dlls) {
-              Write-Host "::error title=插件缺失::module 下没有 .dll"
+          $stray = Get-ChildItem -Path install_root -Recurse -Filter 'dgl_*_plugin.dll' -ErrorAction SilentlyContinue
+          if ($stray) {
+              Write-Host "::error title=安装包不应包含插件::install_root 下发现插件动态库：$($stray.FullName -join ', ')；插件由 plugin-release.yml 单独构建"
               exit 1
           }
-          foreach ($n in @('dgl_warthunder_plugin.dll','dgl_gsi_plugin.dll')) {
-            if (-not (Test-Path (Join-Path $moduleDir $n))) {
-                Write-Host "::error title=插件缺失::缺少 $n"
-                exit 1
-            }
-          }
-          $dlls | ForEach-Object { Write-Host $_.FullName }
+          Write-Host "检查通过：安装目录中没有插件（module/ 不存在，也没有 dgl_*_plugin.dll）"
 
       - name: 剔除 qmltooling
         shell: pwsh
@@ -283,15 +278,14 @@ jobs:
             $entries.Dispose()
           }
 
-          $expected = @('bin/module/dgl_warthunder_plugin.dll', 'bin/module/dgl_gsi_plugin.dll')
-          $missing = $expected | Where-Object { $names -notcontains $_ }
-          if ($missing) {
-            Write-Host "::error title=发布包缺少插件::zip 内缺少：$($missing -join ', ')"
-            Write-Host "zip 内 module/ 条目"
-            $names | Where-Object { $_ -like '*/module/*' }
+          # 反向断言：插件不进 app 压缩包，插件 zip 由 plugin-release.yml 产出
+          $stray = $names | Where-Object { $_ -match '(^|/)module/[^/]+\.dll$' }
+          if ($stray) {
+            Write-Host "::error title=压缩包不应包含插件::zip 内出现插件条目：$($stray -join ', ')"
+            Write-Host "插件由 plugin-release.yml 单独构建与发布；app 构建请保持 -DDGLAB_BUILD_PLUGINS=OFF"
             exit 1
           }
-          Write-Host "检查通过：$($expected -join ', ')"
+          Write-Host "检查通过：zip 内没有 module/*.dll（插件独立发布）"
 
       - name: 安装 NSIS（windows-2025 镜像已不再预装 makensis）
         shell: pwsh

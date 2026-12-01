@@ -139,7 +139,8 @@ jobs:
             -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
             -DPython_ROOT_DIR="${{ env.pythonLocation }}" \
             -DPYTHON_PACKAGES_DIR="${{ github.workspace }}/_packages" \
-            -DDGLAB_BUILD_TESTS=ON
+            -DDGLAB_BUILD_TESTS=ON \
+            -DDGLAB_BUILD_PLUGINS=OFF
 
       - name: 编译
         shell: bash
@@ -163,17 +164,19 @@ jobs:
           test -d "$APP_REL" || { echo "::error title=未生成 .app::期望 $APP_REL"; ls -R install_root | head -50; exit 1; }
           echo "APP_REL=$APP_REL" >> "$GITHUB_ENV"
           du -sh "$APP_REL"
+          # 反向断言：插件由 plugin-release.yml 单独构建与发布，app 安装包里不应出现插件
           MODULE_DIR="install_root/DG-LAB-Client.app/Contents/MacOS/module"
-          test -d "$MODULE_DIR" \
-          || { echo "::error title=插件缺失::$MODULE_DIR 不存在，检查 dgl_install_plugins() 是否被调用"; ls -R install_root | head -50; exit 1; }
-          if ! find "$MODULE_DIR" -maxdepth 1 -name '*.dylib' | grep -q .; then
-          echo "::error title=插件缺失::module 下没有 .dylib"; ls -l "$MODULE_DIR"; exit 1
+          if [ -e "$MODULE_DIR" ]; then
+            echo "::error title=安装包不应包含插件::$MODULE_DIR 存在，插件由 plugin-release.yml 单独构建；app 构建请保持 -DDGLAB_BUILD_PLUGINS=OFF"
+            ls -R "$MODULE_DIR" | head -50
+            exit 1
           fi
-          for n in dgl_warthunder_plugin.dylib dgl_gsi_plugin.dylib; do
-          test -f "$MODULE_DIR/$n" \
-              || { echo "::error title=插件缺失::缺少 $n"; exit 1; }
-          done
-          ls -lh "$MODULE_DIR"
+          STRAY=$(find "$APP_REL" -name '*dgl*_plugin.dylib' -print -quit)
+          if [ -n "$STRAY" ]; then
+            echo "::error title=安装包不应包含插件::.app 内发现插件动态库 $STRAY；插件由 plugin-release.yml 单独构建"
+            exit 1
+          fi
+          echo "检查通过：.app 内没有插件（Contents/MacOS/module 不存在，也没有 *dgl*_plugin.dylib）"
 
       - name: macdeployqt 部署 Qt 框架与 QML 模块
         shell: bash
@@ -344,12 +347,14 @@ jobs:
           fi
           echo "检查 $ZIP"
           unzip -l "$ZIP" > "${RUNNER_TEMP}/zip_list.txt"
-          if ! grep -q 'Contents/MacOS/module/.*\.dylib' "${RUNNER_TEMP}/zip_list.txt"; then
-            echo "::error title=发布包缺少插件::zip 内未找到 Contents/MacOS/module/*.dylib"
-            grep 'Contents/MacOS/module/' "${RUNNER_TEMP}/zip_list.txt" || true
+          # 反向断言：插件不进 app 压缩包，插件 zip 由 plugin-release.yml 产出
+          if grep -qE 'Contents/MacOS/module/[^/]+\.dylib$' "${RUNNER_TEMP}/zip_list.txt"; then
+            echo "::error title=压缩包不应包含插件::zip 内出现 Contents/MacOS/module/*.dylib"
+            grep 'Contents/MacOS/module/' "${RUNNER_TEMP}/zip_list.txt" | head -20 || true
+            echo "插件由 plugin-release.yml 单独构建与发布；app 构建请保持 -DDGLAB_BUILD_PLUGINS=OFF"
             exit 1
           fi
-          echo "检查通过：Contents/MacOS/module/*.dylib 存在于 zip 中"
+          echo "检查通过：zip 内没有 Contents/MacOS/module/*.dylib（插件独立发布）"
       - name: 生成 SHA256 校验和
         shell: bash
         run: |

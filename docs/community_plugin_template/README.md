@@ -19,7 +19,7 @@ docs/community_plugin_template/
 2. 重命名 `ExamplePlugin.h` / `ExamplePlugin.cpp` 为 `MyPlugin.h` / `MyPlugin.cpp`，类名改为 `MyPlugin`，`name()` 改成你的模块标识（如 `myplugin`）。
 3. 改写 `initialize()` 里的数值列表与数据来源，`uninitialize()` 与 `initialize()` 保持对称。
 4. 改写 `meta/plugin.json` 的展示字段。
-5. 在根 `CMakeLists.txt` 的「插件」小节注册（见下文），重新构建。
+5. 在本插件目录的 `CMakeLists.txt` 里注册（见下文），配置时加 `-DDGLAB_BUILD_PLUGINS=ON` 重新构建。
 
 ## 插件名即模块标识
 
@@ -63,17 +63,22 @@ docs/community_plugin_template/
 
 ## CMake 注册
 
-根 `CMakeLists.txt` 的「插件」小节统一使用 `dgl_add_plugin`（定义在 `cmake/Plugins.cmake`）：
+插件目录里的 `CMakeLists.txt` 使用 `dgl_add_plugin`（定义在 `cmake/Plugins.cmake`），路径相对插件自身目录：
 
 ```cmake
 dgl_add_plugin(dgl_my_plugin
 	SOURCES
-		module/myplugin/MyPlugin.h
-		module/myplugin/MyPlugin.cpp
+		MyPlugin.h
+		MyPlugin.cpp
 	QT_LIBS Qt::Core Qt::Network
-	META_DIR module/myplugin/meta
+	META_DIR meta
 )
+
+# 插件与宿主共用同一个 SDK 动态库；SDK 随应用分发，不打进插件 zip
+target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 ```
+
+根 `CMakeLists.txt` 不需要改：`DGLAB_BUILD_PLUGINS=ON` 时它扫描 `module/*/CMakeLists.txt` 并 `add_subdirectory`。
 
 - `SOURCES` 必填，插件源码与头文件一并列出。
 - `QT_LIBS` 按需追加（`Qt::Core` 必选，HTTP 用 `Qt::Network`，WebSocket 用 `Qt::Network Qt::WebSockets`）。
@@ -82,9 +87,9 @@ dgl_add_plugin(dgl_my_plugin
 
 ## 构建与部署
 
-1. 配置并构建工程（插件随主工程一起构建）。
+1. 配置时加 `-DDGLAB_BUILD_PLUGINS=ON` 并构建（插件默认不参与 app 构建）。
 2. 构建后 `dgl_add_plugin` 的 `POST_BUILD` 步骤把动态库复制到 `<构建目录>/module/`，并把 `META_DIR` 内容整体复制到 `<构建目录>/module/<目标名>/`。
-3. 安装规则 `dgl_install_plugins()` 把同样的布局装到 `<安装目录>/module/` 与 `<安装目录>/module/<目标名>/`。
+3. 打开该开关时安装规则 `dgl_install_plugins()` 也会把同样的布局装到 `<安装目录>/module/` 与 `<安装目录>/module/<目标名>/`；关闭时安装包里没有 `module/`。
 4. 启动主程序，在模块页点击「启用」加载插件。
 
 ## META_DIR 必须指向侧车子目录

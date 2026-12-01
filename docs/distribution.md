@@ -2,6 +2,8 @@
 
 插件与应用各有一条独立的发布线：应用打 `v<版本>` 标签，插件打 `<插件>-v<版本>` 标签。两条线的产物都落在 GitHub Release 上，再由 Cloudflare 上的同一个静态资源 Worker 汇总成两份清单交给宿主读取。本文说明每一段的输入输出、产物落点，以及出错时先看哪里。
 
+两条线的产物互不包含：**应用安装包与压缩包里没有插件**——app 构建固定带 `-DDGLAB_BUILD_PLUGINS=OFF`，各工作流反向断言安装目录与包内都不存在 `module/`；插件只经插件线单独构建与发布，用户从插件市场装到 `<程序目录>/module/` 下。唯一同时属于两者的部件是共享库 `dglab_plugin_sdk`，它随 app 分发，不随插件 zip 分发（见本文末「插件 SDK 随应用分发」）。
+
 ## 链路总览
 
 ```text
@@ -43,6 +45,7 @@ release-all.yml                   plugin-release.yml
 | 触发标签 | `v<主>.<次>.<修订>`，如 `v2.5.0` | `<插件>-v<主>.<次>.<修订>`，如 `warthunder-v0.1.0` |
 | 工作流 | `.github/workflows/release-all.yml` | `.github/workflows/plugin-release.yml` |
 | 构建范围 | 全部平台的全部产物 | 只有标签点名的那个插件 |
+| 插件动态库 | 不含（app 构建固定 `-DDGLAB_BUILD_PLUGINS=OFF`，安装包与压缩包里都没有 `module/`） | 每个插件一份 `<插件>-<版本>-<平台>.zip` |
 | 产物落点 | 主仓库 Release | 插件仓库 `DG-LAB-Client-Plugin` 的 Release |
 | 生成的清单 | `manifest.json`（只服务应用自更新） | `registry.json`（只服务插件市场） |
 | 消费方 | 客户端自更新 | 客户端插件市场 |
@@ -53,7 +56,7 @@ release-all.yml                   plugin-release.yml
 
 ### 标签命名规则
 
-`<插件>-v<主>.<次>.<修订>`，其中 `<插件>` 必须是 `module/` 下的目录名，版本必须是三段数字。工作流解析标签后做三件事：确认 `module/<插件>/meta/plugin.json` 存在、确认它的 `id` 等于标签里的插件名、确认它的 `version` 等于标签里的版本，然后确认 `CMakeLists.txt` 里有对应的 `dgl_add_plugin(dgl_<插件>_plugin ...)`。
+`<插件>-v<主>.<次>.<修订>`，其中 `<插件>` 必须是 `module/` 下的目录名，版本必须是三段数字。工作流解析标签后做三件事：确认 `module/<插件>/meta/plugin.json` 存在、确认它的 `id` 等于标签里的插件名、确认它的 `version` 等于标签里的版本，然后确认 `module/<插件>/CMakeLists.txt` 里有对应的 `dgl_add_plugin(dgl_<插件>_plugin ...)`（每个插件自带构建脚本，根 `CMakeLists.txt` 只按 `module/*/CMakeLists.txt` 扫描，见 [build.md](build.md) 的「插件（可选构建）」）。
 
 也可以用 `workflow_dispatch` 手动填插件名与版本，效果等价于打一个同名标签。
 
@@ -131,7 +134,7 @@ Release 里同时上传的 `zip`、`7z`、`tar.gz`、`tgz`、`deb`、`rpm`、`ms
 - 各平台安装包（NSIS exe / dmg / AppImage）与手动下载的 zip、7z、tar.gz、deb、rpm、msi 都带着它。
 - 插件动态库对它只有一条链接依赖，运行时绑定到宿主进程里那一份；**插件 zip 不打包它**，也不要为插件单独发布一份 SDK 副本——两份副本各持一套版本，宿主升级后插件仍在跑旧 ABI。
 
-插件作者在 `CMakeLists.txt` 里给插件目标补一行 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`，其余仍交给 `dgl_add_plugin`，见 [plugin-development.md](plugin-development.md) 的「插件可用的 C++ 能力」。
+插件作者在插件自己的 `CMakeLists.txt`（`module/<插件>/CMakeLists.txt`）里给插件目标补一行 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`，其余仍交给 `dgl_add_plugin`，见 [plugin-development.md](plugin-development.md) 的「插件可用的 C++ 能力」。
 
 ## 两份清单的分工
 
@@ -213,7 +216,7 @@ binding = "ASSETS"
 | 插件工作流报「标签归属错误」 | 打了 `v1.2.3` 这类应用标签 | `v*` 归应用发布；插件标签改成 `<插件>-v<版本>` |
 | 插件工作流报「版本不一致」 | 标签版本与 `module/<插件>/meta/plugin.json` 的 `version` 不同 | 改 `plugin.json` 再重打标签，删掉旧标签与旧 Release |
 | 插件工作流报「标识不一致」 | 侧车 `id` 与 `module/` 下的目录名不同 | 让两者一致，`id` 同时是市场里的插件键 |
-| 插件工作流报「插件未注册」 | `CMakeLists.txt` 里没有 `dgl_add_plugin(dgl_<插件>_plugin ...)` | 补注册；目标名规则固定为 `dgl_<插件>_plugin` |
+| 插件工作流报「插件未注册」 | `module/<插件>/CMakeLists.txt` 里没有 `dgl_add_plugin(dgl_<插件>_plugin ...)` | 补注册；目标名规则固定为 `dgl_<插件>_plugin` |
 | 打包报「侧车缺失」/`build 下没有 */module/<目标名>/plugin.json` | `META_DIR` 没指向侧车目录，或 `dgl_add_plugin` 参数漏写 | 检查 `META_DIR`，确认构建后侧车随动态库复制到 `module/<目标名>/` |
 | 打包报「产物缺失」 | 动态库没落到 `module/` | 看失败日志里列出的候选路径，确认 CMake 目标确实构建成功 |
 | 打包报「zip 结构错误」 | 根目录不是 `<目标名>/` 或缺少 `plugin.json` | 不要手改打包逻辑，回到 `dgl_add_plugin` 配置 |
@@ -227,7 +230,7 @@ binding = "ASSETS"
 
 ## 贡献者最小操作清单
 
-1. 在 `module/<插件>/` 下写插件源码，侧车目录放 `plugin.json`，在 `CMakeLists.txt` 里用 `dgl_add_plugin(dgl_<插件>_plugin ... META_DIR module/<插件>/meta)` 注册。用到 SDK 就补 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`；自带 Python 脚本放 `module/<插件>/meta/python/`。
+1. 在 `module/<插件>/` 下写插件源码，侧车目录放 `plugin.json`，在该目录的 `CMakeLists.txt` 里用 `dgl_add_plugin(dgl_<插件>_plugin ... META_DIR meta)` 注册。用到 SDK 就补 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`；自带 Python 脚本放 `module/<插件>/meta/python/`。
 2. 侧车 `id` 与 `module/` 下的目录名一致，`version` 与本轮要打的标签版本一致。
 3. 封面：把图片传到插件仓库 `banners/`，侧车 `banner` 填其绝对 https URL；插件发布时会镜像到 Worker 并改写清单地址，图片本身不随 zip 分发。
 4. 推送代码，打标签 `<插件>-v<主>.<次>.<修订>` 并 push。

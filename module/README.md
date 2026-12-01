@@ -4,12 +4,23 @@
 
 > 运行时扫描目录为 **可执行文件旁的 `module/` 目录**（不是本源码目录）；构建后插件 DLL 由 CMake `POST_BUILD` 自动复制到该目录。扫描路径可通过 `config/main.json` 的 `app.module.path` 更改。
 
+## 构建与分发
+
+- **每个插件自带 `CMakeLists.txt`**（`module/warthunder/CMakeLists.txt`、`module/gsi/CMakeLists.txt`）：在自己的目录里调用 `dgl_add_plugin`，宿主侧的公共源码与头文件由 `dgl_add_plugin` 以工程根目录为基准补上。
+- **默认不参与 app 构建**：根 `CMakeLists.txt` 的 `option(DGLAB_BUILD_PLUGINS ... OFF)` 为 OFF 时根本不进 `module/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的安装目录与安装包里没有 `module/`。「安装包不含插件」是既定契约，三个 app 构建工作流都对它做反向断言。
+- **本地调试插件**：配置时加 `-DDGLAB_BUILD_PLUGINS=ON`，根脚本扫描 `module/*/CMakeLists.txt` 并 `add_subdirectory`，构建后插件动态库与侧车落到 `<输出目录>/module/`，宿主启动即可扫描到。
+- **发布**：插件版本由 `.github/workflows/plugin-release.yml` 单独构建与发布（该工作流配置时同样打开 `DGLAB_BUILD_PLUGINS=ON`），产物是插件仓库 Release 上的 `<插件>-<版本>-<平台>.zip`，不经过 app 安装包。两条发布线的分工见 [../docs/distribution.md](../docs/distribution.md)。
+
 ## 目录结构
 
 ```text
 module/
 ├── gsi/                # CS2 GSI 插件（完整功能示例：路径查找、配置生成、SteamID 归属区分）
+│   ├── CMakeLists.txt  # 插件自己的构建脚本（dgl_add_plugin + 链接 dglab_plugin_sdk）
+│   └── ...
 ├── warthunder/         # 战争雷霆遥测插件（轮询 127.0.0.1:8111 空战遥测）
+│   ├── CMakeLists.txt  # 同上
+│   └── ...
 └── README.md           # 本说明文件
 ```
 
@@ -51,15 +62,15 @@ module/
 | `banner` | string | 头图：纯文件名（文件与该插件的侧车同目录）或绝对 http(s) URL，留空则不显示；文件名由宿主按 `image://modulebanner/<插件文件名>/<banner>` 读取，URL 直接交给 `Image` 加载 |
 | `tags` | string[] | 标签 |
 
-侧车随插件在 `CMakeLists.txt` 中注册，`META_DIR` 必须指向 **侧车子目录**（不是插件源码目录）：
+侧车随插件在插件自己的 `CMakeLists.txt` 中注册，`META_DIR` 必须指向 **侧车子目录**（不是插件源码目录），路径相对插件自身目录解析：
 
 ```cmake
 dgl_add_plugin(dgl_warthunder_plugin
 	SOURCES
-		module/warthunder/WarThunderPlugin.h
-		module/warthunder/WarThunderPlugin.cpp
+		WarThunderPlugin.h
+		WarThunderPlugin.cpp
 	QT_LIBS Qt::Core Qt::Network
-	META_DIR module/warthunder/meta
+	META_DIR meta
 )
 ```
 
@@ -143,19 +154,24 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin* plugin) { delete plugin; }
 
 ### CMake 注册
 
-在根 `CMakeLists.txt` 的「插件」小节追加一块（Tab 缩进与既有块一致）：
+新插件在**自己的目录**里注册（`module/myplugin/CMakeLists.txt`，Tab 缩进）：
 
 ```cmake
 dgl_add_plugin(dgl_my_plugin
 	SOURCES
-		module/myplugin/MyPlugin.h
-		module/myplugin/MyPlugin.cpp
+		MyPlugin.h
+		MyPlugin.cpp
 	QT_LIBS Qt::Core Qt::Network
-	META_DIR module/myplugin/meta
+	META_DIR meta
 )
+
+# 插件与宿主共用同一个 SDK 动态库；SDK 随应用分发，不打进插件 zip
+target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 ```
 
-`dgl_add_plugin`（`cmake/Plugins.cmake`）负责：编译时定义 `PLUGIN_BUILD`、加入 `include/plugin` 与 `include/module` 包含路径、编入 `src/module/ModuleValue.cpp`、设置无前缀主干名、构建后复制动态库与侧车、登记安装规则。
+`SOURCES` 与 `META_DIR` 相对插件自身目录；根 `CMakeLists.txt` 用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `module/*/CMakeLists.txt` 并 `add_subdirectory`，新增插件目录后重新配置即可被发现，不需要改根脚本。
+
+`dgl_add_plugin`（`cmake/Plugins.cmake`）负责：编译时定义 `PLUGIN_BUILD`、加入 `include/plugin` 与 `include/module` 包含路径、编入 `src/module/ModuleValue.cpp`（这三者以 `${PROJECT_SOURCE_DIR}` 为基准，因为调用点在插件子目录里）、设置无前缀主干名、构建后复制动态库与侧车、登记安装规则。
 
 ### 扫描与加载
 

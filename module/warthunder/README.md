@@ -62,16 +62,19 @@
 
 ## 构建与部署
 
-插件由根 `CMakeLists.txt` 的插件小节统一注册：
+插件由本目录的 `CMakeLists.txt` 注册（默认不参与 app 构建，配置时加 `-DDGLAB_BUILD_PLUGINS=ON`）：
 
 ```cmake
 dgl_add_plugin(dgl_warthunder_plugin
 	SOURCES
-		module/warthunder/WarThunderPlugin.h
-		module/warthunder/WarThunderPlugin.cpp
+		WarThunderPlugin.h
+		WarThunderPlugin.cpp
 	QT_LIBS Qt::Core Qt::Network
-	META_DIR module/warthunder/meta
+	META_DIR meta
 )
+
+# 插件与宿主共用同一个 SDK 动态库；SDK 随应用分发，不打进插件 zip
+target_link_libraries(dgl_warthunder_plugin PRIVATE dglab_plugin_sdk)
 ```
 
 构建后动态库复制到 `<程序目录>/module/`，侧车目录 `meta/` 的内容整体复制到 `<程序目录>/module/dgl_warthunder_plugin/`，即展示元数据位于 `<程序目录>/module/dgl_warthunder_plugin/plugin.json`。

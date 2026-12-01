@@ -102,7 +102,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/qt
 cmake --build build --config Release
 ```
 
-输出目录里只有 `DG-LAB-Client`、插件与 Qt 运行时；此时 `ctest` 无测试可跑，报 `No tests were found`。
+输出目录里只有 `DG-LAB-Client`、`dglab_plugin_sdk` 与 Qt 运行时（插件默认不构建，见下方「插件（可选构建）」）；此时 `ctest` 无测试可跑，报 `No tests were found`。
 
 ### 启用测试的构建与运行
 
@@ -113,6 +113,23 @@ ctest -C Release --output-on-failure --test-dir build
 ```
 
 当前 16 个目标：`event_engine` / `rule_graph_eval` / `event_engine_module` / `event_merge` / `event_wave` / `opossum_frames` / `device_link` / `paw_device` / `civet_device` / `input_link` / `model_recognition` / `wave_library` / `wave_import_export` / `wave_zip` / `wave_tag` / `config_reload`。`input_link` 覆盖输入设备多实例的实例模块名生成与同后四位消歧、连接注册 / 断开注销（数值模块、内置事件声明与引擎运行期状态三者同步）与旧配置迁移。测试程序不与 windeployqt 部署过的输出目录同处一地，Windows 上加载 Qt DLL 所需的环境变量由 CMake 从 `Qt6::Core` 的导入位置推导后写进 `ctest` 环境，不需要手工配 PATH；三个平台的 CI 工作流都带 `-DDGLAB_BUILD_TESTS=ON` 构建并执行 `ctest`，测试失败即工作流失败。
+
+## 插件（可选构建）
+
+插件（`module/` 下的动态库）与应用是两条独立的构建线：每个插件自带 `module/<插件>/CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS` 控制是否随应用一起构建，**默认 OFF**。OFF 时根本不进 `module/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的目录与安装包里没有 `module/`——插件版本由 [distribution.md](distribution.md) 的插件线单独发布。
+
+```bash
+# 本地调试插件：连宿主一起构建，插件动态库与侧车 POST_BUILD 复制到 <输出目录>/module/
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/qt -DDGLAB_BUILD_PLUGINS=ON
+cmake --build build --config Release
+
+# 只编某一个插件（配置同上；宿主不必整体编译，供 plugin-release.yml 这类场景使用）
+cmake --build build --target dgl_gsi_plugin --config Release
+```
+
+- **新增插件目录不需要改根脚本**：根 `CMakeLists.txt` 用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `module/*/CMakeLists.txt` 并 `add_subdirectory`，重新配置即可自动发现。
+- **`dgl_add_plugin` 的路径基准**：宿主侧公共源码与头文件（`src/module/ModuleValue.cpp`、`include/plugin`、`include/module`）用 `${PROJECT_SOURCE_DIR}` 解析；`META_DIR` 则相对插件自身目录解析，因为调用点在插件子目录里。
+- **`dglab_plugin_sdk` 与插件无关地随应用分发**：插件动态库只有一条链接依赖，运行时绑定宿主进程里的那一份，插件 zip 里不带 SDK。
 
 ## 验收清单
 

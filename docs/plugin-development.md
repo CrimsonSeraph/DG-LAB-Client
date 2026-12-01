@@ -12,9 +12,10 @@
 
 ### 1. 目录与现有插件
 
-- **源码目录**: `module/`（每个插件一个子目录，如 `module/gsi/`、`module/warthunder/`）。
+- **源码目录**: `module/`（每个插件一个子目录，如 `module/gsi/`、`module/warthunder/`），每个插件目录自带 `CMakeLists.txt`。
 - **运行时扫描目录**: 默认 `<程序目录>/module/`，构建后插件 DLL 自动复制至此；路径可由 `config/main.json` 的 `app.module.path` 更改。
 - **现有插件**: `module/gsi/`（CS2 GSI 插件）、`module/warthunder/`（战争雷霆遥测插件）；社区模板见 [`docs/community_plugin_template/`](community_plugin_template/README.md)。
+- **构建归属**: 插件默认不参与 app 构建（`DGLAB_BUILD_PLUGINS=OFF`），因此 app 安装包与压缩包里没有插件；本地调试传 `-DDGLAB_BUILD_PLUGINS=ON`，发布走 `.github/workflows/plugin-release.yml`。见 [build.md](build.md) 的「插件（可选构建）」与 [distribution.md](distribution.md)。
 
 ### 2. 接口（IPlugin，`include/plugin/IPlugin.h`）
 
@@ -72,24 +73,29 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 
 ### 6. 构建示例（CMake）
 
-插件统一通过 `cmake/Plugins.cmake` 的 `dgl_add_plugin(<目标名> ...)` 注册，参数三项：`SOURCES`（插件源文件，必填）、`QT_LIBS`（按需链接的 Qt 模块）、`META_DIR`（展示元数据侧车目录）。
+插件在自己的目录里用 `cmake/Plugins.cmake` 的 `dgl_add_plugin(<目标名> ...)` 注册（文件为 `module/<插件>/CMakeLists.txt`），参数三项：`SOURCES`（插件源文件，必填）、`QT_LIBS`（按需链接的 Qt 模块）、`META_DIR`（展示元数据侧车目录），`SOURCES` 与 `META_DIR` 都相对插件自身目录：
 
 ```cmake
 dgl_add_plugin(dgl_my_plugin
-    SOURCES
-        module/my/MyPlugin.h
-        module/my/MyPlugin.cpp
-    QT_LIBS
-        Qt::Core
-        Qt::Network        # 按需
-        Qt::WebSockets     # 按需，WebSocket 类插件追加
-    META_DIR module/my/meta
+	SOURCES
+		MyPlugin.h
+		MyPlugin.cpp
+	QT_LIBS
+		Qt::Core
+		Qt::Network        # 按需
+		Qt::WebSockets     # 按需，WebSocket 类插件追加
+	META_DIR meta
 )
+
+# 插件与宿主共用同一个 SDK 动态库；SDK 随应用分发，不打进插件 zip
+target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 ```
+
+根 `CMakeLists.txt` 不再硬编码插件：`DGLAB_BUILD_PLUGINS=ON` 时用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `module/*/CMakeLists.txt` 并 `add_subdirectory`，新增插件目录不需要改根脚本。
 
 `META_DIR` 指向存放 `plugin.json` 的侧车目录：配置期解析为绝对路径，构建后连同动态库复制到 `<程序目录>/module/<目标名>/`，安装时同样随动态库落位；宿主按 `<插件目录>/<动态库主干名>/plugin.json` 读取。
 
-include 路径（`include/plugin`、`include/module`）、`PLUGIN_BUILD` 编译定义、`ModuleValue` 编译、`PREFIX ""`（动态库主干名恒等于目标名，侧车目录名才与之对应），以及构建后复制到 `module/` 目录，全部由 `dgl_add_plugin` 处理，插件作者无需手写。
+include 路径（`include/plugin`、`include/module`）、`PLUGIN_BUILD` 编译定义、`ModuleValue` 编译、`PREFIX ""`（动态库主干名恒等于目标名，侧车目录名才与之对应），以及构建后复制到 `module/` 目录，全部由 `dgl_add_plugin` 处理，插件作者无需手写；这些宿主侧路径以 `${PROJECT_SOURCE_DIR}` 为基准，因为 `dgl_add_plugin` 的调用点在插件子目录里。
 
 侧车 `plugin.json` 最小示例（字段均可选，缺失时回退到插件自描述的名称）：
 
