@@ -466,6 +466,11 @@ ApplicationWindow {
         id: ipSelectDialog
     }
 
+    // 版本注意事项对话框（启动后由 NoticeBridge 请求、UiConnector 打开，确认一次即不再提示）
+    NoticeDialog {
+        id: noticeDialog
+    }
+
     // 通用确认弹层（C++ 侧 UiConnector::ask_confirm 驱动，声明在最后以便盖在更新对话框之上）
     ConfirmDialog {
         id: confirmDialog

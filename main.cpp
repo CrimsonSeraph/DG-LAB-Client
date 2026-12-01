@@ -16,6 +16,7 @@
 #include "ModuleBannerImageProvider.h"
 #include "ModuleBridge.h"
 #include "ModuleManager.h"
+#include "NoticeBridge.h"
 #include "RuleGraphBridge.h"
 #include "RuleManager.h"
 #include "ThemeManager.h"
@@ -270,6 +271,8 @@ int main(int argc, char* argv[]) {
     // 初始化更新系统
     UpdateManager update_manager;
     UpdateBridge update_bridge(&update_manager);
+    // 版本注意事项：读取 :/notices/assets/notices.json，按 app.notice_acknowledged 只提示一次
+    NoticeBridge notice_bridge;
 
     QQmlApplicationEngine engine;
     // 插件侧车头图：image://modulebanner/<插件文件名>/<头图文件名>，提供器由引擎接管生命周期
@@ -286,11 +289,12 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("ruleGraph"), &rule_graph);
     engine.rootContext()->setContextProperty(QStringLiteral("logBridge"), &log_bridge);
     engine.rootContext()->setContextProperty(QStringLiteral("updateBridge"), &update_bridge);
+    engine.rootContext()->setContextProperty(QStringLiteral("notice"), &notice_bridge);
     engine.rootContext()->setContextProperty(QStringLiteral("tray"), &tray);
 
     // QML 交互连接集中在 C++ 侧
     UiConnector connector(&bridge, &home, &theme, &device, &module_bridge, &wave, &ble, &rule_graph,
-        &log_bridge, &update_bridge, &market_bridge);
+        &log_bridge, &update_bridge, &notice_bridge, &market_bridge);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, []() { QCoreApplication::exit(-1); }, Qt::QueuedConnection);
 
     engine.loadFromModule("Dglab", "MainWindow");
@@ -304,6 +308,9 @@ int main(int argc, char* argv[]) {
 
     // 启动静默检查更新：延迟执行、一天最多一次，失败不弹错误
     update_bridge.schedule_startup_check();
+
+    // 版本注意事项：主窗口显示后延迟弹出一次，确认过的 id 不再提示
+    notice_bridge.schedule_show();
 
     // 首次运行的一次性提示：Windows 11 默认把新建的托盘图标收进折叠区，应用无法程序化强制显示，
     // 只能引导用户自己把它拖到常显区域；提示记录写入 app.ui.tray_hint_shown，只提示一次

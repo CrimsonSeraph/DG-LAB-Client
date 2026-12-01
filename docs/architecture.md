@@ -126,6 +126,8 @@ DG-LAB-Client/
 
 `main.cpp` 是组合根：它装配配置、日志、模块管理器、事件运行时、设备控制器与桥接对象，事件层因此不需要认识界面层。
 
+**版本注意事项（NoticeBridge）**：升级后需要告知用户的变化（例如插件运行期目录从 `module/` 改到 `plugins/`）走一套「只提示一次」的机制——载体是随 Qt 资源打包的 `assets/notices.json`（运行期 `:/notices/assets/notices.json`，结构 `{ schemaVersion, notices: [{ id, level, title, body[] }] }`），`NoticeBridge` 读取后与 `user.json` 的 `app.notice_acknowledged`（已确认的 notice id）比对，主窗口显示后延迟弹出 `NoticeDialog`，用户点「我知道了」才写回已读并关闭。健壮性口径：资源缺失、JSON 解析失败、字段类型不对都只记一条 WARN 并当作「没有注意事项」，绝不阻塞启动；「无内容」按关键字段判定（`notices` 为空数组，或条目缺 `level` / `title` / `body` 之一或为空），不是按文件大小。结构只增不改——**未知字段一律忽略**，将来加新的 `level`（info / error）或新字段不需要改解析代码。
+
 **规则系统的引导也在组合根**：`config.initialize()` 成功之后，由 `main.cpp` 紧跟着调用 `RuleManager::instance().init()` 与 `load_rule_file("rules.json")`。此前这段引导在 `AppConfig::initialize()` 里，等于让 Core 层认识 Rule 层；搬出来之后 `Dglab.Core` 没有任何指向 `Dglab.Rule` 的依赖（模块化迁移也要求这一点：Core 的分区单元不能 include 规则层的头）。
 
 ## 配置系统

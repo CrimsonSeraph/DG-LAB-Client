@@ -339,12 +339,14 @@ set(UI_QML
 	include/ui/EventBridge.h
 )
 
-# 更新桥接
+# 更新桥接 + 版本注意事项桥接
 set(UI_UPDATE
 	# 源文件
 	src/ui/UpdateBridge.cpp
+	src/ui/NoticeBridge.cpp
 	# 头文件
 	include/ui/UpdateBridge.h
+	include/ui/NoticeBridge.h
 )
 
 # 资源与配置
@@ -461,6 +463,7 @@ if(QT_VERSION_MAJOR EQUAL 6)
 		src/ui/qml/dialogs/RuleDiscardDialog.qml
 		src/ui/qml/dialogs/UpdateDialog.qml
 		src/ui/qml/dialogs/IpSelectDialog.qml
+		src/ui/qml/dialogs/NoticeDialog.qml
 		src/ui/qml/components/AppIcon.qml
 		src/ui/qml/components/NavButton.qml
 		src/ui/qml/components/GlassCard.qml

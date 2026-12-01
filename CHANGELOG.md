@@ -10,6 +10,10 @@
 
 > **变动**: [v2.6.0...HEAD](https://github.com/CrimsonSeraph/DG-LAB-Client/compare/v2.6.0...HEAD)
 
+### Added
+
+- **版本注意事项提示**：新增 `assets/notices.json`（随 Qt 资源打包，运行期 `:/notices/assets/notices.json`）、`NoticeBridge` 与 `NoticeDialog`——升级后需要告知用户的变化只在启动时提示一次，已读记录写入 `user.json` 的 `app.notice_acknowledged`（值是 notice id），换一个新 id 会再次提示。首条内容是「插件运行期目录已改为 `<程序目录>/plugins/`」。结构只增不改（未知字段忽略），资源缺失 / JSON 损坏 / 字段类型不对一律按「没有注意事项」处理并记一条 WARN，不阻塞启动。
+
 ### Fixed
 
 - 修复各平台更新脚本的安装路径、回滚清理与启动问题：Windows 装回原目录并校验；macOS 正确识别最外层 `.app`、DMG 缺失回滚；Linux 校验可执行权限并避免 SIGHUP。

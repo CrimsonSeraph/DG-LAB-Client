@@ -21,6 +21,7 @@ class HomeBridge;
 class IpSelector;
 class LogBridge;
 class MarketBridge;
+class NoticeBridge;
 class ModuleBridge;
 class RuleGraphBridge;
 class ThemeManager;
@@ -38,7 +39,8 @@ class UiConnector : public QObject {
 public:
     UiConnector(AppBridge* app, HomeBridge* home, ThemeManager* theme, DeviceController* device,
         ModuleBridge* module, WaveBridge* wave, CoyoteBleController* ble, RuleGraphBridge* rule_graph,
-        LogBridge* log, UpdateBridge* update, MarketBridge* market, QObject* parent = nullptr);
+        LogBridge* log, UpdateBridge* update, NoticeBridge* notice, MarketBridge* market,
+        QObject* parent = nullptr);
 
     /// @brief 在 engine.load 之后调用，连接根对象下的全部交互控件
     void attach(QObject* root_object);
@@ -181,6 +183,12 @@ private slots:
     void on_update_apply_clicked();
     void on_update_open_release_clicked();
     void on_update_dialog_close_clicked();
+
+    /// @brief NoticeBridge 请求展示版本注意事项（主窗口显示后延迟触发）
+    void on_notice_requested();
+
+    /// @brief 版本注意事项「我知道了」：写入 user.json 的 app.notice_acknowledged 后关闭
+    void on_notice_confirm_clicked();
     // 迷你窗
     void on_home_mini_window_clicked();
     void on_mini_window_lock_clicked();
@@ -286,5 +294,6 @@ private:
     QList<ItemWatch> watches_;
     QSet<QObject*> connected_items_;
     UpdateBridge* update_ = nullptr;
+    NoticeBridge* notice_ = nullptr;
     MarketBridge* market_ = nullptr;
 };

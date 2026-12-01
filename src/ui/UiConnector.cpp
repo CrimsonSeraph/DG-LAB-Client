@@ -13,6 +13,7 @@
 #include "LogBridge.h"
 #include "MarketBridge.h"
 #include "ModuleBridge.h"
+#include "NoticeBridge.h"
 #include "RuleGraphBridge.h"
 #include "ThemeManager.h"
 #include "UpdateBridge.h"
@@ -169,8 +170,8 @@ namespace {
 
 UiConnector::UiConnector(AppBridge* app, HomeBridge* home, ThemeManager* theme,
     DeviceController* device, ModuleBridge* module, WaveBridge* wave, CoyoteBleController* ble,
-    RuleGraphBridge* rule_graph, LogBridge* log, UpdateBridge* update, MarketBridge* market,
-    QObject* parent)
+    RuleGraphBridge* rule_graph, LogBridge* log, UpdateBridge* update, NoticeBridge* notice,
+    MarketBridge* market, QObject* parent)
     : QObject(parent)
     , app_(app)
     , home_(home)
@@ -182,6 +183,7 @@ UiConnector::UiConnector(AppBridge* app, HomeBridge* home, ThemeManager* theme,
     , rule_graph_(rule_graph)
     , log_(log)
     , update_(update)
+    , notice_(notice)
     , market_(market) {
     if (log_ != nullptr) {
         // statusMessage 现在只在导出失败时发出，走 danger；成功走 exportChanged 带路径
@@ -290,6 +292,11 @@ UiConnector::UiConnector(AppBridge* app, HomeBridge* home, ThemeManager* theme,
                     app_->showToast(message, AppBridge::StatusInfo);
                 }
             });
+    }
+    if (notice_ != nullptr) {
+        // 启动提示：NoticeBridge 延迟发出请求，这里负责按 objectName 打开对话框
+        QObject::connect(notice_, &NoticeBridge::notice_requested, this,
+            &UiConnector::on_notice_requested);
     }
     if (update_ != nullptr) {
         QObject::connect(update_, &UpdateBridge::toast_requested, this,
@@ -612,6 +619,7 @@ void UiConnector::attach(QObject* root_object) {
     connect_clicked(root_object, "updateDialogApplyButton", SLOT(on_update_apply_clicked()));
     connect_clicked(root_object, "updateDialogReleaseUrlButton", SLOT(on_update_open_release_clicked()));
     connect_clicked(root_object, "updateDialogCloseButton", SLOT(on_update_dialog_close_clicked()));
+    connect_clicked(root_object, "noticeDialogConfirmButton", SLOT(on_notice_confirm_clicked()));
 
     LOG_MODULE("UiConnector", "attach", LOG_INFO, "QML 连接已完成");
 }
@@ -1820,6 +1828,20 @@ void UiConnector::on_update_open_release_clicked() {
     if (update_ != nullptr) {
         update_->open_release_url();
     }
+}
+
+void UiConnector::on_notice_requested() {
+    if (notice_ == nullptr || !notice_->has_notice()) {
+        return;
+    }
+    open_dialog("noticeDialog");
+}
+
+void UiConnector::on_notice_confirm_clicked() {
+    if (notice_ != nullptr) {
+        notice_->confirm();
+    }
+    close_dialog("noticeDialog");
 }
 
 void UiConnector::on_update_dialog_close_clicked() {

@@ -16,4 +16,8 @@
     <qresource prefix="/waves">
         <file>assets/waves/official_waves.json</file>
     </qresource>
+    <!-- 版本注意事项：NoticeBridge 从 :/notices/assets/notices.json 读取，按 id 只提示一次 -->
+    <qresource prefix="/notices">
+        <file>assets/notices.json</file>
+    </qresource>
 </RCC>

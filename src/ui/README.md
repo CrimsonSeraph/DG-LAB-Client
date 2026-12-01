@@ -436,6 +436,9 @@ C++ 侧配套：`ModuleManager::download_plugin(url, sha256)` 只接受 http(s) 
 | `updateDialogProgress` | 下载进度条：`downloading` 时可见，值取 `progress` |
 | `updateDialogCheckButton` / `updateDialogDownloadButton` / `updateDialogApplyButton` | 检查更新 / 下载更新（`hasUpdate` 且未就绪时可见，下载中置灰）/ 重启并安装（`ready_to_install` 时可见，`danger` + `outline` 组合，沿用「先经 `confirmDialog` 确认」的既有槽） |
 | `updateDialogReleaseUrlButton` / `updateDialogCloseButton` | 查看完整更新说明（`release_url` 非空时可见，调 `open_release_url()`）/ 关闭对话框（`UiConnector::on_update_dialog_close_clicked()`） |
+| `noticeDialog` | 版本注意事项对话框（`dialogs/NoticeDialog.qml`）：启动后由 `NoticeBridge::notice_requested` 请求、`UiConnector::on_notice_requested()` 打开；`closePolicy: Popup.NoAutoClose`，只认「我知道了」，避免点遮罩就被当成已读 |
+| `noticeDialogLevelBadge` / `noticeDialogBodyText` / `noticeDialogScrollBar` | 等级徽标（`warn` → 警示色、`error` → 危险色、其它 → 信息色）、正文全文（放在 `Flickable` 里滚动）与滚动条：只读绑定 `notice` |
+| `noticeDialogConfirmButton` | 「我知道了」→ `UiConnector::on_notice_confirm_clicked()`：把当前 notice id 写进 `user.json` 的 `app.notice_acknowledged` 并关闭，同一条不再提示 |
 
 ## 样式令牌（style/ 单例）
 
