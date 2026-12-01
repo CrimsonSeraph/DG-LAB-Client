@@ -1,6 +1,6 @@
 # 事件与映射配置（events / user.json）
 
-> 本文档描述插件的**事件声明**与用户的**映射配置**：插件在侧车 `plugin.json` 的 `events` 里声明「什么数值变化算一次事件」，用户在 `user.json` 的 `app.plugins.<模块名>` 里决定「这次事件输出到哪个通道、加多少」；通道上限与安全上限属于通道，写在全局的 `app.channels.<通道>`。数值注册与插件接口见 [`module/README.md`](../module/README.md)，起步模板见 [`docs/community_plugin_template/`](community_plugin_template/README.md)。
+> 本文档描述插件的**事件声明**与用户的**映射配置**：插件在侧车 `plugin.json` 的 `events` 里声明「什么数值变化算一次事件」，用户在 `user.json` 的 `app.plugins.<模块名>` 里决定「这次事件输出到哪个通道、加多少」；通道上限与安全上限属于通道，写在全局的 `app.channels.<通道>`。数值注册与插件接口见 [`plugins/README.md`](../plugins/README.md)，起步模板见 [`docs/community_plugin_template/`](community_plugin_template/README.md)。
 
 ## 一、概念
 

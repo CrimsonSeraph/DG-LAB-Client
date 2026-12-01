@@ -13,7 +13,7 @@ DG-LAB-Client 是一个为 DG-LAB（地牢实验室）设备设计的桌面客�
 - **C++ 主程序**: 负责界面桥接、多级配置（main/system/user）、规则与规则图、波形库、日志系统与传输调度。
 - **内置 WebSocket 中转服务**: 应用自身托管 DG-LAB 中转服务（V3 端口 9999 / V4 端口 9998），由 DG-LAB APP 扫码配对，应用直接下发强度/波形/清除指令并接收回传；配对二维码由内嵌 `qrcodegen` 生成，载荷按官方终端二维码协议拼成 `https://www.dungeon-lab.com/app-download.php#DGLAB-SOCKET#ws://<局域网 IP>:<V3 端口>/<终端 ID>`（恰好两个 `#`，SOCKET 地址后不带额外路径），缺少官网下载地址或 `DGLAB-SOCKET` 标签时 APP 无法识别。`Bridge.py` / `WebSocketCore.py` 已退出 WebSocket 链路，Python 不再是宿主依赖：游戏目录查找由插件 SDK 的 `dglab_find_game_dir` 承担，`python/` 目录只留给插件自带的脚本。
 - **规则引擎**: 支持加载带占位符 `{}` 的 JSON 规则文件，动态填入参数（例如从外部数据模块接收的数值），生成最终命令。规则可指定通道（A/B）、模式（0~4）和值计算表达式（支持四则运算、括号）。
-- **数据扩展机制（插件化）**: 通过动态库插件（`module/`）从不同外部源获取数据——仓库自带 CS2 GSI 与战争雷霆两个插件源码，插件**独立构建与分发**（app 安装包不含插件，由 `plugin-release.yml` 单独发布，详见 [distribution.md](distribution.md)），主程序仅负责扫描 `<程序目录>/module/`、接收数值序列并按规则处理，不关心数据具体含义。
+- **数据扩展机制（插件化）**: 通过动态库插件（`plugins/`）从不同外部源获取数据——仓库自带 CS2 GSI 与战争雷霆两个插件源码，插件**独立构建与分发**（app 安装包不含插件，由 `plugin-release.yml` 单独发布，详见 [distribution.md](distribution.md)），主程序仅负责扫描 `<程序目录>/module/`、接收数值序列并按规则处理，不关心数据具体含义。
 
 ## 界面层与配置层
 
@@ -32,8 +32,9 @@ DG-LAB-Client/
 ├── docs/                       # 开发文档（主题令牌、预设配色与对比度）
 ├── include/                    # C++ 公共头文件，按 core / rule / module / wave / ble / net / plugin / ui 分层（见 include/README.md）
 ├── licenses/                   # 第三方许可证文本（LGPLv3）
-├── module/                     # 动态库插件源码：gsi、warthunder（各自带 CMakeLists，默认不随 app 构建，见 module/README.md）
+├── modules/                    # C++20 模块接口单元（.cppm）：modules/<layer>/<Name>.cppm，实现单元仍在 src/<layer>/
 ├── packaging/                  # Linux/macOS 桌面快捷
+├── plugins/                    # 动态库插件源码：gsi、warthunder（各自带 CMakeLists，默认不随 app 构建，见 plugins/README.md）
 ├── python/                     # 可选 Python 资源目录（插件脚本随插件分发，宿主不内置脚本）
 ├── screenshot/                 # 文档用截图（pages：当前界面四页）
 ├── src/                        # C++ 源文件，与 include/ 一一对应（见 src/README.md）
@@ -50,9 +51,25 @@ DG-LAB-Client/
 └── main.cpp                    # 程序入口
 ```
 
+## 术语：插件与数值模块
+
+仓库里 **插件（plugin）** 与 **数值模块（module）** 是两件事，名字相近但不是同义词：
+
+| 维度 | 插件（plugin） | 数值模块（module） |
+| --- | --- | --- |
+| 是什么 | 动态库扩展，实现 `IPlugin` 契约，由 `QLibrary` 在运行时加载 | 规则与事件引擎订阅的命名数值通道（如 `cs2`、`paw_430C`、`civet_430C`） |
+| 源码位置 | `plugins/<name>/`（各自带 `CMakeLists.txt` 与 `meta/plugin.json`） | `include/module/` 与 `src/module/`；C++20 模块迁移完成后并入 `Dglab.Module` |
+| 契约头 / 接口 | `include/plugin/`：`IPlugin.h`、`PluginHost.h`、`plugin_export.h`、`PluginMeta.h`、`PathFinder.h`、`PythonRunner.h` | `include/module/`：`ModuleValue.h`、`Module.h`、`ModuleManager.h`、`DataListener.h` |
+| 二进制形态 | `dglab_plugin_sdk` 共享库只导出 C ABI；插件动态库落在 `<程序目录>/module/`（**运行期目录改名另行提交**） | 编进宿主可执行文件（`ModuleManager` 等），没有独立二进制 |
+| 数值来源 | 插件只是数值的提供方之一 | 来源可以是插件，也可以是**内置蓝牙设备**：`src/device/DeviceValueBridge.cpp` 用 `ModuleManager::register_module_values` 注册 `paw_` / `civet_` 数值 |
+
+**一句话规则**：新代码里「插件」只能用 plugin 相关标识（`plugin/`、`plugins/`、`DGLAB_BUILD_PLUGINS`、`dgl_*_plugin`），「数值模块」只能用 module 相关标识（`module/`、`ModuleValue`、`ModuleManager`、`Dglab.Module`），两者不得互相借用命名。
+
+`PluginMeta.h` 的归位就是按这条做的：它是插件侧车 `plugin.json` 的解析结果，属于 **plugin** 侧，因此从 `include/module/` 移到 `include/plugin/`（包含者改成路径限定的 `#include "plugin/PluginMeta.h"`）。迁移登记里 `Dglab.Module:PluginMeta` 分区仍然存在——实现单元是 `src/module/PluginMeta.cpp`，只是它的接口头放在 plugin/ 下。
+
 ## 模块与分区
 
-**阶段 2：Core 的配置与日志已迁移**（AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、LogExporter，加上阶段 1 的 Console / ProcessChecker / DebugLog / DebugLogUtils，共 11 个分区），**UpdateManager 待阶段 3**（Q_OBJECT，需连同 moc 接线一起做）。已迁移的分区由 `src/core/Dglab.Core.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用 Core 的类型。本节与 [module-graph.json](module-graph.json) 既是现状记录，也是后续阶段的目标。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
+**阶段 2：Core 的配置与日志已迁移**（AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、LogExporter，加上阶段 1 的 Console / ProcessChecker / DebugLog / DebugLogUtils，共 11 个分区），**UpdateManager 待阶段 3**（Q_OBJECT，需连同 moc 接线一起做）。已迁移的分区由 `modules/core/Dglab.Core.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用 Core 的类型。本节与 [module-graph.json](module-graph.json) 既是现状记录，也是后续阶段的目标。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
 
 模块一层一个，层内一个类一个分区，接口单元按层汇总：
 
@@ -68,12 +85,12 @@ DG-LAB-Client/
 | `Dglab.Net` | `src/net` | 2 | 0 | DglabRelayServer、IpSelector |
 | `Dglab.Ui` | `src/ui` | 15 | 0 | ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge |
 
-\* 为已迁移分区（`status = migrated`、`phase = 1|2`）：接口单元在 `src/core/DebugLog.cppm` 这一类文件里，实现单元是同名 `.cpp`，原来的 `include/core/*.h` 已删除（`DebugLog.h` 例外，见「桥接路径」）。其余分区的 `status` 仍是 `planned`。
+\* 为已迁移分区（`status = migrated`、`phase = 1|2`）：接口单元在 `modules/core/DebugLog.cppm` 这一类文件里，实现单元是同名 `.cpp`，原来的 `include/core/*.h` 已删除（`DebugLog.h` 例外，见「桥接路径」）。其余分区的 `status` 仍是 `planned`。
 
 **文件布局规则**
 
-- `src/<layer>/Dglab.<Layer>.cppm`：接口单元 `export module Dglab.<Layer>;`，内部只有 `export import :<Name>;` 把本层分区汇总出去——消费方 `import Dglab.Ui;` 就够了。
-- `src/<layer>/<Name>.cppm`：分区接口单元 `export module Dglab.<Layer>:<Name>;`。
+- `modules/<layer>/Dglab.<Layer>.cppm`：接口单元 `export module Dglab.<Layer>;`，内部只有 `export import :<Name>;` 把本层分区汇总出去——消费方 `import Dglab.Ui;` 就够了。
+- `modules/<layer>/<Name>.cppm`：分区接口单元 `export module Dglab.<Layer>:<Name>;`。
 - `src/<layer>/<Name>.cpp`：同名分区的实现单元 `module Dglab.<Layer>:<Name>;`，不再 `#include` 自己的接口。
 - 一个分区迁完之后删掉 `include/<layer>/<Name>.h`；`_impl.hpp`（模板与内联实现）与 `_utils.hpp`（辅助模板）并入该分区的接口单元，不再单独存在。**阶段 1 已按此删除 `include/core/Console.h`、`include/core/ProcessChecker.h`、`include/core/DebugLog_utils.hpp`；`include/core/DebugLog.h` 降级为门面头，保留到阶段 10 才清除。**
 
@@ -166,7 +183,7 @@ DG-LAB-Client/
 
 **主题与令牌**: 17 套预设，默认 `classic`（DefaultConfigs、出厂 `config/user.json` 与 ThemeManager 回退值三处统一）。颜色只走 `Theme` 令牌，QML 不出现颜色字面量；令牌清单见 [theme.md](theme.md)。
 
-**插件侧车元数据**: 展示元数据放在 `<exe>/module/<dll主干名>/plugin.json`（源码侧 `module/<name>/meta/`，经 `dgl_add_plugin(META_DIR ...)` 部署）。展示名与模块标识分离，`IPlugin::name()` 仍是模块标识（规则引用依赖它，不得改）。
+**插件侧车元数据**: 展示元数据放在 `<exe>/module/<dll主干名>/plugin.json`（源码侧 `plugins/<name>/meta/`，经 `dgl_add_plugin(META_DIR ...)` 部署）。展示名与模块标识分离，`IPlugin::name()` 仍是模块标识（规则引用依赖它，不得改）。
 
 **事件模型**: 声明在侧车 `events`；触发由宿主按「已注册数值 + compare」判定；映射存 `user.json`；事件只产出数值，走向与强度由规则决定；事件不落 `enabled`（只由级联决定）；`dataType` 取 strength / percent / wave；无子选项事件用隐式子选项 id `default`。语义见 [event-mapping.md](event-mapping.md)。
 

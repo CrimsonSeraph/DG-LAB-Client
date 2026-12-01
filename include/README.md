@@ -42,7 +42,7 @@ include/
 | `LogExporter.h` | 门面头：`LogExporter` 已迁到模块 `Dglab.Core`，这里只留 `import Dglab.Core;`（被未迁移的 `include/ui/LogBridge.h` 包含） |
 | `UpdateManager.h` | 自动更新：清单拉取、版本比较、平台包选择、SHA256 校验、更新脚本生成与执行（迁移留到阶段 3） |
 
-> 其余 core 头（AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / Console / ProcessChecker / DebugLog_utils）已随迁移删除，声明与模板实现都在模块 `src/core/*.cppm` 里，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」。
+> 其余 core 头（AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / Console / ProcessChecker / DebugLog_utils）已随迁移删除，声明与模板实现都在模块 `modules/core/*.cppm` 里，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」。
 
 ## 二、rule/
 
@@ -60,7 +60,8 @@ include/
 | `Module.h`        | 模块（数值集合与通道挂载）                    |
 | `ModuleManager.h` | 数值调度、变化推送、插件宿主（`IPluginHost`） |
 | `DataListener.h`  | 通用数据接收器与解析器接口                    |
-| `PluginMeta.h`    | 展示元数据侧车（`plugin.json`）读取           |
+
+> 本层是**数值模块**（规则与事件引擎订阅的命名数值通道），不是**插件**：插件契约在 `plugin/`，插件源码在 `plugins/`，两者的区别见 [../docs/architecture.md](../docs/architecture.md) 的「术语：插件与数值模块」。
 
 ## 四、wave/ · ble/ · net/ · device/
 
@@ -87,6 +88,7 @@ include/
 | `IPlugin.h`       | 插件纯虚基类与生命周期/自描述接口                          |
 | `PluginHost.h`    | 宿主上下文接口（数值注册、数据接收、配置读写、通知、周期） |
 | `plugin_export.h` | 导出宏与 API 版本                                          |
+| `PluginMeta.h`    | 插件展示元数据侧车（`plugin.json`）的解析结果与读取函数    |
 
 ## 六、ui/
 
@@ -204,7 +206,7 @@ QML 不写信号处理器（`onClicked` / `Connections`），每个交互控件�
 
 ### 插件约定（`plugin/IPlugin.h`）
 
-插件实例由插件内部 `new`，宿主仅调用 `destroy_plugin` 销毁；禁止跨模块 `new` / `delete`，插件内禁止使用静态全局变量。所有可能失败的操作返回错误码而非抛出异常。详见 [module/README.md](../module/README.md)。
+插件实例由插件内部 `new`，宿主仅调用 `destroy_plugin` 销毁；禁止跨模块 `new` / `delete`，插件内禁止使用静态全局变量。所有可能失败的操作返回错误码而非抛出异常。详见 [plugins/README.md](../plugins/README.md)。
 
 ### 更新清单与版本比较（`core/UpdateManager.h`）
 

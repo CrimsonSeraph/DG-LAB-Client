@@ -100,14 +100,14 @@ int main(int argc, char* argv[]) {
     }
 
     // 规则系统由组合根引导：Core 层不认识 Rule 层（AppConfig 只负责配置）
-    LOG_MODULE("Main", "main", LOG_DEBUG, "规则系统开始初始化");
+    LOG_MODULE("main", "main", LOG_DEBUG, "规则系统开始初始化");
     try {
         RuleManager::instance().init();
         RuleManager::instance().load_rule_file("rules.json");
-        LOG_MODULE("Main", "main", LOG_INFO, "规则系统初始化完成");
+        LOG_MODULE("main", "main", LOG_INFO, "规则系统初始化完成");
     }
     catch (const std::exception& e) {
-        LOG_MODULE("Main", "main", LOG_ERROR, "规则系统初始化失败: " << e.what());
+        LOG_MODULE("main", "main", LOG_ERROR, "规则系统初始化失败: " << e.what());
     }
 
     std::string error_msg;

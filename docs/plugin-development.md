@@ -12,9 +12,9 @@
 
 ### 1. 目录与现有插件
 
-- **源码目录**: `module/`（每个插件一个子目录，如 `module/gsi/`、`module/warthunder/`），每个插件目录自带 `CMakeLists.txt`。
+- **源码目录**: `plugins/`（每个插件一个子目录，如 `plugins/gsi/`、`plugins/warthunder/`），每个插件目录自带 `CMakeLists.txt`。
 - **运行时扫描目录**: 默认 `<程序目录>/module/`，构建后插件 DLL 自动复制至此；路径可由 `config/main.json` 的 `app.module.path` 更改。
-- **现有插件**: `module/gsi/`（CS2 GSI 插件）、`module/warthunder/`（战争雷霆遥测插件）；社区模板见 [`docs/community_plugin_template/`](community_plugin_template/README.md)。
+- **现有插件**: `plugins/gsi/`（CS2 GSI 插件）、`plugins/warthunder/`（战争雷霆遥测插件）；社区模板见 [`docs/community_plugin_template/`](community_plugin_template/README.md)。
 - **构建归属**: 插件默认不参与 app 构建（`DGLAB_BUILD_PLUGINS=OFF`），因此 app 安装包与压缩包里没有插件；本地调试传 `-DDGLAB_BUILD_PLUGINS=ON`，发布走 `.github/workflows/plugin-release.yml`。见 [build.md](build.md) 的「插件（可选构建）」与 [distribution.md](distribution.md)。
 
 ### 2. 接口（IPlugin，`include/plugin/IPlugin.h`）
@@ -73,7 +73,7 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 
 ### 6. 构建示例（CMake）
 
-插件在自己的目录里用 `cmake/Plugins.cmake` 的 `dgl_add_plugin(<目标名> ...)` 注册（文件为 `module/<插件>/CMakeLists.txt`），参数三项：`SOURCES`（插件源文件，必填）、`QT_LIBS`（按需链接的 Qt 模块）、`META_DIR`（展示元数据侧车目录），`SOURCES` 与 `META_DIR` 都相对插件自身目录：
+插件在自己的目录里用 `cmake/Plugins.cmake` 的 `dgl_add_plugin(<目标名> ...)` 注册（文件为 `plugins/<插件>/CMakeLists.txt`），参数三项：`SOURCES`（插件源文件，必填）、`QT_LIBS`（按需链接的 Qt 模块）、`META_DIR`（展示元数据侧车目录），`SOURCES` 与 `META_DIR` 都相对插件自身目录：
 
 ```cmake
 dgl_add_plugin(dgl_my_plugin
@@ -91,7 +91,7 @@ dgl_add_plugin(dgl_my_plugin
 target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 ```
 
-根 `CMakeLists.txt` 不再硬编码插件：`DGLAB_BUILD_PLUGINS=ON` 时用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `module/*/CMakeLists.txt` 并 `add_subdirectory`，新增插件目录不需要改根脚本。
+根 `CMakeLists.txt` 不再硬编码插件：`DGLAB_BUILD_PLUGINS=ON` 时用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `plugins/*/CMakeLists.txt` 并 `add_subdirectory`，新增插件目录不需要改根脚本。
 
 `META_DIR` 指向存放 `plugin.json` 的侧车目录：配置期解析为绝对路径，构建后连同动态库复制到 `<程序目录>/module/<目标名>/`，安装时同样随动态库落位；宿主按 `<插件目录>/<动态库主干名>/plugin.json` 读取。
 
@@ -125,7 +125,7 @@ include 路径（`include/plugin`、`include/module`）、`PLUGIN_BUILD` 编译�
 3. 卸载流程: `can_unload()` 检查 → `uninitialize()` → `cleanup()` → `destroy_plugin()` → `QLibrary::unload`。
 4. 加载失败时记录原因，插件中心卡片显示「加载失败」。
 
-### 8. GSI 插件数据归属规则（module/gsi/）
+### 8. GSI 插件数据归属规则（plugins/gsi/）
 
 CS2 GSI 插件按 `player.steamid` 区分数据归属：首次收到有效数据时记录为本地玩家基准，之后比较——**一致为自身**（个人状态类数值正常更新：血量/护甲/金钱/闪光/烟雾/燃烧/回合击杀/爆头/总伤害/装备价值/总击杀/助攻/死亡/MVP 等），**不一致为队友**（个人数值不更新，仅团队/地图类数值更新：CT/T 得分、连续失利次数、炸弹状态、地图阶段）。字符串字段按固定集合映射为数字（如 `team` CT/T→3/2、`bomb.state`→1-4、`map.phase`→0-6），不固定的值放弃该字段。
 
@@ -287,7 +287,7 @@ std::string MyPlugin::run_script(const std::string& args) {
 
 | 位置 | 内容 |
 | --- | --- |
-| 源码 `module/<插件>/meta/python/<脚本>.py` | 随 `META_DIR` 一起被 `dgl_add_plugin` 复制到 `<构建目录>/module/<目标名>/python/` |
+| 源码 `plugins/<插件>/meta/python/<脚本>.py` | 随 `META_DIR` 一起被 `dgl_add_plugin` 复制到 `<构建目录>/module/<目标名>/python/` |
 | 安装后 `<程序目录>/module/<目标名>/python/<脚本>.py` | 插件运行时的脚本目录，`<目标名>` 即动态库主干名（如 `dgl_gsi_plugin`） |
 | 插件 zip 内 `<目标名>/python/<脚本>.py` | 打包脚本把侧车目录下的非图片文件递归打进 zip，`.py` 自然随行 |
 
@@ -326,7 +326,7 @@ const std::string interpreter = host_->get_config_value("python.path", "python")
 ## 相关文档
 
 - [community_plugin_template/README.md](community_plugin_template/README.md)：最小可编译模板与侧车样例
-- [../module/README.md](../module/README.md)：现有插件清单与命名约定
+- [../plugins/README.md](../plugins/README.md)：现有插件清单与命名约定
 - [../include/plugin/IPlugin.h](../include/plugin/IPlugin.h)：接口定义
 - [event-mapping.md](event-mapping.md)：侧车 `events` 声明的语义
 - [features.md](features.md)：插件中心、加载状态与数值页签

@@ -8,7 +8,7 @@
 | --- | --- |
 | 图片托管位置 | [DG-LAB-Client-Plugin](https://github.com/CrimsonSeraph/DG-LAB-Client-Plugin) 仓库的 `banners/` 目录 |
 | 引用方式 | 插件侧车 `plugin.json` 的 `banner` 字段写绝对 https URL，宿主直接把该 URL 当 `Image.source` 加载，不复制也不再分发图片本体 |
-| 仓库内残留 | 无。`module/**/meta/` 下不再有封面图，构建产物同样不含第三方图片 |
+| 仓库内残留 | 无。`plugins/**/meta/` 下不再有封面图，构建产物同样不含第三方图片 |
 
 ## 版权归属
 

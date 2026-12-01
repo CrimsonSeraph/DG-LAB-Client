@@ -30,6 +30,8 @@ src/
 └── README.md # 本说明文件
 ```
 
+> 模块化迁移后，core 层的接口单元（`.cppm`）在 `modules/core/`，本目录下同名的 `.cpp` 是它们的实现单元（`module Dglab.Core:<Name>;`）；尚未迁移的层仍是一对一 `.h`（`include/`）+ `.cpp`（本目录）。
+
 ## 分层与依赖方向
 
 依赖是单向的，避免循环依赖：
@@ -73,13 +75,15 @@ ui     ->  core, module, rule, wave, net, ble
 
 ## 三、module/ —— 数值模块与插件宿主
 
+> 本层是**数值模块**（规则/事件引擎订阅的命名数值通道），不是**插件**：插件契约头在 `include/plugin/`，插件源码在 `plugins/`。两者的区别见 [docs/architecture.md](../docs/architecture.md) 的「术语：插件与数值模块」。
+
 | 文件 | 描述 |
 | --- | --- |
 | `ModuleValue.cpp` | 单个可查询数值：查询周期枚举、可选最小/最大值（写入自动钳制） |
 | `Module.cpp` | 一个模块（一组数值）与通道挂载关系 |
 | `ModuleManager.cpp` | 模块注册、以最短周期为基准的调度轮询、数值变化推送；插件宿主（扫描/加载/卸载、版本与依赖校验、日志转发、`IPluginHost` 能力） |
 | `DataListener.cpp` | 通用数据接收器（TCP HTTP POST / UDP），按 `source+type` 分发，含解析器抽象 |
-| `PluginMeta.cpp` | 插件展示元数据侧车（`plugin.json`）：读取名称/作者/简介/头图/版本/标签，字段全部可选，缺失或坏 JSON 时回退到既有展示名称 |
+| `PluginMeta.cpp` | 插件展示元数据侧车（`plugin.json`）：读取名称/作者/简介/头图/版本/标签，字段全部可选，缺失或坏 JSON 时回退到既有展示名称。接口头在插件契约侧 `include/plugin/PluginMeta.h` |
 
 ## 四、wave/ —— 波形
 

@@ -188,13 +188,13 @@ type 与 scope 用英文，subject 与 body 用中文，body 简述关键变动�
 
 ### 标签命名
 
-- 格式固定为 `<插件>-v<主>.<次>.<修订>`，例如 `warthunder-v0.1.0`；插件名必须是 `module/` 下的目录名
+- 格式固定为 `<插件>-v<主>.<次>.<修订>`，例如 `warthunder-v0.1.0`；插件名必须是 `plugins/` 下的目录名
 - 应用发布用 `v*` 标签（`.github/workflows/release-all.yml`），插件发布用 `<插件>-v*` 标签，两者不要混用
 - 插件工作流对 `^v[0-9]` 开头的标签有显式守卫，误推应用标签会直接失败并提示该标签属于应用发布
 
 ### 打标签前
 
-- `module/<插件>/meta/plugin.json` 的 `version` 必须与标签里的版本完全一致，`id` 必须与插件名一致，任何一处不一致都会在构建前中断
+- `plugins/<插件>/meta/plugin.json` 的 `version` 必须与标签里的版本完全一致，`id` 必须与插件名一致，任何一处不一致都会在构建前中断
 - 同步更新 `CHANGELOG.md` 的对应版本小节与 `docs/release-notes.md` 的对应小节，这两份是发布说明的来源
 - 本地确认插件可编译：`cmake --build build --target dgl_<插件>_plugin --config Release`
 

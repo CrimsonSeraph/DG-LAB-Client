@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "status": "phase-2-core-config",
   "conventions": {
-    "naming": "一个层一个模块，命名 Dglab.<Layer>（源目录 src/<layer>）",
-    "interfaceUnit": "src/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
-    "partitionInterface": "src/<layer>/<Name>.cppm —— export module Dglab.<Layer>:<Name>;",
+    "naming": "一个层一个模块，命名 Dglab.<Layer>；接口单元在 modules/<layer>/，实现单元在 src/<layer>/",
+    "interfaceUnit": "modules/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
+    "partitionInterface": "modules/<layer>/<Name>.cppm —— export module Dglab.<Layer>:<Name>;",
     "partitionImplementation": "src/<layer>/<Name>.cpp 与分区同名，写成 module Dglab.<Layer>:<Name>;",
     "legacyHeaderPolicy": "分区迁完后删除 include/<layer>/<Name>.h；_impl.hpp（模板与内联实现）与 _utils.hpp（辅助模板）并入该分区的接口单元，不单独保留",
     "globalModuleFragment": "Qt、第三方与系统头一律写在 .cppm 的 module; global module fragment 里 #include；导出接口暴露 Qt / nlohmann 类型时消费方自行 include 同版本头文件；#define 不随模块导出"
@@ -137,12 +137,12 @@
     {
       "name": "Dglab.Core",
       "layer": "core",
-      "interfaceUnit": "src/core/Dglab.Core.cppm",
+      "interfaceUnit": "modules/core/Dglab.Core.cppm",
       "dependsOn": [],
       "partitions": [
         {
           "name": "AppConfig",
-          "interface": "src/core/AppConfig.cppm",
+          "interface": "modules/core/AppConfig.cppm",
           "implementation": "src/core/AppConfig.cpp",
           "legacy": [],
           "qobject": false,
@@ -151,7 +151,7 @@
         },
         {
           "name": "AppConfigUtils",
-          "interface": "src/core/AppConfigUtils.cppm",
+          "interface": "modules/core/AppConfigUtils.cppm",
           "implementation": null,
           "legacy": [],
           "qobject": false,
@@ -161,7 +161,7 @@
         },
         {
           "name": "ConfigManager",
-          "interface": "src/core/ConfigManager.cppm",
+          "interface": "modules/core/ConfigManager.cppm",
           "implementation": "src/core/ConfigManager.cpp",
           "legacy": [],
           "qobject": false,
@@ -170,7 +170,7 @@
         },
         {
           "name": "MultiConfigManager",
-          "interface": "src/core/MultiConfigManager.cppm",
+          "interface": "modules/core/MultiConfigManager.cppm",
           "implementation": "src/core/MultiConfigManager.cpp",
           "legacy": [],
           "qobject": false,
@@ -179,7 +179,7 @@
         },
         {
           "name": "ConfigStructs",
-          "interface": "src/core/ConfigStructs.cppm",
+          "interface": "modules/core/ConfigStructs.cppm",
           "implementation": "src/core/ConfigStructs.cpp",
           "legacy": [],
           "qobject": false,
@@ -188,7 +188,7 @@
         },
         {
           "name": "DefaultConfigs",
-          "interface": "src/core/DefaultConfigs.cppm",
+          "interface": "modules/core/DefaultConfigs.cppm",
           "implementation": "src/core/DefaultConfigs.cpp",
           "legacy": [],
           "qobject": false,
@@ -197,7 +197,7 @@
         },
         {
           "name": "Console",
-          "interface": "src/core/Console.cppm",
+          "interface": "modules/core/Console.cppm",
           "implementation": "src/core/Console.cpp",
           "legacy": [],
           "qobject": false,
@@ -206,7 +206,7 @@
         },
         {
           "name": "DebugLog",
-          "interface": "src/core/DebugLog.cppm",
+          "interface": "modules/core/DebugLog.cppm",
           "implementation": "src/core/DebugLog.cpp",
           "legacy": [
             "include/core/DebugLog.h"
@@ -218,7 +218,7 @@
         },
         {
           "name": "DebugLogUtils",
-          "interface": "src/core/DebugLogUtils.cppm",
+          "interface": "modules/core/DebugLogUtils.cppm",
           "implementation": "src/core/DebugLogUtils.cpp",
           "legacy": [],
           "qobject": false,
@@ -228,7 +228,7 @@
         },
         {
           "name": "LogExporter",
-          "interface": "src/core/LogExporter.cppm",
+          "interface": "modules/core/LogExporter.cppm",
           "implementation": "src/core/LogExporter.cpp",
           "legacy": [
             "include/core/LogExporter.h"
@@ -240,7 +240,7 @@
         },
         {
           "name": "ProcessChecker",
-          "interface": "src/core/ProcessChecker.cppm",
+          "interface": "modules/core/ProcessChecker.cppm",
           "implementation": "src/core/ProcessChecker.cpp",
           "legacy": [],
           "qobject": false,
@@ -249,7 +249,7 @@
         },
         {
           "name": "UpdateManager",
-          "interface": "src/core/UpdateManager.cppm",
+          "interface": "modules/core/UpdateManager.cppm",
           "implementation": "src/core/UpdateManager.cpp",
           "legacy": [
             "include/core/UpdateManager.h"
@@ -262,12 +262,12 @@
     {
       "name": "Dglab.Event",
       "layer": "event",
-      "interfaceUnit": "src/event/Dglab.Event.cppm",
+      "interfaceUnit": "modules/event/Dglab.Event.cppm",
       "dependsOn": [],
       "partitions": [
         {
           "name": "EventDefinition",
-          "interface": "src/event/EventDefinition.cppm",
+          "interface": "modules/event/EventDefinition.cppm",
           "implementation": "src/event/EventDefinition.cpp",
           "legacy": [
             "include/event/EventDefinition.h"
@@ -277,7 +277,7 @@
         },
         {
           "name": "EventMapping",
-          "interface": "src/event/EventMapping.cppm",
+          "interface": "modules/event/EventMapping.cppm",
           "implementation": "src/event/EventMapping.cpp",
           "legacy": [
             "include/event/EventMapping.h"
@@ -287,7 +287,7 @@
         },
         {
           "name": "EventConflict",
-          "interface": "src/event/EventConflict.cppm",
+          "interface": "modules/event/EventConflict.cppm",
           "implementation": "src/event/EventConflict.cpp",
           "legacy": [
             "include/event/EventConflict.h"
@@ -297,7 +297,7 @@
         },
         {
           "name": "EventEngine",
-          "interface": "src/event/EventEngine.cppm",
+          "interface": "modules/event/EventEngine.cppm",
           "implementation": "src/event/EventEngine.cpp",
           "legacy": [
             "include/event/EventEngine.h"
@@ -307,7 +307,7 @@
         },
         {
           "name": "EventMath",
-          "interface": "src/event/EventMath.cppm",
+          "interface": "modules/event/EventMath.cppm",
           "implementation": "src/event/EventMath.cpp",
           "legacy": [
             "include/event/EventMath.h"
@@ -317,7 +317,7 @@
         },
         {
           "name": "EventRuntime",
-          "interface": "src/event/EventRuntime.cppm",
+          "interface": "modules/event/EventRuntime.cppm",
           "implementation": "src/event/EventRuntime.cpp",
           "legacy": [
             "include/event/EventRuntime.h"
@@ -330,14 +330,14 @@
     {
       "name": "Dglab.Module",
       "layer": "module",
-      "interfaceUnit": "src/module/Dglab.Module.cppm",
+      "interfaceUnit": "modules/module/Dglab.Module.cppm",
       "dependsOn": [
         "Dglab.Event"
       ],
       "partitions": [
         {
           "name": "ModuleValue",
-          "interface": "src/module/ModuleValue.cppm",
+          "interface": "modules/module/ModuleValue.cppm",
           "implementation": "src/module/ModuleValue.cpp",
           "legacy": [
             "include/module/ModuleValue.h"
@@ -347,7 +347,7 @@
         },
         {
           "name": "Module",
-          "interface": "src/module/Module.cppm",
+          "interface": "modules/module/Module.cppm",
           "implementation": "src/module/Module.cpp",
           "legacy": [
             "include/module/Module.h"
@@ -357,7 +357,7 @@
         },
         {
           "name": "ModuleManager",
-          "interface": "src/module/ModuleManager.cppm",
+          "interface": "modules/module/ModuleManager.cppm",
           "implementation": "src/module/ModuleManager.cpp",
           "legacy": [
             "include/module/ModuleManager.h"
@@ -367,7 +367,7 @@
         },
         {
           "name": "DataListener",
-          "interface": "src/module/DataListener.cppm",
+          "interface": "modules/module/DataListener.cppm",
           "implementation": "src/module/DataListener.cpp",
           "legacy": [
             "include/module/DataListener.h"
@@ -377,25 +377,26 @@
         },
         {
           "name": "PluginMeta",
-          "interface": "src/module/PluginMeta.cppm",
+          "interface": "modules/module/PluginMeta.cppm",
           "implementation": "src/module/PluginMeta.cpp",
           "legacy": [
-            "include/module/PluginMeta.h"
+            "include/plugin/PluginMeta.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "planned",
+          "note": "插件元数据归属 plugin/：接口头是 include/plugin/PluginMeta.h（插件契约侧），实现单元仍是 src/module/PluginMeta.cpp；数值模块层不含插件契约"
         }
       ]
     },
     {
       "name": "Dglab.Rule",
       "layer": "rule",
-      "interfaceUnit": "src/rule/Dglab.Rule.cppm",
+      "interfaceUnit": "modules/rule/Dglab.Rule.cppm",
       "dependsOn": [],
       "partitions": [
         {
           "name": "Rule",
-          "interface": "src/rule/Rule.cppm",
+          "interface": "modules/rule/Rule.cppm",
           "implementation": "src/rule/Rule.cpp",
           "legacy": [
             "include/rule/Rule.h"
@@ -405,7 +406,7 @@
         },
         {
           "name": "RuleGraph",
-          "interface": "src/rule/RuleGraph.cppm",
+          "interface": "modules/rule/RuleGraph.cppm",
           "implementation": "src/rule/RuleGraph.cpp",
           "legacy": [
             "include/rule/RuleGraph.h"
@@ -415,7 +416,7 @@
         },
         {
           "name": "RuleManager",
-          "interface": "src/rule/RuleManager.cppm",
+          "interface": "modules/rule/RuleManager.cppm",
           "implementation": "src/rule/RuleManager.cpp",
           "legacy": [
             "include/rule/RuleManager.h",
@@ -429,12 +430,12 @@
     {
       "name": "Dglab.Wave",
       "layer": "wave",
-      "interfaceUnit": "src/wave/Dglab.Wave.cppm",
+      "interfaceUnit": "modules/wave/Dglab.Wave.cppm",
       "dependsOn": [],
       "partitions": [
         {
           "name": "Wave",
-          "interface": "src/wave/Wave.cppm",
+          "interface": "modules/wave/Wave.cppm",
           "implementation": "src/wave/Wave.cpp",
           "legacy": [
             "include/wave/Wave.h"
@@ -444,7 +445,7 @@
         },
         {
           "name": "TagCatalog",
-          "interface": "src/wave/TagCatalog.cppm",
+          "interface": "modules/wave/TagCatalog.cppm",
           "implementation": "src/wave/TagCatalog.cpp",
           "legacy": [
             "include/wave/TagCatalog.h"
@@ -454,7 +455,7 @@
         },
         {
           "name": "TagRule",
-          "interface": "src/wave/TagRule.cppm",
+          "interface": "modules/wave/TagRule.cppm",
           "implementation": "src/wave/TagRule.cpp",
           "legacy": [
             "include/wave/TagRule.h"
@@ -464,7 +465,7 @@
         },
         {
           "name": "WaveImportExport",
-          "interface": "src/wave/WaveImportExport.cppm",
+          "interface": "modules/wave/WaveImportExport.cppm",
           "implementation": "src/wave/WaveImportExport.cpp",
           "legacy": [
             "include/wave/WaveImportExport.h"
@@ -474,7 +475,7 @@
         },
         {
           "name": "WaveLibrary",
-          "interface": "src/wave/WaveLibrary.cppm",
+          "interface": "modules/wave/WaveLibrary.cppm",
           "implementation": "src/wave/WaveLibrary.cpp",
           "legacy": [
             "include/wave/WaveLibrary.h"
@@ -487,12 +488,12 @@
     {
       "name": "Dglab.Ble",
       "layer": "ble",
-      "interfaceUnit": "src/ble/Dglab.Ble.cppm",
+      "interfaceUnit": "modules/ble/Dglab.Ble.cppm",
       "dependsOn": [],
       "partitions": [
         {
           "name": "CivetFrames",
-          "interface": "src/ble/CivetFrames.cppm",
+          "interface": "modules/ble/CivetFrames.cppm",
           "implementation": null,
           "legacy": [
             "include/ble/CivetFrames.h"
@@ -502,7 +503,7 @@
         },
         {
           "name": "OpossumFrames",
-          "interface": "src/ble/OpossumFrames.cppm",
+          "interface": "modules/ble/OpossumFrames.cppm",
           "implementation": null,
           "legacy": [
             "include/ble/OpossumFrames.h"
@@ -512,7 +513,7 @@
         },
         {
           "name": "PawFrames",
-          "interface": "src/ble/PawFrames.cppm",
+          "interface": "modules/ble/PawFrames.cppm",
           "implementation": null,
           "legacy": [
             "include/ble/PawFrames.h"
@@ -522,7 +523,7 @@
         },
         {
           "name": "IOutputDevice",
-          "interface": "src/ble/IOutputDevice.cppm",
+          "interface": "modules/ble/IOutputDevice.cppm",
           "implementation": null,
           "legacy": [
             "include/ble/IOutputDevice.h"
@@ -532,7 +533,7 @@
         },
         {
           "name": "CoyoteBleController",
-          "interface": "src/ble/CoyoteBleController.cppm",
+          "interface": "modules/ble/CoyoteBleController.cppm",
           "implementation": "src/ble/CoyoteBleController.cpp",
           "legacy": [
             "include/ble/CoyoteBleController.h"
@@ -542,7 +543,7 @@
         },
         {
           "name": "OpossumBleController",
-          "interface": "src/ble/OpossumBleController.cppm",
+          "interface": "modules/ble/OpossumBleController.cppm",
           "implementation": "src/ble/OpossumBleController.cpp",
           "legacy": [
             "include/ble/OpossumBleController.h"
@@ -552,7 +553,7 @@
         },
         {
           "name": "PawPrintsBleController",
-          "interface": "src/ble/PawPrintsBleController.cppm",
+          "interface": "modules/ble/PawPrintsBleController.cppm",
           "implementation": "src/ble/PawPrintsBleController.cpp",
           "legacy": [
             "include/ble/PawPrintsBleController.h"
@@ -562,7 +563,7 @@
         },
         {
           "name": "CivetBleController",
-          "interface": "src/ble/CivetBleController.cppm",
+          "interface": "modules/ble/CivetBleController.cppm",
           "implementation": "src/ble/CivetBleController.cpp",
           "legacy": [
             "include/ble/CivetBleController.h"
@@ -572,7 +573,7 @@
         },
         {
           "name": "BleDeviceManager",
-          "interface": "src/ble/BleDeviceManager.cppm",
+          "interface": "modules/ble/BleDeviceManager.cppm",
           "implementation": "src/ble/BleDeviceManager.cpp",
           "legacy": [
             "include/ble/BleDeviceManager.h"
@@ -585,7 +586,7 @@
     {
       "name": "Dglab.Device",
       "layer": "device",
-      "interfaceUnit": "src/device/Dglab.Device.cppm",
+      "interfaceUnit": "modules/device/Dglab.Device.cppm",
       "dependsOn": [
         "Dglab.Event",
         "Dglab.Module"
@@ -593,7 +594,7 @@
       "partitions": [
         {
           "name": "DeviceValueBridge",
-          "interface": "src/device/DeviceValueBridge.cppm",
+          "interface": "modules/device/DeviceValueBridge.cppm",
           "implementation": "src/device/DeviceValueBridge.cpp",
           "legacy": [
             "include/device/DeviceValueBridge.h"
@@ -606,12 +607,12 @@
     {
       "name": "Dglab.Net",
       "layer": "net",
-      "interfaceUnit": "src/net/Dglab.Net.cppm",
+      "interfaceUnit": "modules/net/Dglab.Net.cppm",
       "dependsOn": [],
       "partitions": [
         {
           "name": "DglabRelayServer",
-          "interface": "src/net/DglabRelayServer.cppm",
+          "interface": "modules/net/DglabRelayServer.cppm",
           "implementation": "src/net/DglabRelayServer.cpp",
           "legacy": [
             "include/net/DglabRelayServer.h"
@@ -621,7 +622,7 @@
         },
         {
           "name": "IpSelector",
-          "interface": "src/net/IpSelector.cppm",
+          "interface": "modules/net/IpSelector.cppm",
           "implementation": "src/net/IpSelector.cpp",
           "legacy": [
             "include/net/IpSelector.h"
@@ -634,7 +635,7 @@
     {
       "name": "Dglab.Ui",
       "layer": "ui",
-      "interfaceUnit": "src/ui/Dglab.Ui.cppm",
+      "interfaceUnit": "modules/ui/Dglab.Ui.cppm",
       "dependsOn": [
         "Dglab.Core",
         "Dglab.Event",
@@ -644,7 +645,7 @@
       "partitions": [
         {
           "name": "ThemeManager",
-          "interface": "src/ui/ThemeManager.cppm",
+          "interface": "modules/ui/ThemeManager.cppm",
           "implementation": "src/ui/ThemeManager.cpp",
           "legacy": [
             "include/ui/ThemeManager.h"
@@ -654,7 +655,7 @@
         },
         {
           "name": "AppBridge",
-          "interface": "src/ui/AppBridge.cppm",
+          "interface": "modules/ui/AppBridge.cppm",
           "implementation": "src/ui/AppBridge.cpp",
           "legacy": [
             "include/ui/AppBridge.h"
@@ -664,7 +665,7 @@
         },
         {
           "name": "UiConnector",
-          "interface": "src/ui/UiConnector.cppm",
+          "interface": "modules/ui/UiConnector.cppm",
           "implementation": "src/ui/UiConnector.cpp",
           "legacy": [
             "include/ui/UiConnector.h"
@@ -674,7 +675,7 @@
         },
         {
           "name": "TrayController",
-          "interface": "src/ui/TrayController.cppm",
+          "interface": "modules/ui/TrayController.cppm",
           "implementation": "src/ui/TrayController.cpp",
           "legacy": [
             "include/ui/TrayController.h"
@@ -684,7 +685,7 @@
         },
         {
           "name": "DeviceController",
-          "interface": "src/ui/DeviceController.cppm",
+          "interface": "modules/ui/DeviceController.cppm",
           "implementation": "src/ui/DeviceController.cpp",
           "legacy": [
             "include/ui/DeviceController.h"
@@ -694,7 +695,7 @@
         },
         {
           "name": "HomeBridge",
-          "interface": "src/ui/HomeBridge.cppm",
+          "interface": "modules/ui/HomeBridge.cppm",
           "implementation": "src/ui/HomeBridge.cpp",
           "legacy": [
             "include/ui/HomeBridge.h"
@@ -704,7 +705,7 @@
         },
         {
           "name": "ModuleBridge",
-          "interface": "src/ui/ModuleBridge.cppm",
+          "interface": "modules/ui/ModuleBridge.cppm",
           "implementation": "src/ui/ModuleBridge.cpp",
           "legacy": [
             "include/ui/ModuleBridge.h"
@@ -714,7 +715,7 @@
         },
         {
           "name": "MarketBridge",
-          "interface": "src/ui/MarketBridge.cppm",
+          "interface": "modules/ui/MarketBridge.cppm",
           "implementation": "src/ui/MarketBridge.cpp",
           "legacy": [
             "include/ui/MarketBridge.h"
@@ -724,7 +725,7 @@
         },
         {
           "name": "ModuleBannerImageProvider",
-          "interface": "src/ui/ModuleBannerImageProvider.cppm",
+          "interface": "modules/ui/ModuleBannerImageProvider.cppm",
           "implementation": "src/ui/ModuleBannerImageProvider.cpp",
           "legacy": [
             "include/ui/ModuleBannerImageProvider.h"
@@ -734,7 +735,7 @@
         },
         {
           "name": "WaveBridge",
-          "interface": "src/ui/WaveBridge.cppm",
+          "interface": "modules/ui/WaveBridge.cppm",
           "implementation": "src/ui/WaveBridge.cpp",
           "legacy": [
             "include/ui/WaveBridge.h"
@@ -744,7 +745,7 @@
         },
         {
           "name": "QrImageProvider",
-          "interface": "src/ui/QrImageProvider.cppm",
+          "interface": "modules/ui/QrImageProvider.cppm",
           "implementation": "src/ui/QrImageProvider.cpp",
           "legacy": [
             "include/ui/QrImageProvider.h"
@@ -754,7 +755,7 @@
         },
         {
           "name": "RuleGraphBridge",
-          "interface": "src/ui/RuleGraphBridge.cppm",
+          "interface": "modules/ui/RuleGraphBridge.cppm",
           "implementation": "src/ui/RuleGraphBridge.cpp",
           "legacy": [
             "include/ui/RuleGraphBridge.h"
@@ -764,7 +765,7 @@
         },
         {
           "name": "LogBridge",
-          "interface": "src/ui/LogBridge.cppm",
+          "interface": "modules/ui/LogBridge.cppm",
           "implementation": "src/ui/LogBridge.cpp",
           "legacy": [
             "include/ui/LogBridge.h"
@@ -774,7 +775,7 @@
         },
         {
           "name": "EventBridge",
-          "interface": "src/ui/EventBridge.cppm",
+          "interface": "modules/ui/EventBridge.cppm",
           "implementation": "src/ui/EventBridge.cpp",
           "legacy": [
             "include/ui/EventBridge.h"
@@ -784,7 +785,7 @@
         },
         {
           "name": "UpdateBridge",
-          "interface": "src/ui/UpdateBridge.cppm",
+          "interface": "modules/ui/UpdateBridge.cppm",
           "implementation": "src/ui/UpdateBridge.cpp",
           "legacy": [
             "include/ui/UpdateBridge.h"
@@ -814,7 +815,7 @@
       "from": "Dglab.Module",
       "to": "Dglab.Event",
       "evidence": [
-        "PluginMeta.h -> include/event/EventDefinition.h"
+        "include/plugin/PluginMeta.h -> include/event/EventDefinition.h"
       ]
     },
     {
@@ -857,6 +858,8 @@
     "硬规则（MSVC）：任何 import Dglab.Core 的编译单元（含 Dglab.Core 自己的实现单元、含其它模块的单元）都必须先 include 该模块的 GMF 头集合 include/core/DglabCoreHeaders.hpp 再 import，否则同一头在 import 之后被文本包含会报 QTextStream / QCborTag / std::_Stop_callback_base 之类重定义",
     "GMF 头集合只有一份（include/core/DglabCoreHeaders.hpp），新增分区要用的头加到这一份，不要另抄；LOG_MODULE 只在 include/core/DebugLog_macros.hpp 定义一次，模块单元在 GMF 里 include 它、禁止手工展开宏体",
     "阶段 2 解耦：规则引导（RuleManager::instance().init() + load_rule_file）从 AppConfig::initialize 搬到 main.cpp 组合根，Dglab.Core 不再有任何指向 Dglab.Rule 的依赖；include/rule/RuleManager.h 的 ConfigManager 前置声明改为门面式（include 本模块 GMF 头集合 + import Dglab.Core），否则会与模块实体冲突（C7756）",
-    "阶段 2 的 7 个分区：AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / LogExporter（_impl.hpp 的模板成员定义并入对应接口单元，消费方实例化时可见）；UpdateManager 仍是 Q_OBJECT，留到阶段 3 连同 moc 接线"
+    "阶段 2 的 7 个分区：AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / LogExporter（_impl.hpp 的模板成员定义并入对应接口单元，消费方实例化时可见）；UpdateManager 仍是 Q_OBJECT，留到阶段 3 连同 moc 接线",
+    "布局：接口单元（.cppm）在 modules/<layer>/，实现单元（.cpp）在 src/<layer>/，插件源目录为 plugins/（运行期插件目录仍是 <程序目录>/module/，改名另行提交）",
+    "插件元数据归位：include/module/PluginMeta.h → include/plugin/PluginMeta.h（包含者改成路径限定的 #include \"plugin/PluginMeta.h\"，不再依赖 include/module 与 include/plugin 同时挂在包含路径上）；术语规则见 docs/architecture.md 的「术语：插件与数值模块」"
   ]
 }

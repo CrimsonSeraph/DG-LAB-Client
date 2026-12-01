@@ -15,7 +15,7 @@ docs/community_plugin_template/
 
 ## 快速开始
 
-1. 复制整个目录到 `module/<你的插件名>/`，例如 `module/myplugin/`。
+1. 复制整个目录到 `plugins/<你的插件名>/`，例如 `plugins/myplugin/`。
 2. 重命名 `ExamplePlugin.h` / `ExamplePlugin.cpp` 为 `MyPlugin.h` / `MyPlugin.cpp`，类名改为 `MyPlugin`，`name()` 改成你的模块标识（如 `myplugin`）。
 3. 改写 `initialize()` 里的数值列表与数据来源，`uninitialize()` 与 `initialize()` 保持对称。
 4. 改写 `meta/plugin.json` 的展示字段。
@@ -78,7 +78,7 @@ dgl_add_plugin(dgl_my_plugin
 target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 ```
 
-根 `CMakeLists.txt` 不需要改：`DGLAB_BUILD_PLUGINS=ON` 时它扫描 `module/*/CMakeLists.txt` 并 `add_subdirectory`。
+根 `CMakeLists.txt` 不需要改：`DGLAB_BUILD_PLUGINS=ON` 时它扫描 `plugins/*/CMakeLists.txt` 并 `add_subdirectory`。
 
 - `SOURCES` 必填，插件源码与头文件一并列出。
 - `QT_LIBS` 按需追加（`Qt::Core` 必选，HTTP 用 `Qt::Network`，WebSocket 用 `Qt::Network Qt::WebSockets`）。
@@ -96,8 +96,8 @@ target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 
 `dgl_add_plugin` 用 `copy_directory` 把 `META_DIR` 的内容整体搬到 `<目标名>/` 下，因此：
 
-- 正确：`META_DIR module/myplugin/meta` → 部署为 `<exe>/module/dgl_my_plugin/plugin.json`。
-- 错误：`META_DIR module/myplugin` → 源码目录被整份复制进部署目录，源码混入安装包。
+- 正确：`META_DIR meta`（相对插件自身目录）→ 部署为 `<exe>/module/dgl_my_plugin/plugin.json`。
+- 错误：`META_DIR .` → 插件源码目录被整份复制进部署目录，源码混入安装包。
 
 宿主按「动态库主干名」定位侧车：`<exe>/module/<动态库主干名>/plugin.json`。`dgl_add_plugin` 已把主干名固定为等于目标名（`PREFIX ""`，无 `lib` 前缀），所以目录名就是 `dgl_my_plugin`。
 
@@ -163,4 +163,4 @@ std::string MyPlugin::run_script() {
 - 只 include `include/plugin` 下的头文件（`ModuleValue` 等由 `PluginHost.h` 带入，不直接 include `include/module` 与其它宿主内部目录）；跨模块 `new`/`delete` 属未定义行为。
 - 失败返回 `PluginError` 错误码，不抛异常；日志统一走 `PLUGIN_LOG(this, 级别, 内容)`。
 
-接口与宿主能力的完整说明见 [`module/README.md`](../../module/README.md)，工程级插件开发指南见根 [`README.md`](../../README.md) 的「插件开发指南」小节。
+接口与宿主能力的完整说明见 [`plugins/README.md`](../../plugins/README.md)，工程级插件开发指南见根 [`README.md`](../../README.md) 的「插件开发指南」小节。

@@ -56,7 +56,7 @@ release-all.yml                   plugin-release.yml
 
 ### 标签命名规则
 
-`<插件>-v<主>.<次>.<修订>`，其中 `<插件>` 必须是 `module/` 下的目录名，版本必须是三段数字。工作流解析标签后做三件事：确认 `module/<插件>/meta/plugin.json` 存在、确认它的 `id` 等于标签里的插件名、确认它的 `version` 等于标签里的版本，然后确认 `module/<插件>/CMakeLists.txt` 里有对应的 `dgl_add_plugin(dgl_<插件>_plugin ...)`（每个插件自带构建脚本，根 `CMakeLists.txt` 只按 `module/*/CMakeLists.txt` 扫描，见 [build.md](build.md) 的「插件（可选构建）」）。
+`<插件>-v<主>.<次>.<修订>`，其中 `<插件>` 必须是 `plugins/` 下的目录名，版本必须是三段数字。工作流解析标签后做三件事：确认 `plugins/<插件>/meta/plugin.json` 存在、确认它的 `id` 等于标签里的插件名、确认它的 `version` 等于标签里的版本，然后确认 `plugins/<插件>/CMakeLists.txt` 里有对应的 `dgl_add_plugin(dgl_<插件>_plugin ...)`（每个插件自带构建脚本，根 `CMakeLists.txt` 只按 `plugins/*/CMakeLists.txt` 扫描，见 [build.md](build.md) 的「插件（可选构建）」）。
 
 也可以用 `workflow_dispatch` 手动填插件名与版本，效果等价于打一个同名标签。
 
@@ -91,7 +91,7 @@ warthunder-0.1.0-windows-x64.zip
     └── read_stats.py   # 插件自带的脚本
 ```
 
-打包脚本把侧车目录（`META_DIR`）下的非图片文件递归打进 `<目标名>/`，所以源码里放在 `module/<插件>/meta/python/` 的脚本会原样落位；`.py` 不在图片过滤名单里，不会被裁掉。zip 里只装插件自己的东西——动态库、侧车与脚本，既不含解释器，也不含 `dglab_plugin_sdk`。解释器路径由插件从宿主配置 `python.path` 读取，运行时约定见 [plugin-development.md](plugin-development.md) 的「随插件分发的 Python 脚本」。
+打包脚本把侧车目录（`META_DIR`）下的非图片文件递归打进 `<目标名>/`，所以源码里放在 `plugins/<插件>/meta/python/` 的脚本会原样落位；`.py` 不在图片过滤名单里，不会被裁掉。zip 里只装插件自己的东西——动态库、侧车与脚本，既不含解释器，也不含 `dglab_plugin_sdk`。解释器路径由插件从宿主配置 `python.path` 读取，运行时约定见 [plugin-development.md](plugin-development.md) 的「随插件分发的 Python 脚本」。
 
 ### 发布到插件仓库
 
@@ -134,7 +134,7 @@ Release 里同时上传的 `zip`、`7z`、`tar.gz`、`tgz`、`deb`、`rpm`、`ms
 - 各平台安装包（NSIS exe / dmg / AppImage）与手动下载的 zip、7z、tar.gz、deb、rpm、msi 都带着它。
 - 插件动态库对它只有一条链接依赖，运行时绑定到宿主进程里那一份；**插件 zip 不打包它**，也不要为插件单独发布一份 SDK 副本——两份副本各持一套版本，宿主升级后插件仍在跑旧 ABI。
 
-插件作者在插件自己的 `CMakeLists.txt`（`module/<插件>/CMakeLists.txt`）里给插件目标补一行 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`，其余仍交给 `dgl_add_plugin`，见 [plugin-development.md](plugin-development.md) 的「插件可用的 C++ 能力」。
+插件作者在插件自己的 `CMakeLists.txt`（`plugins/<插件>/CMakeLists.txt`）里给插件目标补一行 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`，其余仍交给 `dgl_add_plugin`，见 [plugin-development.md](plugin-development.md) 的「插件可用的 C++ 能力」。
 
 ## 两份清单的分工
 
@@ -214,9 +214,9 @@ binding = "ASSETS"
 | 现象 | 原因 | 处置 |
 | --- | --- | --- |
 | 插件工作流报「标签归属错误」 | 打了 `v1.2.3` 这类应用标签 | `v*` 归应用发布；插件标签改成 `<插件>-v<版本>` |
-| 插件工作流报「版本不一致」 | 标签版本与 `module/<插件>/meta/plugin.json` 的 `version` 不同 | 改 `plugin.json` 再重打标签，删掉旧标签与旧 Release |
-| 插件工作流报「标识不一致」 | 侧车 `id` 与 `module/` 下的目录名不同 | 让两者一致，`id` 同时是市场里的插件键 |
-| 插件工作流报「插件未注册」 | `module/<插件>/CMakeLists.txt` 里没有 `dgl_add_plugin(dgl_<插件>_plugin ...)` | 补注册；目标名规则固定为 `dgl_<插件>_plugin` |
+| 插件工作流报「版本不一致」 | 标签版本与 `plugins/<插件>/meta/plugin.json` 的 `version` 不同 | 改 `plugin.json` 再重打标签，删掉旧标签与旧 Release |
+| 插件工作流报「标识不一致」 | 侧车 `id` 与 `plugins/` 下的目录名不同 | 让两者一致，`id` 同时是市场里的插件键 |
+| 插件工作流报「插件未注册」 | `plugins/<插件>/CMakeLists.txt` 里没有 `dgl_add_plugin(dgl_<插件>_plugin ...)` | 补注册；目标名规则固定为 `dgl_<插件>_plugin` |
 | 打包报「侧车缺失」/`build 下没有 */module/<目标名>/plugin.json` | `META_DIR` 没指向侧车目录，或 `dgl_add_plugin` 参数漏写 | 检查 `META_DIR`，确认构建后侧车随动态库复制到 `module/<目标名>/` |
 | 打包报「产物缺失」 | 动态库没落到 `module/` | 看失败日志里列出的候选路径，确认 CMake 目标确实构建成功 |
 | 打包报「zip 结构错误」 | 根目录不是 `<目标名>/` 或缺少 `plugin.json` | 不要手改打包逻辑，回到 `dgl_add_plugin` 配置 |
@@ -230,8 +230,8 @@ binding = "ASSETS"
 
 ## 贡献者最小操作清单
 
-1. 在 `module/<插件>/` 下写插件源码，侧车目录放 `plugin.json`，在该目录的 `CMakeLists.txt` 里用 `dgl_add_plugin(dgl_<插件>_plugin ... META_DIR meta)` 注册。用到 SDK 就补 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`；自带 Python 脚本放 `module/<插件>/meta/python/`。
-2. 侧车 `id` 与 `module/` 下的目录名一致，`version` 与本轮要打的标签版本一致。
+1. 在 `plugins/<插件>/` 下写插件源码，侧车目录放 `plugin.json`，在该目录的 `CMakeLists.txt` 里用 `dgl_add_plugin(dgl_<插件>_plugin ... META_DIR meta)` 注册。用到 SDK 就补 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`；自带 Python 脚本放 `plugins/<插件>/meta/python/`。
+2. 侧车 `id` 与 `plugins/` 下的目录名一致，`version` 与本轮要打的标签版本一致。
 3. 封面：把图片传到插件仓库 `banners/`，侧车 `banner` 填其绝对 https URL；插件发布时会镜像到 Worker 并改写清单地址，图片本身不随 zip 分发。
 4. 推送代码，打标签 `<插件>-v<主>.<次>.<修订>` 并 push。
 5. 等 `plugin-release.yml` 绿灯：Release 上应有四份 `<插件>-<版本>-<平台>.zip`，摘要里有四平台清单。

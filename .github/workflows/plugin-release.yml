@@ -21,11 +21,11 @@ on:
   workflow_dispatch:
     inputs:
       plugin:
-        description: "插件标识（module/ 下的目录名，如 warthunder）"
+        description: "插件标识（plugins/ 下的目录名，如 warthunder）"
         type: string
         required: true
       version:
-        description: "版本号，必须与 module/<插件>/meta/plugin.json 的 version 完全一致（形如 0.2.0）"
+        description: "版本号，必须与 plugins/<插件>/meta/plugin.json 的 version 完全一致（形如 0.2.0）"
         type: string
         required: true
 
@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           # 发布标签只由 dispatch 输入拼成，不再从 ref 解析，也不再有 tag 归属守卫
           if [[ ! "$PLUGIN" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
-            echo "::error title=插件标识格式错误::${PLUGIN} 必须是 module/ 下的目录名（字母数字开头，可含 _ 与 -）"
+            echo "::error title=插件标识格式错误::${PLUGIN} 必须是 plugins/ 下的目录名（字母数字开头，可含 _ 与 -）"
             exit 1
           fi
           if [[ ! "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
@@ -76,9 +76,9 @@ jobs:
             exit 1
           fi
           TAG="${PLUGIN}-v${VERSION}"
-          META="module/${PLUGIN}/meta/plugin.json"
+          META="plugins/${PLUGIN}/meta/plugin.json"
           if [ ! -f "$META" ]; then
-            echo "::error title=插件不存在::${META} 不存在，输入的插件名必须是 module/ 下的目录名"
+            echo "::error title=插件不存在::${META} 不存在，输入的插件名必须是 plugins/ 下的目录名"
             exit 1
           fi
           META_ID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8-sig"))["id"])' "$META")
@@ -92,8 +92,8 @@ jobs:
             exit 1
           fi
           TARGET="dgl_${PLUGIN}_plugin"
-          if ! grep -q "dgl_add_plugin(${TARGET}" "module/${PLUGIN}/CMakeLists.txt"; then
-            echo "::error title=插件未注册::module/${PLUGIN}/CMakeLists.txt 里没有 dgl_add_plugin(${TARGET} ...)"
+          if ! grep -q "dgl_add_plugin(${TARGET}" "plugins/${PLUGIN}/CMakeLists.txt"; then
+            echo "::error title=插件未注册::plugins/${PLUGIN}/CMakeLists.txt 里没有 dgl_add_plugin(${TARGET} ...)"
             exit 1
           fi
           echo "plugin=$PLUGIN" >> "$GITHUB_OUTPUT"
@@ -399,7 +399,7 @@ jobs:
           SOURCE_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          export META="module/${PLUGIN}/meta/plugin.json"
+          export META="plugins/${PLUGIN}/meta/plugin.json"
           PYTHONIOENCODING=utf-8 python - <<'PY' > "$RUNNER_TEMP/notes.md"
           import json
           import os

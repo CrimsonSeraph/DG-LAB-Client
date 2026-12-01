@@ -5,7 +5,9 @@
 
 #include "Module.h"
 #include "PluginHost.h"
-#include "PluginMeta.h"
+// 插件元数据归 plugin/（插件契约侧）；写成路径限定形式，不依赖 include/module 与
+// include/plugin 同时挂在包含路径上这种脆弱约定
+#include "plugin/PluginMeta.h"
 
 #include <QFutureWatcher>
 #include <QObject>

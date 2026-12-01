@@ -5,7 +5,7 @@ function(dgl_add_plugin _target)
 	endif()
 
 	# 宿主侧的公共源码与头文件一律以工程根目录为基准：插件在自己的
-	# module/<插件>/CMakeLists.txt 里调用本函数，CMAKE_CURRENT_SOURCE_DIR
+	# plugins/<插件>/CMakeLists.txt 里调用本函数，CMAKE_CURRENT_SOURCE_DIR
 	# 此时指向插件目录，相对路径会解析到插件目录下
 	add_library(${_target} SHARED
 		${ARG_SOURCES}
@@ -28,7 +28,7 @@ function(dgl_add_plugin _target)
 	set(_meta_commands)
 	set(_meta_dirs)
 	if(ARG_META_DIR)
-		# 侧车目录相对插件自己的源码目录解析（调用点是 module/<插件>/CMakeLists.txt），
+		# 侧车目录相对插件自己的源码目录解析（调用点是 plugins/<插件>/CMakeLists.txt），
 		# 在配置期解析为绝对路径，构建后复制与安装共用
 		foreach(_meta IN LISTS ARG_META_DIR)
 			get_filename_component(_meta_abs "${_meta}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")

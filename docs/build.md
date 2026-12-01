@@ -21,7 +21,7 @@
 
 ## C++20 模块
 
-源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 0：只有构建门槛与文档骨架，源码尚未迁移**，仓库里还没有 `.cppm`。
+源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 2：Core 层已迁移**——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，其它层尚未开始。
 
 - **模块扫描开关**: `CMakeLists.txt` 里 `set(CMAKE_CXX_SCAN_FOR_MODULES ON)`。打开后构建系统为每个模块单元先编出 **IFC**（Interface File Content，编译器侧的二进制接口单元），引用方再拿 IFC 而不是头文件编译；这正是 CMake 抬到 >= 3.28、编译器抬到 GCC >= 14 / Clang(AppleClang) >= 16 / MSVC >= 19.4 的原因。尚无 `.cppm` 时开关不改变任何产物。
 - **Qt / 第三方 / 系统头放在 global module fragment**: 它们都不是模块单元，一律写在 `.cppm` 的 `module;` global module fragment 里 `#include`，本仓库不提供 `import Qt6.Core` 或 `import std`。
@@ -117,7 +117,7 @@ ctest -C Release --output-on-failure --test-dir build
 
 ## 插件（可选构建）
 
-插件（`module/` 下的动态库）与应用是两条独立的构建线：每个插件自带 `module/<插件>/CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS` 控制是否随应用一起构建，**默认 OFF**。OFF 时根本不进 `module/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的目录与安装包里没有 `module/`——插件版本由 [distribution.md](distribution.md) 的插件线单独发布。
+插件（`plugins/` 下的动态库）与应用是两条独立的构建线：每个插件自带 `plugins/<插件>/CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS` 控制是否随应用一起构建，**默认 OFF**。OFF 时根本不进 `plugins/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的目录与安装包里没有 `module/`——插件版本由 [distribution.md](distribution.md) 的插件线单独发布。
 
 ```bash
 # 本地调试插件：连宿主一起构建，插件动态库与侧车 POST_BUILD 复制到 <输出目录>/module/
@@ -128,7 +128,7 @@ cmake --build build --config Release
 cmake --build build --target dgl_gsi_plugin --config Release
 ```
 
-- **新增插件目录不需要改根脚本**：根 `CMakeLists.txt` 用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `module/*/CMakeLists.txt` 并 `add_subdirectory`，重新配置即可自动发现。
+- **新增插件目录不需要改根脚本**：根 `CMakeLists.txt` 用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `plugins/*/CMakeLists.txt` 并 `add_subdirectory`，重新配置即可自动发现。
 - **`dgl_add_plugin` 的路径基准**：宿主侧公共源码与头文件（`src/module/ModuleValue.cpp`、`include/plugin`、`include/module`）用 `${PROJECT_SOURCE_DIR}` 解析；`META_DIR` 则相对插件自身目录解析，因为调用点在插件子目录里。
 - **`dglab_plugin_sdk` 与插件无关地随应用分发**：插件动态库只有一条链接依赖，运行时绑定宿主进程里的那一份，插件 zip 里不带 SDK。
 

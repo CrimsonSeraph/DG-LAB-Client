@@ -73,7 +73,7 @@ option(DGLAB_BUILD_TESTS "构建单元测试" OFF)
 
 # 插件默认不构建（OFF）：插件独立构建、独立发布，app 安装包与压缩包里不含插件；
 # 本地调试插件时显式传 -DDGLAB_BUILD_PLUGINS=ON（见 docs/build.md）
-option(DGLAB_BUILD_PLUGINS "构建 module/ 下的插件" OFF)
+option(DGLAB_BUILD_PLUGINS "构建 plugins/ 下的插件" OFF)
 
 # 第三方库：nlohmann/json 单头文件（MIT）
 # 单文件 release（v3.12.0），来源与许可见 third_party/nlohmann/README.md
@@ -212,7 +212,7 @@ set(MODULE
 	include/module/Module.h
 	include/module/ModuleManager.h
 	include/module/DataListener.h
-	include/module/PluginMeta.h
+	include/plugin/PluginMeta.h
 )
 
 # 事件（event）：插件事件声明与用户映射
@@ -753,6 +753,7 @@ target_include_directories(${PROJECT_NAME}
 )
 
 # C++20 模块库：Dglab.Core 的全部已迁移分区（配置 / 日志 / 工具类，清单见 docs/module-graph.json）
+# 接口单元在 modules/core/，同名实现单元仍在 src/core/
 # 所有模块单元——接口 .cppm 与实现 .cpp——必须写进同一个 FILE_SET CXX_MODULES：
 # 实现单元留在普通源列表会被当成普通 TU，MSVC 直接报 error C7620
 add_library(dglab_modules STATIC)
@@ -760,27 +761,27 @@ target_sources(dglab_modules
 	PUBLIC
 		FILE_SET CXX_MODULES
 		FILES
-			src/core/Dglab.Core.cppm
-			src/core/Console.cppm
+			modules/core/Dglab.Core.cppm
+			modules/core/Console.cppm
 			src/core/Console.cpp
-			src/core/ProcessChecker.cppm
+			modules/core/ProcessChecker.cppm
 			src/core/ProcessChecker.cpp
-			src/core/DebugLog.cppm
+			modules/core/DebugLog.cppm
 			src/core/DebugLog.cpp
-			src/core/DebugLogUtils.cppm
+			modules/core/DebugLogUtils.cppm
 			src/core/DebugLogUtils.cpp
-			src/core/AppConfig.cppm
+			modules/core/AppConfig.cppm
 			src/core/AppConfig.cpp
-			src/core/AppConfigUtils.cppm
-			src/core/ConfigManager.cppm
+			modules/core/AppConfigUtils.cppm
+			modules/core/ConfigManager.cppm
 			src/core/ConfigManager.cpp
-			src/core/MultiConfigManager.cppm
+			modules/core/MultiConfigManager.cppm
 			src/core/MultiConfigManager.cpp
-			src/core/ConfigStructs.cppm
+			modules/core/ConfigStructs.cppm
 			src/core/ConfigStructs.cpp
-			src/core/DefaultConfigs.cppm
+			modules/core/DefaultConfigs.cppm
 			src/core/DefaultConfigs.cpp
-			src/core/LogExporter.cppm
+			modules/core/LogExporter.cppm
 			src/core/LogExporter.cpp
 )
 # 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
@@ -838,19 +839,19 @@ elseif(UNIX)
 endif()
 
 # 插件
-# 每个插件自带 module/<插件>/CMakeLists.txt，由这里统一扫描后加入；关闭时完全不进
-# module/ 子目录，插件的 install 规则也就不存在，安装包里自然没有 module/
+# 每个插件自带 plugins/<插件>/CMakeLists.txt，由这里统一扫描后加入；关闭时完全不进
+# plugins/ 子目录，插件的 install 规则也就不存在，安装包里自然没有 module/
 if(DGLAB_BUILD_PLUGINS)
 	# CONFIGURE_DEPENDS：新增或删除插件目录后重新配置会自动跟进，不必改本文件
 	file(GLOB _dglab_plugin_cmake_files CONFIGURE_DEPENDS
-		"${CMAKE_CURRENT_SOURCE_DIR}/module/*/CMakeLists.txt"
+		"${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/CMakeLists.txt"
 	)
 	foreach(_dglab_plugin_cmake IN LISTS _dglab_plugin_cmake_files)
 		get_filename_component(_dglab_plugin_dir "${_dglab_plugin_cmake}" DIRECTORY)
 		add_subdirectory("${_dglab_plugin_dir}")
 	endforeach()
 	if(NOT _dglab_plugin_cmake_files)
-		message(WARNING "DGLAB_BUILD_PLUGINS=ON，但 module/ 下没有含 CMakeLists.txt 的插件目录")
+		message(WARNING "DGLAB_BUILD_PLUGINS=ON，但 plugins/ 下没有含 CMakeLists.txt 的插件目录")
 	endif()
 endif()
 
