@@ -8,9 +8,10 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "event/DglabEventHeaders.hpp"
+
 import Dglab.Core;
-#include "EventEngine.h"
-#include "EventMapping.h"
+import Dglab.Event;
 #include "ModuleManager.h"
 #include "ModuleValue.h"
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "phase-3-core-updatemanager",
+  "status": "phase-4-event",
   "conventions": {
     "naming": "一个层一个模块，命名 Dglab.<Layer>；接口单元在 modules/<layer>/，实现单元在 src/<layer>/",
     "interfaceUnit": "modules/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
@@ -275,7 +275,9 @@
             "include/event/EventDefinition.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "note": "根分区：类型与声明仍留在 include/event/EventDefinition.h（全局模块），分区用 export using 导出；实现保持常规 TU。原因：未迁移的 PluginMeta.h / DeviceValueBridge.h 按值持有这些类型，而 PluginMeta.h 会进入模块单元的 GMF（不允许 import）",
+          "phase": 4
         },
         {
           "name": "EventMapping",
@@ -285,7 +287,9 @@
             "include/event/EventMapping.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "note": "原头文件已删除（包含者均为 .cpp，已改为 import Dglab.Event）",
+          "phase": 4
         },
         {
           "name": "EventConflict",
@@ -295,7 +299,9 @@
             "include/event/EventConflict.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "note": "原头文件已删除（包含者均为 .cpp，已改为 import Dglab.Event）",
+          "phase": 4
         },
         {
           "name": "EventEngine",
@@ -305,7 +311,9 @@
             "include/event/EventEngine.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "note": "原头文件已删除（包含者均为 .cpp，已改为 import Dglab.Event）",
+          "phase": 4
         },
         {
           "name": "EventMath",
@@ -315,7 +323,9 @@
             "include/event/EventMath.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "note": "include/event/EventMath.h 保留为门面头（未迁移的 include/ui/DeviceController.h 仍在用）",
+          "phase": 4
         },
         {
           "name": "EventRuntime",
@@ -325,7 +335,9 @@
             "include/event/EventRuntime.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "migrated",
+          "note": "Q_OBJECT 分区：moc -i 生成 moc_EventRuntime.inc，实现单元末尾 include；规则层取数经 include/event/EventRuleBridge.hpp 的常规 TU 桥",
+          "phase": 4
         }
       ]
     },
@@ -863,6 +875,8 @@
     "阶段 2 的 7 个分区：AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / LogExporter（_impl.hpp 的模板成员定义并入对应接口单元，消费方实例化时可见）；UpdateManager 仍是 Q_OBJECT，留到阶段 3 连同 moc 接线",
     "布局：接口单元（.cppm）在 modules/<layer>/，实现单元（.cpp）在 src/<layer>/，插件源目录为 plugins/（运行期插件目录仍是 <程序目录>/module/，改名另行提交）",
     "插件元数据归位：include/module/PluginMeta.h → include/plugin/PluginMeta.h（包含者改成路径限定的 #include \"plugin/PluginMeta.h\"，不再依赖 include/module 与 include/plugin 同时挂在包含路径上）；术语规则见 docs/architecture.md 的「术语：插件与数值模块」",
-    "阶段 3：moc 接线封装为 cmake/Modules.cmake 的 dglab_add_module_moc(<目标> <接口单元> <生成的 .inc>)——Qt6::moc -i → 构建目录 .inc + 自定义目标依赖 + 构建目录进包含路径 + 对接口单元设 SKIP_AUTOMOC；首个使用者 Dglab.Core:UpdateManager。dglab_modules 因此把 Qt::Network 提成 PUBLIC（声明里有 QNetworkAccessManager/QNetworkReply），Qt::Concurrent 保持 PRIVATE"
+    "阶段 3：moc 接线封装为 cmake/Modules.cmake 的 dglab_add_module_moc(<目标> <接口单元> <生成的 .inc>)——Qt6::moc -i → 构建目录 .inc + 自定义目标依赖 + 构建目录进包含路径 + 对接口单元设 SKIP_AUTOMOC；首个使用者 Dglab.Core:UpdateManager。dglab_modules 因此把 Qt::Network 提成 PUBLIC（声明里有 QNetworkAccessManager/QNetworkReply），Qt::Concurrent 保持 PRIVATE",
+    "阶段 4：Event 层 6 个分区迁入 Dglab.Event，GMF 头集合是 include/event/DglabEventHeaders.hpp（唯一来源，被所有 Dglab.Event 单元、门面头与 import 方 include）。EventDefinition 为「根分区 re-export」：类型仍在普通头里（export using ::X），EventDefinition.cpp 保持常规 TU——PluginMeta.h/DeviceValueBridge.h 按值持有这些类型且前者会进入模块单元的 GMF。EventRuntime 是第二个 Q_OBJECT 分区，沿用 dglab_add_module_moc。规则层取数桥 include/event/EventRuleBridge.hpp + src/event/EventRuleBridge.cpp 隔离含 import 的 RuleManager.h。dglab_modules 的过渡包含路径新增 include/module 与 include/plugin、include/wave",
+    "迁移遗留清单（阶段性债）见 docs/architecture.md 的「模块与分区 → 迁移遗留清单（阶段性债）」：门面头 7 个、EventDefinition 的 re-export、EventRuleBridge、PluginMeta.h 的位置、dglab_modules 的过渡包含路径、未覆盖的 Linux/macOS 模块 CI，逐条给出解除条件与清零判据；阶段 11 收尾必须全部清零。本条只作指针，不重复正文"
   ]
 }

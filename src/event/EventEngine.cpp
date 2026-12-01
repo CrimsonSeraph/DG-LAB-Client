@@ -1,15 +1,18 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "EventEngine.h"
+// EventEngine 分区的实现单元。模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
+// 项目头、Qt 头与标准库头全部留在 GMF。
 
-#include "ModuleManager.h"
-#include "ModuleValue.h"
-#include "WaveLibrary.h"
+module;
 
+#include "event/DglabEventHeaders.hpp"
+
+#include "module/ModuleManager.h"
+#include "module/ModuleValue.h"
+#include "wave/WaveLibrary.h"
 #include <QString>
 #include <QStringList>
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -18,6 +21,13 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+module Dglab.Event:EventEngine;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区（以及用到的兄弟分区）
+import :EventEngine;
+import :EventMapping;
+import :EventMath;
 
 namespace {
 

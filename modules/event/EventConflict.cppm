@@ -1,13 +1,19 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/event/EventConflict.h 迁入模块；该头文件已删除（或降级为门面头）。
+// 接口单元只放声明，实现单元在 src/event/EventConflict.cpp。
 
-#include "EventMapping.h"
+module;
 
-#include <string>
-#include <vector>
+#include "event/DglabEventHeaders.hpp"
 
+export module Dglab.Event:EventConflict;
+
+// 分区单元对接口分区没有隐式可见性，用到的兄弟分区要显式 import
+import :EventMapping;
+
+export {
 // 子选项的「设为」互斥检测与清理（纯计算，不读写配置）
 // 判定基于条目的「实际生效通道」：存储 channel 为空串时按模块默认通道展开（AB 展开为 A 与 B）
 
@@ -46,3 +52,4 @@ std::vector<OptionBinding> detect_set_conflicts(const std::string& channel, cons
 /// @note 不读写配置文件；需要落盘删除时用 apply_set_conflicts
 std::vector<SetConflictLoss> resolve_set_conflicts(const std::string& channel, const std::string& default_channel,
     std::vector<OptionBinding>& bindings);
+}

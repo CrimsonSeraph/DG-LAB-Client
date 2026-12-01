@@ -1,24 +1,22 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/event/EventRuntime.h 迁入模块；该头文件已删除（或降级为门面头）。
+// 接口单元只放声明，实现单元在 src/event/EventRuntime.cpp。
 
-#include "EventEngine.h"
+module;
 
-#include <QObject>
+#include "event/DglabEventHeaders.hpp"
 
-#include <map>
-#include <set>
-#include <string>
-#include <vector>
+export module Dglab.Event:EventRuntime;
 
-// 前置声明
-class QTimer;
+// 分区单元对接口分区没有隐式可见性，用到的兄弟分区要显式 import
+import :EventEngine;
 
 // EventRuntime - 事件引擎宿主（数值变化入口与固定帧推进）
 // 连接模块管理器的数值变化与插件状态变化，按 100ms 帧推进引擎，
 // 对外暴露通道强度与触发流水；不参与蓝牙与网络输出
-class EventRuntime : public QObject {
+export class EventRuntime : public QObject {
     Q_OBJECT
 
 public:

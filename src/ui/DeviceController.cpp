@@ -5,11 +5,13 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "event/DglabEventHeaders.hpp"
+
 import Dglab.Core;
+import Dglab.Event;
 #include "BleDeviceManager.h"
 #include "DebugLog.h"
 #include "DglabRelayServer.h"
-#include "EventMapping.h"
 #include "IOutputDevice.h"
 #include "IpSelector.h"
 #include "QrImageProvider.h"

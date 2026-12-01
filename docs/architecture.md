@@ -69,14 +69,14 @@ DG-LAB-Client/
 
 ## 模块与分区
 
-**阶段 3：UpdateManager 已迁移（首个 Q_OBJECT 分区）**——至此 Core 的 12 个分区全部在模块里（AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、LogExporter、UpdateManager，加上阶段 1 的 Console / ProcessChecker / DebugLog / DebugLogUtils）。已迁移的分区由 `modules/core/Dglab.Core.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用 Core 的类型。本节与 [module-graph.json](module-graph.json) 既是现状记录，也是后续阶段的目标。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
+**阶段 4：Event 层已迁移**——`Dglab.Event` 的 6 个分区（EventDefinition、EventMapping、EventConflict、EventMath、EventEngine、EventRuntime）已进模块，EventRuntime 是第二个 Q_OBJECT 分区（复用 `dglab_add_module_moc`）。Core 的 12 个分区也全部在模块里（AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、LogExporter、UpdateManager，加上阶段 1 的 Console / ProcessChecker / DebugLog / DebugLogUtils）。已迁移的分区由聚合单元 `modules/<层>/Dglab.<层>.cppm`（Core 为 `Dglab.Core`、Event 为 `Dglab.Event`）汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用 Core 的类型。本节与 [module-graph.json](module-graph.json) 既是现状记录，也是后续阶段的目标。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
 
 模块一层一个，层内一个类一个分区，接口单元按层汇总：
 
 | 模块 | 层目录 | 分区数 | 已迁移 | 分区 |
 | --- | --- | --- | --- | --- |
 | `Dglab.Core` | `src/core` | 12 | 12 | AppConfig\*、AppConfigUtils\*、ConfigManager\*、MultiConfigManager\*、ConfigStructs\*、DefaultConfigs\*、Console\*、DebugLog\*、DebugLogUtils\*、LogExporter\*、ProcessChecker\*、UpdateManager\* |
-| `Dglab.Event` | `src/event` | 6 | 0 | EventDefinition、EventMapping、EventConflict、EventEngine、EventMath、EventRuntime |
+| `Dglab.Event` | `src/event` | 6 | 6 | EventDefinition\*（根分区：类型留在头里、用 export using 导出）、EventMapping\*、EventConflict\*、EventMath\*、EventEngine\*、EventRuntime\*（Q_OBJECT） |
 | `Dglab.Module` | `src/module` | 5 | 0 | ModuleValue、Module、ModuleManager、DataListener、PluginMeta |
 | `Dglab.Rule` | `src/rule` | 3 | 0 | Rule、RuleGraph、RuleManager |
 | `Dglab.Wave` | `src/wave` | 5 | 0 | Wave、TagCatalog、TagRule、WaveImportExport、WaveLibrary |
@@ -98,7 +98,9 @@ DG-LAB-Client/
 
 - **插件 C ABI 头文件永久保留**：`include/plugin/*.h` 与 `plugin_export.h` 是宿主与插件之间的二进制接口，插件由第三方独立编译，不随模块化改动。
 - **门面头（facade header）兜住未迁移的代码**：`include/core/DebugLog.h` 现在只有三步——`#include "DglabCoreHeaders.hpp"`（GMF 头集合）、`import Dglab.Core;`、`#include "DebugLog_macros.hpp"`。44 个仍以 `#include "DebugLog.h"` 使用日志的头/源文件（`AppConfig.h` 链、`LogBridge.h`、各层 `.cpp`）因此一行都不用改。门面头**绝不能**被模块的 GMF include（GMF 内不允许出现 `import`）。
-- **GMF 头集合只有一份**：`include/core/DglabCoreHeaders.hpp` 是 Dglab.Core 的 GMF 头集合唯一来源（只有 include 段、不含 import），所有 Dglab.Core 单元与门面头都 include 它；新增分区要用的 GMF 头加到这一份里，不要另抄。
+- **GMF 头集合每个模块一份**：`include/core/DglabCoreHeaders.hpp` 是 Dglab.Core 的、`include/event/DglabEventHeaders.hpp` 是 Dglab.Event 的 GMF 头集合唯一来源（只有 include 段、不含 import），该模块的单元与门面头都 include 对应那一份；新增分区要用的 GMF 头加到本模块那一份里，不要另抄。同时 import 两个模块的编译单元把两份都 include（顺序：两份都就位，再 import）。
+- **EventDefinition 是「根分区 re-export」的例外**：它的类型仍定义在普通头 `include/event/EventDefinition.h`（全局模块），`modules/event/EventDefinition.cppm` 只写 `export using ::…`，实现 `src/event/EventDefinition.cpp` 也仍是常规 TU。原因是未迁移的 `include/plugin/PluginMeta.h` 与 `include/device/DeviceValueBridge.h` 按值持有这些类型，而 PluginMeta.h 又会经 `include/module/ModuleManager.h` 进入 EventEngine / EventRuntime 实现单元的 GMF——GMF 里不允许出现 import，所以这一层不能做成门面头。对应的取舍是：`include/event/EventMath.h` 保持门面头（只有未迁移的 `include/ui/DeviceController.h` 用），另外 `include/event/{EventMapping,EventConflict,EventEngine,EventRuntime}.h` 已删除（包含者都是 .cpp）。
+- **规则层取数桥 `include/event/EventRuleBridge.hpp`**：EventRuntime 需要 `RuleManager` 的级联启用集合与变更信号，而 `include/rule/RuleManager.h` 现在是门面（含 import），不能进 GMF；因此这两件事放进常规 TU `src/event/EventRuleBridge.cpp`，模块单元只调用两个普通函数。规则层迁移后本桥应一并删除。
 - **宏只有一处定义**：`include/core/DebugLog_macros.hpp` 只放 `LOG_MODULE(...)`、不含任何 include，因此模块实现单元可以在 GMF 里 include 它（GMF 允许 `#include`，宏在模块 purview 里依然可见），门面头也只是 include 它。**不要在模块单元里手工展开宏体**——那会让日志判定出现第二份真相。
 - **宏不随模块导出，但要能在模块单元里用**：宏仍靠 `#include` 取得——`LOG_MODULE(...)` 走 `include/core/DebugLog_macros.hpp`（模块实现单元在 GMF 里 include 它），`BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 走 `AppConfig_utils.hpp`（该头因此保留）。
 - **moc / Q_OBJECT 已通过闸门**（`gate.status = passed`，实测 Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2）：Q_OBJECT 类可以作为分区导出，一个分区一对单元——`<Name>.cppm` 只放声明，`<Name>.cpp` 放成员定义并在末尾 `#include "moc_<Name>.inc"`（`moc -i` 的原始输出）。实现单元必须在 `module` 声明后显式 `import :<Name>;`，GMF 里必须先 include `<QObject>`、`<QtCore/qmetatype.h>`、`<QtCore/qtmochelpers.h>`、`<QtCore/qxptype_traits.h>`、`<memory>`，接口单元与实现单元都要写进同一个 `FILE_SET CXX_MODULES`。硬规则见 `module-graph.json` 的 `gate.rules`，尚未覆盖的形态见 `gate.untested`。落地封装是 `cmake/Modules.cmake` 的 `dglab_add_module_moc(<目标> <接口单元> <生成的 .inc>)`：它跑 `Qt6::moc -i`、建依赖目标、把构建目录推进包含路径，并对接口单元设 `SKIP_AUTOMOC`（否则目标级 `CMAKE_AUTOMOC` 会报 `AutoMoc error`）。首个使用者是 `Dglab.Core:UpdateManager`。新增步骤见 [build.md](build.md) 的「新增一个带 moc 的分区」。
@@ -112,6 +114,35 @@ DG-LAB-Client/
 4. **`<windows.h>` 只进实现单元的 GMF**（`Console.cpp`、`DebugLog.cpp`）：实现单元不产出 BMI，宏与类型不外溢；接口单元只用 `#ifdef _WIN32` 保持同一套条件成员声明，`<iostream>` 同理。
 
 模块清单、分区到现有头文件的对应、层间依赖边与桥接清单都落在 [module-graph.json](module-graph.json)：`modules[]` 给模块与分区（含 `legacy`、`qobject`、`status`），`edges[]` 由 `include/<layer>/*.h`、`include/<layer>/*.hpp` 的 `#include "..."` 机械派生（只覆盖头文件可见的层间依赖，`.cpp` 侧的依赖在阶段 1 补齐），`bridges[]` 给上面的桥接条目。构建侧的门槛与开关见 [build.md](build.md) 的「C++20 模块」。
+
+### 迁移遗留清单（阶段性债）
+
+模块化迁移为了「先让边界立起来、再逐层收口」，中间产生了一批临时结构。它们**不是**目标形态，全部记在这里，避免后续阶段（尤其阶段 11 收尾）漏项。**阶段 11 收尾时必须全部清零**，清零判据写在每一条后面，都可用一条命令核对。
+
+> 阶段编号沿用本节的迁移顺序：0 门槛 / 1–2 Core 基础 / 3 UpdateManager / 4 Event / 5 Module / 6 Rule / 7 Wave / 8 Ble / 9 Device / 10 Net + Ui / 11 收尾清理。若后续调整顺序，以 [module-graph.json](module-graph.json) 的 `modules[]` 次序为准。
+
+| # | 遗留项 | 现状 | 为什么这么绕 | 解除条件（阶段） | 清零判据 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 7 个门面头 | 头文件里只有三行：GMF 头集合 → `import Dglab.<层>;` →（必要时）宏头 | 未迁移的头/源仍以 `#include "<层>/<Name>.h"` 取类型；宏不随模块导出，也只能靠头 | 见下方逐条 | `grep -rln '^import ' include/` 输出为空 |
+| 2 | `EventDefinition` 的 re-export 形态 | 类型定义仍在 `include/event/EventDefinition.h`（全局模块），`modules/event/EventDefinition.cppm` 只写 `export using ::…`；`src/event/EventDefinition.cpp` 是常规 TU | `include/plugin/PluginMeta.h` 按值持有 `std::vector<EventDefinition>`，而它经 `ModuleManager.h` 必须进入 `EventEngine` / `EventRuntime` 实现单元的 GMF；GMF 里不允许出现 import，所以这一层做不成「门面头 + import」 | Module 层迁移完成（阶段 5）后：PluginMeta / ModuleManager 进 `Dglab.Module` 并直接 `import Dglab.Event;`，本分区改回常规分区（声明进 `.cppm`、实现进实现单元、删掉普通头） | `ls include/event/` 只剩 `DglabEventHeaders.hpp`、`EventMath.h`（届时也删）、`EventRuleBridge.hpp`（届时也删） |
+| 3 | 规则层取数桥 `include/event/EventRuleBridge.hpp` + `src/event/EventRuleBridge.cpp` | `EventRuntime` 通过两个普通函数取「级联启用集合」并订阅「级联变更」 | `include/rule/RuleManager.h` 是门面（含 import），不能进模块单元的 GMF | Rule 层迁移完成（阶段 6）后：`EventRuntime.cpp` 作为实现单元直接 `import Dglab.Rule;`，删除桥的 2 个文件 | 两个文件不存在；`grep -rn 'rule_cascade_enabled_events' src/ include/` 为空 |
+| 4 | `include/plugin/PluginMeta.h` 的位置 | 宿主专用的侧车元数据结构放在 `include/plugin/`（插件 SDK 的 PUBLIC 包含目录）里，且现在还 `#include "event/EventDefinition.h"` | 它是宿主侧解析产物（`read_plugin_meta` 在宿主实现），但目录归类沿用了旧的「模块/插件」混称；插件若误用会链接失败（实现只在宿主） | Module 层迁移完成（阶段 5）后：声明只留在 `Dglab.Module:PluginMeta`，删除该头（目录里只保留真正的插件契约 IPlugin / PluginHost / plugin_export.h） | `ls include/plugin/` 不含 `PluginMeta.h` |
+| 5 | `dglab_modules` 的过渡包含路径 | `target_include_directories(dglab_modules PUBLIC … include/rule include/module include/plugin include/wave)` | 这几层的头用**裸文件名**互相包含（`#include "PluginHost.h"`、`"Wave.h"`），而模块单元的 GMF 需要能直接 include 它们 | 逐层删除：`include/module`、`include/plugin` → 阶段 5；`include/rule` → 阶段 6；`include/wave` → 阶段 7 | `dglab_modules` 的 PUBLIC 包含列表里不再出现 `include/rule`、`include/module`、`include/plugin`、`include/wave` 这四项（人工核对 CMakeLists.txt 即可） |
+| 6 | 未覆盖的 CI | Linux / macOS 上的模块构建从未实跑（`gate.untested` 记录的同一件事）；编译器门槛 GCC ≥ 14 / Clang ≥ 16 只写在 CMake 里，没有平台真正编过模块 | 本地只有 MSVC 19.52 + Qt 6.9.3；跨平台验证需要 CI 机器 | 阶段 11：三平台 CI 都要编过 `dglab_modules`（至少构建该目标，不必跑全部测试） | 三个 `build-*.yml` 都构建过 `dglab_modules` 且为绿 |
+
+**第 1 条逐条展开（门面头与它的包含者）**
+
+| 门面头 | 未迁移的头包含者 | 其它包含者 | 解除条件 | 清零判据 |
+| --- | --- | --- | --- | --- |
+| `include/core/DebugLog.h` | `include/ui/LogBridge.h` | 29 个 `.cpp` | Ui 层迁移（阶段 10）：`LogBridge` 进模块、`.cpp` 改成 `import Dglab.Core;` + `#include "core/DebugLog_macros.hpp"` | 该文件不存在，且 `grep -rn 'LOG_MODULE' include/` 只剩宏头 |
+| `include/core/LogExporter.h` | `include/ui/LogBridge.h` | 无 | 同上（阶段 10） | 该文件不存在 |
+| `include/core/UpdateManager.h` | `include/ui/UpdateBridge.h` | `main.cpp`、`src/ui/UpdateBridge.cpp` | Ui 层迁移（阶段 10）：`UpdateBridge` 进模块并 import | 该文件不存在 |
+| `include/rule/RuleManager.h` | `include/rule/RuleManager_impl.hpp`（模板实现） | 8 个 `.cpp` | Rule 层迁移（阶段 6）：模板实现随之进实现单元或改为模板分区 | 该文件不存在 |
+| `include/device/DeviceValueBridge.h` | 无（只被 5 个 `.cpp` 包含） | — | Device 层迁移（阶段 9）：设备桥进模块并 `import Dglab.Event;`；它现在带 import 只是为了安置 `EventRuntime` 的前置声明 | 该文件不存在 |
+| `include/ui/EventBridge.h` | 无（只被 2 个 `.cpp` 包含） | — | Ui 层迁移（阶段 10），同上 | 该文件不存在 |
+| `include/event/EventMath.h` | `include/ui/DeviceController.h` | 3 个测试 `.cpp` | Ui 层（`DeviceController`）迁移（阶段 10）后删除；测试改成 `import Dglab.Event;` | 该文件不存在，`modules/event/` 仍导出 `:EventMath` |
+
+不变式（与第 1 条同生共死）：**门面头永远不能被任何模块单元的 GMF include**——GMF 里出现 import 就不是可移植的 C++20（实测 GCC 也不报语言错误，编译器不会替你兜底，只能靠规则和 CI）。
 
 ## 数据流
 

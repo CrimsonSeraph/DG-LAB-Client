@@ -1,12 +1,12 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+
+#include "event/DglabEventHeaders.hpp"
+import Dglab.Event;
 #include "EventBridge.h"
 
 #include "DebugLog.h"
-#include "EventEngine.h"
-#include "EventMapping.h"
-#include "EventRuntime.h"
 #include "ModuleManager.h"
 #include "ModuleValue.h"
 

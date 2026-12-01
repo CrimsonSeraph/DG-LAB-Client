@@ -1,24 +1,20 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/event/EventEngine.h 迁入模块；该头文件已删除（或降级为门面头）。
+// 接口单元只放声明，实现单元在 src/event/EventEngine.cpp。
 
-#include "EventDefinition.h"
-#include "EventMath.h"
-#include "EventMapping.h"
+module;
 
-#include <QString>
-#include <QStringList>
+#include "event/DglabEventHeaders.hpp"
 
-#include <cstddef>
-#include <cstdint>
-#include <deque>
-#include <map>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
+export module Dglab.Event:EventEngine;
 
+// 分区单元对接口分区没有隐式可见性，用到的兄弟分区要显式 import
+import :EventMapping;
+import :EventMath;
+
+export {
 // 事件引擎：触发判定、每帧强度合成与触发流水；
 // 不依赖 QObject 与定时器，时间由外部传入，波形帧按调用次数推进
 
@@ -208,3 +204,4 @@ private:
     /// @param record 流水条目
     void push_trigger(const TriggerRecord& record);
 };
+}

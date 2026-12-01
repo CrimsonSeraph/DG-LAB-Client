@@ -217,21 +217,19 @@ set(MODULE
 )
 
 # 事件（event）：插件事件声明与用户映射
+# 事件层：6 个分区已迁到模块 Dglab.Event（见下方 dglab_modules 的 CXX_MODULES 文件集），
+# 这里只留「仍由常规 TU 编译」的源与还没搬进模块的头：
+#   EventDefinition.cpp —— 根分区的类型定义仍留在头里（全局模块），函数实现由常规 TU 编译
+#   EventRuleBridge.cpp —— 规则层取数桥，隔离含 import 的门面头，避免污染模块单元的 GMF
 set(EVENT
 	# 源文件
 	src/event/EventDefinition.cpp
-	src/event/EventMapping.cpp
-	src/event/EventConflict.cpp
-	src/event/EventEngine.cpp
-	src/event/EventMath.cpp
-	src/event/EventRuntime.cpp
+	src/event/EventRuleBridge.cpp
 	# 头文件
+	include/event/DglabEventHeaders.hpp
 	include/event/EventDefinition.h
-	include/event/EventMapping.h
-	include/event/EventConflict.h
-	include/event/EventEngine.h
 	include/event/EventMath.h
-	include/event/EventRuntime.h
+	include/event/EventRuleBridge.hpp
 )
 
 # 蓝牙（ble）：扫描入口（CoyoteBleController）、郊狼 V3 / 负鼠 V1 输出驱动、
@@ -789,6 +787,18 @@ target_sources(dglab_modules
 			src/core/LogExporter.cpp
 			modules/core/UpdateManager.cppm
 			src/core/UpdateManager.cpp
+			modules/event/Dglab.Event.cppm
+			modules/event/EventDefinition.cppm
+			modules/event/EventMapping.cppm
+			modules/event/EventConflict.cppm
+			modules/event/EventMath.cppm
+			modules/event/EventEngine.cppm
+			modules/event/EventRuntime.cppm
+			src/event/EventMapping.cpp
+			src/event/EventConflict.cpp
+			src/event/EventMath.cpp
+			src/event/EventEngine.cpp
+			src/event/EventRuntime.cpp
 )
 # 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
 # Qt::Network 是 PUBLIC：UpdateManager 的声明里有 QNetworkAccessManager / QNetworkReply，
@@ -802,14 +812,22 @@ target_include_directories(dglab_modules
 		${CMAKE_CURRENT_SOURCE_DIR}/include
 		# AppVersion.h：AppConfig / DefaultConfigs 的 GMF 要用（构建期由 config/main.json 生成）
 		${DGLAB_GENERATED_DIR}
-		# 过渡用：AppConfig.cpp 的 GMF 还要 include RuleManager.h（规则系统尚未迁移）
+		# 过渡用（规则层 / 模块层 / 波形层尚未迁移，它们的头用裸文件名互相包含）：
+		#   include/rule   —— RuleManager.h / RuleGraph.h
+		#   include/module —— ModuleManager.h / Module.h / ModuleValue.h
+		#   include/plugin —— PluginHost.h / PluginMeta.h（ModuleManager.h 直接引裸名）
+		#   include/wave   —— WaveLibrary.h / Wave.h
 		${CMAKE_CURRENT_SOURCE_DIR}/include/rule
+		${CMAKE_CURRENT_SOURCE_DIR}/include/module
+		${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
+		${CMAKE_CURRENT_SOURCE_DIR}/include/wave
 		# moc 生成的 .inc 落在构建目录：接口单元与实现单元都要能找到（见下方 dglab_add_module_moc）
 		${CMAKE_CURRENT_BINARY_DIR}
 )
 # 首个 Q_OBJECT 分区：元对象由 moc -i 生成为构建目录里的 moc_UpdateManager.inc，
 # 再由 src/core/UpdateManager.cpp 末尾 #include（moc 不认识模块，这是唯一可行的接线）
 dglab_add_module_moc(dglab_modules modules/core/UpdateManager.cppm moc_UpdateManager.inc)
+dglab_add_module_moc(dglab_modules modules/event/EventRuntime.cppm moc_EventRuntime.inc)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)
@@ -876,11 +894,10 @@ if(DGLAB_BUILD_TESTS)
 	enable_testing()
 	add_executable(event_engine_test
 		tests/event_engine_test.cpp
-		src/event/EventMath.cpp
-		src/event/EventConflict.cpp
 	)
+	# EventMath / EventConflict 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_engine_test
-		PRIVATE Qt::Core
+		PRIVATE Qt::Core dglab_modules
 	)
 	target_include_directories(event_engine_test
 		PRIVATE
@@ -958,10 +975,10 @@ if(DGLAB_BUILD_TESTS)
 	# 通道强度合并（事件输出与规则命令取较大值、按通道上限钳制、相同值不重复下发）：纯函数，只链接 Qt::Core
 	add_executable(event_merge_test
 		tests/event_merge_test.cpp
-		src/event/EventMath.cpp
 	)
+	# EventMath 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_merge_test
-		PRIVATE Qt::Core
+		PRIVATE Qt::Core dglab_modules
 	)
 	target_include_directories(event_merge_test
 		PRIVATE
@@ -974,10 +991,10 @@ if(DGLAB_BUILD_TESTS)
 	# 纯函数，只链接 Qt::Core
 	add_executable(event_wave_test
 		tests/event_wave_test.cpp
-		src/event/EventMath.cpp
 	)
+	# EventMath 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_wave_test
-		PRIVATE Qt::Core
+		PRIVATE Qt::Core dglab_modules
 	)
 	target_include_directories(event_wave_test
 		PRIVATE

@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-#include "EventConflict.h"
+
+#include "event/DglabEventHeaders.hpp"
+import Dglab.Event;
 #include "EventMath.h"
 
 #include <QString>

@@ -1,20 +1,37 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "EventRuntime.h"
+// EventRuntime 分区的实现单元。模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
+// 项目头、Qt 头与标准库头全部留在 GMF。
 
-#include "DebugLog.h"
-#include "EventMapping.h"
-#include "ModuleManager.h"
-#include "RuleManager.h"
+module;
+
+#include "event/DglabEventHeaders.hpp"
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
+#include "module/ModuleManager.h"
+#include "event/EventRuleBridge.hpp"
+// moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QObject>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+#include <memory>
 
 #include <QDateTime>
 #include <QTimer>
-
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
+
+module Dglab.Event:EventRuntime;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区（以及用到的兄弟分区）
+import Dglab.Core;
+import :EventRuntime;
+import :EventEngine;
+import :EventMapping;
 
 namespace {
 
@@ -47,9 +64,10 @@ void EventRuntime::initialize() {
     connect(&modules, &ModuleManager::plugin_state_changed, this, &EventRuntime::reload);
 
     // 启用级联：规则层的依赖集合决定哪些事件在运行期视为启用（初始化拉取一次，此后随信号刷新）
-    cascade_events_ = to_event_set(RuleManager::instance().get_cascade_enabled_events());
-    connect(&RuleManager::instance(), &RuleManager::cascade_changed, this, [this]() {
-        set_cascade_events(to_event_set(RuleManager::instance().get_cascade_enabled_events()));
+    // 规则层还没迁移，取数与订阅走 include/event/EventRuleBridge.hpp 的常规 TU 桥
+    cascade_events_ = to_event_set(rule_cascade_enabled_events());
+    subscribe_rule_cascade_changed(this, [this]() {
+        set_cascade_events(to_event_set(rule_cascade_enabled_events()));
     });
 
     frame_timer_ = new QTimer(this);
@@ -173,3 +191,6 @@ void EventRuntime::on_frame_tick() {
     emit channelsChanged(channel_output("A"), channel_output("B"));
     emit triggersChanged();
 }
+
+// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+#include "moc_EventRuntime.inc"

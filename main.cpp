@@ -3,13 +3,14 @@
 
 #include "AppBridge.h"
 #include "core/DglabCoreHeaders.hpp"
+
+#include "event/DglabEventHeaders.hpp"
 #include "BleDeviceManager.h"
 #include "CoyoteBleController.h"
 #include "DebugLog.h"
 #include "DeviceController.h"
 #include "DeviceValueBridge.h"
 #include "EventBridge.h"
-#include "EventRuntime.h"
 #include "HomeBridge.h"
 #include "LogBridge.h"
 #include "MarketBridge.h"
@@ -47,6 +48,7 @@
 
 // Console 已迁到模块 Dglab.Core（原来的控制台头文件已删除）
 import Dglab.Core;
+import Dglab.Event;
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);

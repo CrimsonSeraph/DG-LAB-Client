@@ -3,6 +3,10 @@
 
 #pragma once
 
+// 本头文件保持为普通头（不是门面头）：这些类型属于全局模块，模块分区 Dglab.Event:EventDefinition
+// 用 export using 把它们导出。因为未迁移的 include/plugin/PluginMeta.h 会经 ModuleManager.h
+// 进入模块单元的 GMF，而 GMF 里不允许出现 import。
+
 #include <QJsonObject>
 
 #include <string>

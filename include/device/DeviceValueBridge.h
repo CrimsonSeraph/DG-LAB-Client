@@ -11,8 +11,13 @@
 #include <string>
 #include <vector>
 
+// EventRuntime 已迁到模块 Dglab.Event：前置声明会与模块实体冲突（C7756）并在消费方遮蔽定义，
+// 这里改成门面式包含（GMF 头集合 + import Dglab.Event）；本头不进入任何模块单元的 GMF。
+#include "event/DglabEventHeaders.hpp"
+
+import Dglab.Event;
+
 class CivetBleController;
-class EventRuntime;
 class PawPrintsBleController;
 
 // paw_values - 爪印在数值模块 `paw` 下的数值定义（驱动、桥接与单元测试共用）

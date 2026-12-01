@@ -1,16 +1,16 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/event/EventMapping.h 迁入模块；该头文件已删除（或降级为门面头）。
+// 接口单元只放声明，实现单元在 src/event/EventMapping.cpp。
 
-#include "EventDefinition.h"
+module;
 
-#include <cstdint>
-#include <map>
-#include <set>
-#include <string>
-#include <vector>
+#include "event/DglabEventHeaders.hpp"
 
+export module Dglab.Event:EventMapping;
+
+export {
 // 子选项操作类型（ramp_* 仅当 mode=value 时有效）
 enum class EventOperation {
     INCREASE = 0, ///< 增加
@@ -248,5 +248,5 @@ void remove_option_output(const std::string& module_name, const std::string& eve
 std::vector<std::string> apply_set_conflicts(const std::string& module_name, const std::string& channel,
     const std::string& default_channel, std::vector<OptionBinding>& bindings);
 
-// 互斥检测与清理
-#include "EventConflict.h"
+// 互斥检测与清理（原头部末尾的 #include "EventConflict.h" 已删：分区之间用 import :EventConflict）
+}

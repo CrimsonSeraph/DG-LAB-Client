@@ -3,12 +3,16 @@
 
 #pragma once
 
+// EventRuntime 已迁到模块 Dglab.Event：前置声明会遮蔽 import 带来的类定义（use of undefined type），
+// 因此这里改成门面式包含（GMF 头集合 + import Dglab.Event）。
+#include "event/DglabEventHeaders.hpp"
+
 #include <QObject>
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
 
-class EventRuntime;
+import Dglab.Event;
 
 // EventBridge - 事件页桥接（QML 上下文属性 eventBridge）
 // 职责：汇总各模块的事件声明与用户映射、通道上限/安全上限、触发流水，

@@ -4,7 +4,8 @@
 
 | 子目录 | 分类 | 说明 |
 | --- | --- | --- |
-| `core/` | 核心基础设施 | 配置系统（AppConfig / ConfigManager / MultiConfigManager / 结构体 / 默认配置）、日志系统（DebugLog、Console、LogExporter） |
+| `core/` | 核心基础设施 | 配置系统（AppConfig / ConfigManager / MultiConfigManager / 结构体 / 默认配置）、日志系统（DebugLog、Console、LogExporter）；模块 `Dglab.Core` 的 GMF 头集合与门面头也在这里 |
+| `event/` | 事件引擎 | 已迁到模块 `Dglab.Event`：只剩 GMF 头集合 `DglabEventHeaders.hpp`、根分区普通头 `EventDefinition.h`、门面头 `EventMath.h`、规则层取数桥 `EventRuleBridge.hpp`；`EventMapping` / `EventConflict` / `EventEngine` / `EventRuntime` 的头已删除 |
 | `rule/` | 规则引擎 | `Rule` / `RuleManager`（含模板实现）与规则图模型 `RuleGraph` |
 | `module/` | 数值模块 | `ModuleValue` / `Module` / `ModuleManager`（插件宿主）与 `DataListener` |
 | `wave/` | 波形 | `Wave` 与 `WaveLibrary` |

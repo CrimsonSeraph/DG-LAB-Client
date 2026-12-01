@@ -3,7 +3,9 @@
 
 #pragma once
 
-#include "EventDefinition.h"
+// 路径限定形式：EventDefinition 的类型仍在 include/event/ 下的普通头里（不是门面头），
+// 事件层模块单元会经 ModuleManager.h 包含本头，裸文件名会依赖 include/event 在包含路径上
+#include "event/EventDefinition.h"
 
 #include <string>
 #include <vector>

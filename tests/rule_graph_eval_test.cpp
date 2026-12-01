@@ -11,9 +11,10 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "event/DglabEventHeaders.hpp"
+
 import Dglab.Core;
-#include "EventMapping.h"
-#include "EventRuntime.h"
+import Dglab.Event;
 #include "ModuleManager.h"
 #include "RuleGraph.h"
 #include "RuleManager.h"

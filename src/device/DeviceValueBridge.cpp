@@ -5,10 +5,12 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "event/DglabEventHeaders.hpp"
+
 import Dglab.Core;
+import Dglab.Event;
 #include "CivetBleController.h"
 #include "DebugLog.h"
-#include "EventRuntime.h"
 #include "ModuleManager.h"
 #include "PawPrintsBleController.h"
 

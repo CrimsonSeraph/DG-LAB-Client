@@ -9,11 +9,12 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "event/DglabEventHeaders.hpp"
+
 import Dglab.Core;
+import Dglab.Event;
 #include "CoyoteBleController.h"
 #include "DeviceValueBridge.h"
-#include "EventMapping.h"
-#include "EventRuntime.h"
 #include "ModuleManager.h"
 #include "PawFrames.h"
 

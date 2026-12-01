@@ -1,13 +1,15 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+
+#include "event/DglabEventHeaders.hpp"
+import Dglab.Event;
 #include "UiConnector.h"
 
 #include "AppBridge.h"
 #include "CoyoteBleController.h"
 #include "DebugLog.h"
 #include "DeviceController.h"
-#include "EventMapping.h"
 #include "HomeBridge.h"
 #include "IpSelector.h"
 #include "LogBridge.h"
