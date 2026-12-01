@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 
+
+#include "module/DglabModuleHeaders.hpp"
+import Dglab.Module;
 #include "event/DglabEventHeaders.hpp"
 import Dglab.Event;
 #include "EventBridge.h"
 
 #include "DebugLog.h"
-#include "ModuleManager.h"
 #include "ModuleValue.h"
 
 #include <QDateTime>

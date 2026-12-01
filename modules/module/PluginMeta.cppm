@@ -1,15 +1,19 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/plugin/PluginMeta.h 迁入模块（宿主专用，插件契约目录不再放它）。
+// 接口单元只放声明，实现单元在 src/module/PluginMeta.cpp。
 
-// 路径限定形式：EventDefinition 的类型仍在 include/event/ 下的普通头里（不是门面头），
-// 事件层模块单元会经 ModuleManager.h 包含本头，裸文件名会依赖 include/event 在包含路径上
-#include "event/EventDefinition.h"
+module;
 
-#include <string>
-#include <vector>
+#include "module/DglabModuleHeaders.hpp"
 
+export module Dglab.Module:PluginMeta;
+
+// 分区单元对其它分区/模块没有隐式可见性，用到的要显式 import
+import Dglab.EventModel;
+
+export {
 // PluginMeta - 插件展示元数据（侧车 plugin.json 的解析结果）
 // 侧车位于 <插件目录>/<动态库主干名>/plugin.json，头图等资源与该文件同目录；
 // 所有字段均为可选，缺失即为空
@@ -29,3 +33,4 @@ struct PluginMeta {
 /// @param stem 动态库主干名（不含扩展名，同时也是侧车目录名）
 /// @return 元数据；参数为空、侧车缺失、JSON 损坏或顶层非对象时返回空元数据（found 为 false）
 PluginMeta read_plugin_meta(const std::string& plugin_dir, const std::string& stem);
+}

@@ -1,17 +1,16 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 事件 schema 分区：原 include/event/EventDefinition.h 的声明原样搬进模块。
+// 实体：EventCompare / EventTrigger / EventOption / EventDefinition 与三个解析函数。
 
-// 本头文件保持为普通头（不是门面头）：这些类型属于全局模块，模块分区 Dglab.Event:EventDefinition
-// 用 export using 把它们导出。因为未迁移的 include/plugin/PluginMeta.h 会经 ModuleManager.h
-// 进入模块单元的 GMF，而 GMF 里不允许出现 import。
+module;
 
-#include <QJsonObject>
+#include "event/DglabEventModelHeaders.hpp"
 
-#include <string>
-#include <vector>
+export module Dglab.EventModel:EventDefinition;
 
+export {
 // 事件比较方式（侧车 trigger.compare）
 enum class EventCompare {
     ANY = 0,         ///< 任意变化（忽略 amount）
@@ -56,3 +55,4 @@ EventDefinition parse_event_definition(const QJsonObject& object);
 /// @param sidecar 侧车顶层 JSON 对象
 /// @return 事件声明列表；events 缺失、非数组时为空，非法项与重复 id 被跳过
 std::vector<EventDefinition> parse_event_definitions(const QJsonObject& sidecar);
+}

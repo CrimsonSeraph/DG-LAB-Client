@@ -1,16 +1,22 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "EventDefinition.h"
+// EventDefinition 分区的实现单元（模块 Dglab.EventModel）。
+// 模块声明之后不再出现 #include：项目头、Qt 头与标准库头全部留在 GMF。
+
+module;
+
+#include "event/DglabEventModelHeaders.hpp"
 
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QString>
 
-#include <string>
-#include <utility>
-#include <vector>
+module Dglab.EventModel:EventDefinition;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+import :EventDefinition;
 
 namespace {
 

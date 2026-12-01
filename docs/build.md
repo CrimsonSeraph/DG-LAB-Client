@@ -21,7 +21,7 @@
 
 ## C++20 模块
 
-源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 4：Core 层与 Event 层已迁移**（Core 12 个分区、Event 6 个分区，其中 UpdateManager 与 EventRuntime 是 Q_OBJECT 分区）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，其它层尚未开始；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
+源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 5：Core / Event / EventModel / Module 四个模块已迁移**（Core 12 个分区、Event 6 个、EventModel 1 个、Module 4 个；其中 UpdateManager、EventRuntime、ModuleManager、DataListener 是 Q_OBJECT 分区）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，其它层尚未开始；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
 
 - **模块扫描开关**: `CMakeLists.txt` 里 `set(CMAKE_CXX_SCAN_FOR_MODULES ON)`。打开后构建系统为每个模块单元先编出 **IFC**（Interface File Content，编译器侧的二进制接口单元），引用方再拿 IFC 而不是头文件编译；这正是 CMake 抬到 >= 3.28、编译器抬到 GCC >= 14 / Clang(AppleClang) >= 16 / MSVC >= 19.4 的原因。尚无 `.cppm` 时开关不改变任何产物。
 - **Qt / 第三方 / 系统头放在 global module fragment**: 它们都不是模块单元，一律写在 `.cppm` 的 `module;` global module fragment 里 `#include`，本仓库不提供 `import Qt6.Core` 或 `import std`。

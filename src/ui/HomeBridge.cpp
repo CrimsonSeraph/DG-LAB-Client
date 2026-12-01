@@ -5,10 +5,12 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "module/DglabModuleHeaders.hpp"
+
 import Dglab.Core;
+import Dglab.Module;
 #include "DebugLog.h"
 #include "DeviceController.h"
-#include "ModuleManager.h"
 #include "RuleManager.h"
 #include "WaveLibrary.h"
 

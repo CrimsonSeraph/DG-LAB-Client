@@ -22,6 +22,7 @@ module Dglab.Event:EventMapping;
 import Dglab.Core;
 import :EventMapping;
 import :EventConflict;
+import Dglab.EventModel;
 
 namespace {
 

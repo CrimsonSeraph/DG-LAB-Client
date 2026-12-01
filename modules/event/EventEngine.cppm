@@ -13,6 +13,7 @@ export module Dglab.Event:EventEngine;
 // 分区单元对接口分区没有隐式可见性，用到的兄弟分区要显式 import
 import :EventMapping;
 import :EventMath;
+import Dglab.EventModel;
 
 export {
 // 事件引擎：触发判定、每帧强度合成与触发流水；

@@ -1,10 +1,24 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "Module.h"
+// Module 分区的实现单元（模块 Dglab.Module）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
+// 项目头、Qt 头与标准库头全部留在 GMF。
+
+module;
+
+#include "module/DglabModuleHeaders.hpp"
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
 #include <algorithm>
 #include <cctype>
+
+module Dglab.Module:Module;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import Dglab.Core;
+import :Module;
 
 // 构造/析构（public）
 
@@ -80,3 +94,4 @@ void Module::set_all_values_period(QueryPeriod period) {
         value.set_query_period(period);
     }
 }
+

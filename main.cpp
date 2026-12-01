@@ -4,6 +4,8 @@
 #include "AppBridge.h"
 #include "core/DglabCoreHeaders.hpp"
 
+#include "module/DglabModuleHeaders.hpp"
+
 #include "event/DglabEventHeaders.hpp"
 #include "BleDeviceManager.h"
 #include "CoyoteBleController.h"
@@ -16,7 +18,6 @@
 #include "MarketBridge.h"
 #include "ModuleBannerImageProvider.h"
 #include "ModuleBridge.h"
-#include "ModuleManager.h"
 #include "NoticeBridge.h"
 #include "RuleGraphBridge.h"
 #include "RuleManager.h"
@@ -48,6 +49,7 @@
 
 // Console 已迁到模块 Dglab.Core（原来的控制台头文件已删除）
 import Dglab.Core;
+import Dglab.Module;
 import Dglab.Event;
 
 int main(int argc, char* argv[]) {

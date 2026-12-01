@@ -201,19 +201,15 @@ set(RULE
 )
 
 # 数值模块（module）
+# 模块层：Module / PluginMeta / DataListener / ModuleManager 已迁到模块 Dglab.Module（见 CXX_MODULES 文件集）。
+# ModuleValue 是**永久桥接**：普通头 + 常规 TU，且 src/module/ModuleValue.cpp 要被编进每个插件
+# （cmake/Plugins.cmake 显式引用它），因此不进 FILE_SET、也不迁进模块。
 set(MODULE
-	# 源文件
+	# 源文件（仅永久桥接）
 	src/module/ModuleValue.cpp
-	src/module/Module.cpp
-	src/module/ModuleManager.cpp
-	src/module/DataListener.cpp
-	src/module/PluginMeta.cpp
 	# 头文件
+	include/module/DglabModuleHeaders.hpp
 	include/module/ModuleValue.h
-	include/module/Module.h
-	include/module/ModuleManager.h
-	include/module/DataListener.h
-	include/plugin/PluginMeta.h
 )
 
 # 事件（event）：插件事件声明与用户映射
@@ -222,12 +218,11 @@ set(MODULE
 #   EventDefinition.cpp —— 根分区的类型定义仍留在头里（全局模块），函数实现由常规 TU 编译
 #   EventRuleBridge.cpp —— 规则层取数桥，隔离含 import 的门面头，避免污染模块单元的 GMF
 set(EVENT
-	# 源文件
-	src/event/EventDefinition.cpp
+	# 源文件（EventDefinition 已改为模块实现单元，见 CXX_MODULES 文件集）
 	src/event/EventRuleBridge.cpp
 	# 头文件
 	include/event/DglabEventHeaders.hpp
-	include/event/EventDefinition.h
+	include/event/DglabEventModelHeaders.hpp
 	include/event/EventMath.h
 	include/event/EventRuleBridge.hpp
 )
@@ -787,8 +782,10 @@ target_sources(dglab_modules
 			src/core/LogExporter.cpp
 			modules/core/UpdateManager.cppm
 			src/core/UpdateManager.cpp
+			modules/eventmodel/Dglab.EventModel.cppm
+			modules/eventmodel/EventDefinition.cppm
+			src/event/EventDefinition.cpp
 			modules/event/Dglab.Event.cppm
-			modules/event/EventDefinition.cppm
 			modules/event/EventMapping.cppm
 			modules/event/EventConflict.cppm
 			modules/event/EventMath.cppm
@@ -799,6 +796,15 @@ target_sources(dglab_modules
 			src/event/EventMath.cpp
 			src/event/EventEngine.cpp
 			src/event/EventRuntime.cpp
+			modules/module/Dglab.Module.cppm
+			modules/module/Module.cppm
+			modules/module/PluginMeta.cppm
+			modules/module/DataListener.cppm
+			modules/module/ModuleManager.cppm
+			src/module/Module.cpp
+			src/module/PluginMeta.cpp
+			src/module/DataListener.cpp
+			src/module/ModuleManager.cpp
 )
 # 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
 # Qt::Network 是 PUBLIC：UpdateManager 的声明里有 QNetworkAccessManager / QNetworkReply，
@@ -817,10 +823,12 @@ target_include_directories(dglab_modules
 		#   include/module —— ModuleManager.h / Module.h / ModuleValue.h
 		#   include/plugin —— PluginHost.h / PluginMeta.h（ModuleManager.h 直接引裸名）
 		#   include/wave   —— WaveLibrary.h / Wave.h
+		#   third_party/miniz —— ModuleManager.cpp 的 GMF 用到 miniz.h（插件包解压）
 		${CMAKE_CURRENT_SOURCE_DIR}/include/rule
 		${CMAKE_CURRENT_SOURCE_DIR}/include/module
 		${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 		${CMAKE_CURRENT_SOURCE_DIR}/include/wave
+		${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
 		# moc 生成的 .inc 落在构建目录：接口单元与实现单元都要能找到（见下方 dglab_add_module_moc）
 		${CMAKE_CURRENT_BINARY_DIR}
 )
@@ -828,6 +836,8 @@ target_include_directories(dglab_modules
 # 再由 src/core/UpdateManager.cpp 末尾 #include（moc 不认识模块，这是唯一可行的接线）
 dglab_add_module_moc(dglab_modules modules/core/UpdateManager.cppm moc_UpdateManager.inc)
 dglab_add_module_moc(dglab_modules modules/event/EventRuntime.cppm moc_EventRuntime.inc)
+dglab_add_module_moc(dglab_modules modules/module/ModuleManager.cppm moc_ModuleManager.inc)
+dglab_add_module_moc(dglab_modules modules/module/DataListener.cppm moc_DataListener.inc)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)

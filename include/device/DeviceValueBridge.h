@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "EventDefinition.h"
-#include "ModuleValue.h"
+#include "event/DglabEventModelHeaders.hpp"
+#include "module/ModuleValue.h"
 
 #include <QObject>
 

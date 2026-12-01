@@ -9,14 +9,16 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "module/DglabModuleHeaders.hpp"
+
 #include "event/DglabEventHeaders.hpp"
 
 import Dglab.Core;
+import Dglab.Module;
 import Dglab.Event;
 #include "CivetFrames.h"
 #include "CoyoteBleController.h"
 #include "DeviceValueBridge.h"
-#include "ModuleManager.h"
 
 #include <QByteArray>
 #include <QCoreApplication>

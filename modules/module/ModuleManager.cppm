@@ -1,38 +1,33 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/module/ModuleManager.h 迁入模块；同名头文件已删除。
+// 接口单元只放声明，实现单元在 src/module/ModuleManager.cpp。
 
-#include "Module.h"
-#include "PluginHost.h"
+module;
+
+#include "module/DglabModuleHeaders.hpp"
+
+export module Dglab.Module:ModuleManager;
+
+// 分区单元对其它分区/模块没有隐式可见性，用到的要显式 import
+import :Module;
+import :PluginMeta;
+import :DataListener;
+
 // 插件元数据归 plugin/（插件契约侧）；写成路径限定形式，不依赖 include/module 与
 // include/plugin 同时挂在包含路径上这种脆弱约定
-#include "plugin/PluginMeta.h"
 
-#include <QFutureWatcher>
-#include <QObject>
-#include <QString>
-#include <QTimer>
 
-#include <functional>
-#include <memory>
-#include <mutex>
-#include <string>
-#include <vector>
 
-// 前置声明
-class QFile;
-class QLibrary;
-class QNetworkAccessManager;
-class QNetworkReply;
-class IPlugin;
-class DataListener;
+// 原头里的前向声明（QFile / QLibrary / QNetworkAccessManager / QNetworkReply / IPlugin / DataListener）
+// 已删：它们都由 GMF 头集合或兄弟分区提供，模块 purview 里再声明会与全局模块/模块实体冲突。
 
 // ModuleManager - 数值模块管理器（单例）
 // 负责模块注册、周期设置、以最短周期为基准的调度查询与数值变化推送；
 // 同时作为插件宿主：扫描/加载/卸载动态库插件（IPlugin），
 // 注入日志回调与宿主上下文（IPluginHost），管理插件加载状态
-class ModuleManager : public QObject, public IPluginHost {
+export class ModuleManager : public QObject, public IPluginHost {
     Q_OBJECT
 
 public:

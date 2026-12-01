@@ -8,8 +8,7 @@ module;
 
 #include "event/DglabEventHeaders.hpp"
 
-#include "module/ModuleManager.h"
-#include "module/ModuleValue.h"
+#include "module/DglabModuleHeaders.hpp"
 #include "wave/WaveLibrary.h"
 #include <QString>
 #include <QStringList>
@@ -28,6 +27,8 @@ module Dglab.Event:EventEngine;
 import :EventEngine;
 import :EventMapping;
 import :EventMath;
+import Dglab.Module;
+import Dglab.EventModel;
 
 namespace {
 

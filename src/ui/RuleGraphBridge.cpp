@@ -1,11 +1,13 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+
+#include "module/DglabModuleHeaders.hpp"
+import Dglab.Module;
 #include "RuleGraphBridge.h"
 
 #include "DebugLog.h"
 #include "DeviceController.h"
-#include "ModuleManager.h"
 #include "RuleManager.h"
 
 #include <QMap>

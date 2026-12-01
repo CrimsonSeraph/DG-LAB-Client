@@ -10,7 +10,8 @@ module;
 
 export module Dglab.Event;
 
-export import :EventDefinition;
+// 事件 schema 已独立成模块 Dglab.EventModel：这里转发导出，import Dglab.Event 仍能拿到 schema
+export import Dglab.EventModel;
 export import :EventMapping;
 export import :EventConflict;
 export import :EventMath;

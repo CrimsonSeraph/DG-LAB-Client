@@ -1,21 +1,20 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/module/DataListener.h 迁入模块；同名头文件已删除。
+// 接口单元只放声明，实现单元在 src/module/DataListener.cpp。
 
-#include <QJsonObject>
-#include <QString>
-#include <QTcpServer>
+module;
 
-#include <functional>
-#include <map>
-#include <utility>
+#include "module/DglabModuleHeaders.hpp"
 
-class QUdpSocket;
+export module Dglab.Module:DataListener;
+
+// 原头里的前向声明 class QUdpSocket; 已删：GMF 头集合已 include <QUdpSocket>。
 
 // IDataParser - 数据解析器抽象接口
 // 将收到的原始字节解析为 JSON 对象（传输协议与 JSON 解析解耦点）
-class IDataParser {
+export class IDataParser {
 public:
     virtual ~IDataParser() = default;
 
@@ -28,7 +27,7 @@ public:
 
 // HttpJsonParser - HTTP POST JSON 解析器（默认，兼容原 GSI 逻辑）
 // 提取 Content-Length 指定的请求体并解析为 JSON
-class HttpJsonParser : public IDataParser {
+export class HttpJsonParser : public IDataParser {
 public:
     /// @brief 解析 HTTP 请求：提取请求体并解析 JSON
     /// @param raw HTTP 请求原始字节
@@ -38,7 +37,7 @@ public:
 };
 
 // JsonBodyParser - 直接 JSON 解析器（用于 UDP 数据报等无 HTTP 头场景）
-class JsonBodyParser : public IDataParser {
+export class JsonBodyParser : public IDataParser {
 public:
     /// @brief 直接解析 JSON 对象
     /// @param raw 原始字节（应为完整 JSON 文本）
@@ -50,7 +49,7 @@ public:
 // DataListener - 通用数据接收器
 // 单实例监听单个端口（TCP HTTP POST 或 UDP 数据报），解析为 JSON 后按来源标识分发
 // 信封格式与线程约束见 include/README.md 的「关键协议与约定」
-class DataListener : public QTcpServer {
+export class DataListener : public QTcpServer {
     Q_OBJECT
 
 public:

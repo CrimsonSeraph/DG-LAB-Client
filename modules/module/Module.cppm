@@ -1,14 +1,16 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/module/Module.h 迁入模块；同名头文件已删除。
+// 接口单元只放声明，实现单元在 src/module/Module.cpp。
 
-#include "ModuleValue.h"
+module;
 
-#include <algorithm>
-#include <string>
-#include <vector>
+#include "module/DglabModuleHeaders.hpp"
 
+export module Dglab.Module:Module;
+
+export {
 // Module - 数据模块
 // 一个模块包含一组可查询的数值（如 CS2 GSI 模块）
 class Module {
@@ -74,3 +76,4 @@ private:
     std::vector<std::string> channels_; ///< 挂载的通道列表（"A"/"B"）
     std::vector<ModuleValue> values_;   ///< 数值列表
 };
+}

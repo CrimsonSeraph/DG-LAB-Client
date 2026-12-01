@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "phase-4-event",
+  "status": "phase-5-module",
   "conventions": {
     "naming": "一个层一个模块，命名 Dglab.<Layer>；接口单元在 modules/<layer>/，实现单元在 src/<layer>/",
     "interfaceUnit": "modules/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
@@ -262,23 +262,29 @@
       ]
     },
     {
+      "name": "Dglab.EventModel",
+      "layer": "event",
+      "dir": "modules/eventmodel",
+      "partitions": [
+        {
+          "name": "EventDefinition",
+          "interface": "modules/eventmodel/EventDefinition.cppm",
+          "implementation": "src/event/EventDefinition.cpp",
+          "legacy": [
+            "include/event/EventDefinition.h"
+          ],
+          "status": "migrated",
+          "phase": 5,
+          "note": "事件 schema 独立成模块：Dglab.Module:PluginMeta 与 Dglab.Event 的分区都只依赖它，从而断开 Module 与 Event 的代码环；原 include/event/EventDefinition.h 已删除"
+        }
+      ]
+    },
+    {
       "name": "Dglab.Event",
       "layer": "event",
       "interfaceUnit": "modules/event/Dglab.Event.cppm",
       "dependsOn": [],
       "partitions": [
-        {
-          "name": "EventDefinition",
-          "interface": "modules/event/EventDefinition.cppm",
-          "implementation": "src/event/EventDefinition.cpp",
-          "legacy": [
-            "include/event/EventDefinition.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "note": "根分区：类型与声明仍留在 include/event/EventDefinition.h（全局模块），分区用 export using 导出；实现保持常规 TU。原因：未迁移的 PluginMeta.h / DeviceValueBridge.h 按值持有这些类型，而 PluginMeta.h 会进入模块单元的 GMF（不允许 import）",
-          "phase": 4
-        },
         {
           "name": "EventMapping",
           "interface": "modules/event/EventMapping.cppm",
@@ -339,7 +345,8 @@
           "note": "Q_OBJECT 分区：moc -i 生成 moc_EventRuntime.inc，实现单元末尾 include；规则层取数经 include/event/EventRuleBridge.hpp 的常规 TU 桥",
           "phase": 4
         }
-      ]
+      ],
+      "note": "事件 schema 由 Dglab.EventModel 提供：主单元里是 export import Dglab.EventModel;（向后兼容）"
     },
     {
       "name": "Dglab.Module",
@@ -357,7 +364,9 @@
             "include/module/ModuleValue.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "permanentBridge",
+          "permanentBridge": true,
+          "note": "永久桥接：普通头 include/module/ModuleValue.h + 常规 TU src/module/ModuleValue.cpp，后者被 cmake/Plugins.cmake 编进每个插件；不进 FILE_SET、不迁进模块"
         },
         {
           "name": "Module",
@@ -367,7 +376,9 @@
             "include/module/Module.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 5,
+          "note": "普通头 + 常规 TU 迁入模块分区"
         },
         {
           "name": "ModuleManager",
@@ -377,7 +388,9 @@
             "include/module/ModuleManager.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 5,
+          "note": "Q_OBJECT 分区：moc -i 生成 moc_ModuleManager.inc，实现单元末尾 include"
         },
         {
           "name": "DataListener",
@@ -387,7 +400,9 @@
             "include/module/DataListener.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 5,
+          "note": "Q_OBJECT 分区：moc -i 生成 moc_DataListener.inc，实现单元末尾 include"
         },
         {
           "name": "PluginMeta",
@@ -397,8 +412,9 @@
             "include/plugin/PluginMeta.h"
           ],
           "qobject": false,
-          "status": "planned",
-          "note": "插件元数据归属 plugin/：接口头是 include/plugin/PluginMeta.h（插件契约侧），实现单元仍是 src/module/PluginMeta.cpp；数值模块层不含插件契约"
+          "status": "migrated",
+          "note": "import Dglab.EventModel 取事件 schema；头文件从 include/plugin/ 迁出（插件契约目录不再放宿主专用头）",
+          "phase": 5
         }
       ]
     },
@@ -877,6 +893,7 @@
     "插件元数据归位：include/module/PluginMeta.h → include/plugin/PluginMeta.h（包含者改成路径限定的 #include \"plugin/PluginMeta.h\"，不再依赖 include/module 与 include/plugin 同时挂在包含路径上）；术语规则见 docs/architecture.md 的「术语：插件与数值模块」",
     "阶段 3：moc 接线封装为 cmake/Modules.cmake 的 dglab_add_module_moc(<目标> <接口单元> <生成的 .inc>)——Qt6::moc -i → 构建目录 .inc + 自定义目标依赖 + 构建目录进包含路径 + 对接口单元设 SKIP_AUTOMOC；首个使用者 Dglab.Core:UpdateManager。dglab_modules 因此把 Qt::Network 提成 PUBLIC（声明里有 QNetworkAccessManager/QNetworkReply），Qt::Concurrent 保持 PRIVATE",
     "阶段 4：Event 层 6 个分区迁入 Dglab.Event，GMF 头集合是 include/event/DglabEventHeaders.hpp（唯一来源，被所有 Dglab.Event 单元、门面头与 import 方 include）。EventDefinition 为「根分区 re-export」：类型仍在普通头里（export using ::X），EventDefinition.cpp 保持常规 TU——PluginMeta.h/DeviceValueBridge.h 按值持有这些类型且前者会进入模块单元的 GMF。EventRuntime 是第二个 Q_OBJECT 分区，沿用 dglab_add_module_moc。规则层取数桥 include/event/EventRuleBridge.hpp + src/event/EventRuleBridge.cpp 隔离含 import 的 RuleManager.h。dglab_modules 的过渡包含路径新增 include/module 与 include/plugin、include/wave",
-    "迁移遗留清单（阶段性债）见 docs/architecture.md 的「模块与分区 → 迁移遗留清单（阶段性债）」：门面头 7 个、EventDefinition 的 re-export、EventRuleBridge、PluginMeta.h 的位置、dglab_modules 的过渡包含路径、未覆盖的 Linux/macOS 模块 CI，逐条给出解除条件与清零判据；阶段 11 收尾必须全部清零。本条只作指针，不重复正文"
+    "迁移遗留清单（阶段性债）见 docs/architecture.md 的「模块与分区 → 迁移遗留清单（阶段性债）」：门面头 7 个、EventDefinition 的 re-export、EventRuleBridge、PluginMeta.h 的位置、dglab_modules 的过渡包含路径、未覆盖的 Linux/macOS 模块 CI，逐条给出解除条件与清零判据；阶段 11 收尾必须全部清零。本条只作指针，不重复正文",
+    "阶段 5：Module 层 4 个分区迁入 Dglab.Module（Module / PluginMeta / DataListener / ModuleManager，后两个是 Q_OBJECT，用 dglab_add_module_moc），ModuleValue 标 permanentBridge 不迁。同时把事件 schema 抽成第 10 个模块 Dglab.EventModel：Dglab.Module:PluginMeta 与 Dglab.Event 各分区都 import 它，Dglab.Module 的实现单元与 Dglab.Event 的实现单元分别 import 对方，接口层只有 EventModel 被两边依赖这一条方向，因此无环（Dglab.Event 的接口单元不 import Dglab.Module，只有实现单元 import，实现单元不产出 BMI）。GMF 头集合新增 include/event/DglabEventModelHeaders.hpp 与 include/module/DglabModuleHeaders.hpp；dglab_modules 过渡包含路径新增 third_party/miniz"
   ]
 }

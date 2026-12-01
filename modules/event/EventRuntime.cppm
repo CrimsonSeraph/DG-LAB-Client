@@ -12,6 +12,7 @@ export module Dglab.Event:EventRuntime;
 
 // 分区单元对接口分区没有隐式可见性，用到的兄弟分区要显式 import
 import :EventEngine;
+import Dglab.EventModel;
 
 // EventRuntime - 事件引擎宿主（数值变化入口与固定帧推进）
 // 连接模块管理器的数值变化与插件状态变化，按 100ms 帧推进引擎，

@@ -5,9 +5,11 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "module/DglabModuleHeaders.hpp"
+
 import Dglab.Core;
+import Dglab.Module;
 #include "DebugLog.h"
-#include "ModuleManager.h"
 
 #include <QJsonObject>
 #include <QRegularExpression>

@@ -5,13 +5,13 @@
 | 子目录 | 分类 | 说明 |
 | --- | --- | --- |
 | `core/` | 核心基础设施 | 配置系统（AppConfig / ConfigManager / MultiConfigManager / 结构体 / 默认配置）、日志系统（DebugLog、Console、LogExporter）；模块 `Dglab.Core` 的 GMF 头集合与门面头也在这里 |
-| `event/` | 事件引擎 | 已迁到模块 `Dglab.Event`：只剩 GMF 头集合 `DglabEventHeaders.hpp`、根分区普通头 `EventDefinition.h`、门面头 `EventMath.h`、规则层取数桥 `EventRuleBridge.hpp`；`EventMapping` / `EventConflict` / `EventEngine` / `EventRuntime` 的头已删除 |
+| `event/` | 事件引擎 | 已迁到模块 `Dglab.Event` + `Dglab.EventModel`：只剩两份 GMF 头集合（`DglabEventHeaders.hpp`、`DglabEventModelHeaders.hpp`）、门面头 `EventMath.h`、规则层取数桥 `EventRuleBridge.hpp`；其余事件头（含 `EventDefinition.h`）全部删除 |
 | `rule/` | 规则引擎 | `Rule` / `RuleManager`（含模板实现）与规则图模型 `RuleGraph` |
-| `module/` | 数值模块 | `ModuleValue` / `Module` / `ModuleManager`（插件宿主）与 `DataListener` |
+| `module/` | 数值模块 | 已迁到模块 `Dglab.Module`：只剩 GMF 头集合 `DglabModuleHeaders.hpp` 与**永久桥接** `ModuleValue.h`（普通头，随插件一起编译）；`Module` / `ModuleManager` / `DataListener` 的头已删除 |
 | `wave/` | 波形 | `Wave` 与 `WaveLibrary` |
 | `ble/` | 蓝牙 | `IOutputDevice`（输出设备接口）、`CoyoteBleController`（兼扫描入口）、`OpossumBleController` |
 | `net/` | 网络 | `DglabRelayServer`、`IpSelector` |
-| `plugin/` | 插件接口 | `IPlugin`、`PluginHost`、`plugin_export.h` |
+| `plugin/` | 插件接口 | `IPlugin`、`PluginHost`、`PathFinder`、`PythonRunner`、`plugin_export.h`（宿主专用的 `PluginMeta.h` 已随 Module 层迁移删除，声明只在 `Dglab.Module:PluginMeta`） |
 | `ui/` | 界面层 | 桥接对象、`ThemeManager`、`QrImageProvider`、`UiConnector` |
 
 > 说明：`include/` 下除分类子目录外不再存放散落文件（仅保留本说明文件）。

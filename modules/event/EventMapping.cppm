@@ -10,6 +10,9 @@ module;
 
 export module Dglab.Event:EventMapping;
 
+// 事件 schema 在独立模块 Dglab.EventModel 里
+import Dglab.EventModel;
+
 export {
 // 子选项操作类型（ramp_* 仅当 mode=value 时有效）
 enum class EventOperation {

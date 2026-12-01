@@ -9,7 +9,7 @@ module;
 #include "event/DglabEventHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
 #include "core/DebugLog_macros.hpp"
-#include "module/ModuleManager.h"
+#include "module/DglabModuleHeaders.hpp"
 #include "event/EventRuleBridge.hpp"
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
 #include <QObject>
@@ -32,6 +32,8 @@ import Dglab.Core;
 import :EventRuntime;
 import :EventEngine;
 import :EventMapping;
+import Dglab.Module;
+import Dglab.EventModel;
 
 namespace {
 

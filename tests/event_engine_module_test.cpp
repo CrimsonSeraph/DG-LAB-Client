@@ -8,11 +8,13 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "module/DglabModuleHeaders.hpp"
+
 #include "event/DglabEventHeaders.hpp"
 
 import Dglab.Core;
+import Dglab.Module;
 import Dglab.Event;
-#include "ModuleManager.h"
 #include "ModuleValue.h"
 
 #include <QCoreApplication>

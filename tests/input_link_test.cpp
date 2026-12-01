@@ -9,13 +9,15 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "module/DglabModuleHeaders.hpp"
+
 #include "event/DglabEventHeaders.hpp"
 
 import Dglab.Core;
+import Dglab.Module;
 import Dglab.Event;
 #include "BleDeviceManager.h"
 #include "DeviceValueBridge.h"
-#include "ModuleManager.h"
 
 #include <QCoreApplication>
 #include <QDir>
