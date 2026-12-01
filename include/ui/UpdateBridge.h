@@ -6,7 +6,9 @@
 #include <QObject>
 #include <QString>
 
-class UpdateManager;
+// UpdateManager 已迁到模块 Dglab.Core：前置声明会遮蔽 import 带来的类定义（use of undefined type），
+// 因此这里改成包含门面头（= GMF 头集合 + import Dglab.Core）
+#include "UpdateManager.h"
 
 class UpdateBridge : public QObject {
     Q_OBJECT

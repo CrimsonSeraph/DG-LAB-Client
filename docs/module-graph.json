@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "phase-2-core-config",
+  "status": "phase-3-core-updatemanager",
   "conventions": {
     "naming": "一个层一个模块，命名 Dglab.<Layer>；接口单元在 modules/<layer>/，实现单元在 src/<layer>/",
     "interfaceUnit": "modules/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
@@ -255,7 +255,9 @@
             "include/core/UpdateManager.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 3,
+          "note": "首个 Q_OBJECT 分区：接口单元只放声明（含 Q_OBJECT/信号/槽/Q_PROPERTY），元对象由构建期 moc -i 生成 moc_UpdateManager.inc，由实现单元末尾 #include；include/core/UpdateManager.h 降级为门面头"
         }
       ]
     },
@@ -860,6 +862,7 @@
     "阶段 2 解耦：规则引导（RuleManager::instance().init() + load_rule_file）从 AppConfig::initialize 搬到 main.cpp 组合根，Dglab.Core 不再有任何指向 Dglab.Rule 的依赖；include/rule/RuleManager.h 的 ConfigManager 前置声明改为门面式（include 本模块 GMF 头集合 + import Dglab.Core），否则会与模块实体冲突（C7756）",
     "阶段 2 的 7 个分区：AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / LogExporter（_impl.hpp 的模板成员定义并入对应接口单元，消费方实例化时可见）；UpdateManager 仍是 Q_OBJECT，留到阶段 3 连同 moc 接线",
     "布局：接口单元（.cppm）在 modules/<layer>/，实现单元（.cpp）在 src/<layer>/，插件源目录为 plugins/（运行期插件目录仍是 <程序目录>/module/，改名另行提交）",
-    "插件元数据归位：include/module/PluginMeta.h → include/plugin/PluginMeta.h（包含者改成路径限定的 #include \"plugin/PluginMeta.h\"，不再依赖 include/module 与 include/plugin 同时挂在包含路径上）；术语规则见 docs/architecture.md 的「术语：插件与数值模块」"
+    "插件元数据归位：include/module/PluginMeta.h → include/plugin/PluginMeta.h（包含者改成路径限定的 #include \"plugin/PluginMeta.h\"，不再依赖 include/module 与 include/plugin 同时挂在包含路径上）；术语规则见 docs/architecture.md 的「术语：插件与数值模块」",
+    "阶段 3：moc 接线封装为 cmake/Modules.cmake 的 dglab_add_module_moc(<目标> <接口单元> <生成的 .inc>)——Qt6::moc -i → 构建目录 .inc + 自定义目标依赖 + 构建目录进包含路径 + 对接口单元设 SKIP_AUTOMOC；首个使用者 Dglab.Core:UpdateManager。dglab_modules 因此把 Qt::Network 提成 PUBLIC（声明里有 QNetworkAccessManager/QNetworkReply），Qt::Concurrent 保持 PRIVATE"
   ]
 }

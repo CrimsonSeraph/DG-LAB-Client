@@ -21,13 +21,13 @@
 
 ## C++20 模块
 
-源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 2：Core 层已迁移**——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，其它层尚未开始。
+源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 3：Core 层已迁移（含首个 Q_OBJECT 分区 UpdateManager）**——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，其它层尚未开始；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
 
 - **模块扫描开关**: `CMakeLists.txt` 里 `set(CMAKE_CXX_SCAN_FOR_MODULES ON)`。打开后构建系统为每个模块单元先编出 **IFC**（Interface File Content，编译器侧的二进制接口单元），引用方再拿 IFC 而不是头文件编译；这正是 CMake 抬到 >= 3.28、编译器抬到 GCC >= 14 / Clang(AppleClang) >= 16 / MSVC >= 19.4 的原因。尚无 `.cppm` 时开关不改变任何产物。
 - **Qt / 第三方 / 系统头放在 global module fragment**: 它们都不是模块单元，一律写在 `.cppm` 的 `module;` global module fragment 里 `#include`，本仓库不提供 `import Qt6.Core` 或 `import std`。
 - **导出接口暴露外部类型时要自己 include**: 导出声明里出现 Qt 或 nlohmann 类型时，消费方需自行 `#include` 同版本头文件——模块只导出自己声明的实体，不替第三方向外传递声明；头文件版本与宿主不一致是 ODR 事故，不是编译错误。本仓库把这条落成了机制：`include/core/DglabCoreHeaders.hpp` 就是 `Dglab.Core` 的 GMF 头集合（含 `<nlohmann/json.hpp>`），任何 import `Dglab.Core` 的编译单元按硬规则先 include 它再 import，于是 `ConfigManager::update(const nlohmann::json&)`、`DefaultConfigs::get_default_config()` 这类签名里的 nlohmann 类型天然用的是同一份头文件。
 - **宏不随模块导出**: `#define` 没有模块语义，`LOG_MODULE()`、`BEGIN_FIELD_MAP()` 这类宏仍要靠 `#include` 桥接头取得，对应头文件在迁移后保留（清单见 `module-graph.json` 的 `bridges`）。
-- **Q_OBJECT 类的写法**: moc 不认模块，元对象代码由构建期 `Qt6::moc -i <Name>.cppm` 生成 `.inc`，再并入同名分区的实现单元。三条硬性要求（实测 Qt 6.9.3 + MSVC 19.52）：接口单元与实现单元都要进 `FILE_SET CXX_MODULES`（漏了实现单元会 `error C7620`）；实现单元显式 `import :<Name>;`（漏了会 `error C2653`）；GMF 先 include moc 需要的四个 Qt 头与 `<memory>`（漏了会 `error C2953/C2572` 头文件归属冲突）。另外不要在 `.cppm` 里写 `Q_DECLARE_METATYPE`——MSVC 19.52 会让 `CL.exe` 以 `0xC0000005` 崩溃。完整配方见 `module-graph.json` 的 `gate.recipe` / `gate.rules`。
+- **Q_OBJECT 类的写法**: moc 不认模块，元对象代码由构建期 `Qt6::moc -i <Name>.cppm` 生成 `.inc`，再并入同名分区的实现单元。三条硬性要求（实测 Qt 6.9.3 + MSVC 19.52）：接口单元与实现单元都要进 `FILE_SET CXX_MODULES`（漏了实现单元会 `error C7620`）；实现单元显式 `import :<Name>;`（漏了会 `error C2653`）；GMF 先 include moc 需要的四个 Qt 头与 `<memory>`（漏了会 `error C2953/C2572` 头文件归属冲突）。另外不要在 `.cppm` 里写 `Q_DECLARE_METATYPE`——MSVC 19.52 会让 `CL.exe` 以 `0xC0000005` 崩溃。完整配方见 `module-graph.json` 的 `gate.recipe` / `gate.rules`，落地封装见 `cmake/Modules.cmake` 的 `dglab_add_module_moc()` 与下方「新增一个带 moc 的分区」。
 
 ## Python 包依赖
 
@@ -115,6 +115,29 @@ ctest -C Release --output-on-failure --test-dir build
 
 当前 16 个目标：`event_engine` / `rule_graph_eval` / `event_engine_module` / `event_merge` / `event_wave` / `opossum_frames` / `device_link` / `paw_device` / `civet_device` / `input_link` / `model_recognition` / `wave_library` / `wave_import_export` / `wave_zip` / `wave_tag` / `config_reload`。`input_link` 覆盖输入设备多实例的实例模块名生成与同后四位消歧、连接注册 / 断开注销（数值模块、内置事件声明与引擎运行期状态三者同步）与旧配置迁移。测试程序不与 windeployqt 部署过的输出目录同处一地，Windows 上加载 Qt DLL 所需的环境变量由 CMake 从 `Qt6::Core` 的导入位置推导后写进 `ctest` 环境，不需要手工配 PATH；三个平台的 CI 工作流都带 `-DDGLAB_BUILD_TESTS=ON` 构建并执行 `ctest`，测试失败即工作流失败。
 
+### 新增一个带 moc 的分区（Q_OBJECT 类）
+
+Q_OBJECT 类进模块的接线已经在 `cmake/Modules.cmake` 里封成函数，新增一个分区照下面五步走（`UpdateManager` 是已落地的样板）：
+
+1. **接口单元** `modules/<layer>/<Name>.cppm`：`module;` → GMF（只 include `"core/DglabCoreHeaders.hpp"`）→ `export module Dglab.<Layer>:<Name>;` → `export class <Name> : public QObject { Q_OBJECT ... };`。**只放声明**，信号/槽/`Q_PROPERTY` 原样保留。
+2. **实现单元** `src/<layer>/<Name>.cpp`：`module;` → GMF（`"core/DglabCoreHeaders.hpp"`、用到 `LOG_MODULE` 时再加 `"core/DebugLog_macros.hpp"`、moc 需要的 `<QObject> <QtCore/qmetatype.h> <QtCore/qtmochelpers.h> <QtCore/qxptype_traits.h> <memory>`、以及该单元自己用到的 Qt/标准库头）→ `module Dglab.<Layer>:<Name>;` → `import :<Name>;`（+ 用到的其它分区）→ 成员定义 → **文件末尾 `#include "moc_<Name>.inc"`**。
+3. **CMake**：两个文件都写进 `dglab_modules` 的 `FILE_SET CXX_MODULES`（接口与实现同一个文件集），并紧跟着调用接线函数：
+   ```cmake
+   dglab_add_module_moc(dglab_modules modules/core/<Name>.cppm moc_<Name>.inc)
+   ```
+   函数内部 `Qt6::moc -i <接口单元> -o <构建目录>/<inc>` + 建 `<目标>_moc_<名>` 自定义目标并挂依赖 + 把构建目录加进 `PUBLIC` 包含路径；它还会对接口单元设 `SKIP_AUTOMOC`（否则目标级 `CMAKE_AUTOMOC` 见到 `Q_OBJECT` 会要求该文件 include `<Name>.moc`，直接 `AutoMoc error`）。
+4. **GMF 头集合**：`include/core/DglabCoreHeaders.hpp` 是 `Dglab.Core` 的 GMF 头集合唯一来源。签名里出现的 Qt 类型（例如 `QNetworkAccessManager`）要加进这一份，并确认 `dglab_modules` 链接了对应 Qt 模块（本仓库因此把 `Qt::Network` 提成 `PUBLIC`，`Qt::Concurrent` 只在实现单元用、保持 `PRIVATE`）。
+5. **门面头**：原 `include/<layer>/<Name>.h` 若仍被未迁移的头/源包含，降级为门面头（`#pragma once` → `#include "DglabCoreHeaders.hpp"` → `import Dglab.Core;`）；只被 `.cpp` 包含则删除并改成 `import Dglab.Core;`。注意 **未迁移的头文件里不能再留 `class <Name>;` 前置声明**——它会遮蔽 import 带来的定义，报 `use of undefined type`（`include/ui/UpdateBridge.h` 就是这么改的）。
+
+**常见错误对照**
+
+| 报错 | 成因 | 处理 |
+| --- | --- | --- |
+| `error C7620` | 实现单元（`module X:Y;` 的 `.cpp`）留在普通源列表里，被当成常规 TU 编译 | 接口单元与实现单元都写进同一个 `FILE_SET CXX_MODULES` |
+| `error C2653` / `'X': is not a class or namespace name` | 实现单元忘了 `import :<Name>;`（分区对接口分区没有隐式可见性） | 在 `module` 声明之后显式 `import :<Name>;` |
+| `error C2953` / `C2572`（头文件归属冲突） | moc 生成的 `.inc` 里 `#include` 的头没有先出现在 GMF 里，于是被“贴”到模块上 | GMF 先 include `<QObject> <QtCore/qmetatype.h> <QtCore/qtmochelpers.h> <QtCore/qxptype_traits.h> <memory>` |
+| `AutoMoc error: contains a "Q_OBJECT" macro, but does not include "X.moc"` | 目标级 `CMAKE_AUTOMOC` 扫到了接口单元 | `dglab_add_module_moc` 已对接口单元设 `SKIP_AUTOMOC`；手工接线时自行设置 |
+| `error C7684`（IFC 解析歧义）/ `C7621`（找不到分区） | 同一个 `.cpp` 既在 FILE_SET 里、又留在普通源分组里，被编两次 | 从 `CORE_*/UI_*` 等源码分组里删掉该 `.cpp`（`UpdateManager.cpp` 曾因此报错） |
 ## 插件（可选构建）
 
 插件（`plugins/` 下的动态库）与应用是两条独立的构建线：每个插件自带 `plugins/<插件>/CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS` 控制是否随应用一起构建，**默认 OFF**。OFF 时根本不进 `plugins/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的目录与安装包里没有 `module/`——插件版本由 [distribution.md](distribution.md) 的插件线单独发布。

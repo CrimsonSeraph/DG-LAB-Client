@@ -1,14 +1,22 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "UpdateManager.h"
+// UpdateManager 分区的实现单元。模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
+// 项目头、Qt 头与标准库头全部留在 GMF。
+
+module;
 
 #include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
-import Dglab.Core;
 #include "AppVersion.h"
-#include "DebugLog.h"
 
+// moc 生成的 metaobject 代码里会 #include 这几个头：GMF 先包含，模块 purview 里才会是空操作
+#include <QObject>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+#include <memory>
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -26,6 +34,14 @@ import Dglab.Core;
 #include <QVersionNumber>
 #include <QtConcurrent>
 #include <string>
+
+module Dglab.Core:UpdateManager;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+import :UpdateManager;
+import :AppConfig;
+import :AppConfigUtils;
+import :DebugLog;
 
 namespace {
 
@@ -790,3 +806,6 @@ QString UpdateManager::unsupported_update_hint() const {
 #endif
     return QString();
 }
+
+// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+#include "moc_UpdateManager.inc"

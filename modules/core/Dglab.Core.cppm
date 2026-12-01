@@ -16,3 +16,4 @@ export import :DefaultConfigs;
 export import :LogExporter;
 export import :MultiConfigManager;
 export import :ProcessChecker;
+export import :UpdateManager;

@@ -69,13 +69,13 @@ DG-LAB-Client/
 
 ## 模块与分区
 
-**阶段 2：Core 的配置与日志已迁移**（AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、LogExporter，加上阶段 1 的 Console / ProcessChecker / DebugLog / DebugLogUtils，共 11 个分区），**UpdateManager 待阶段 3**（Q_OBJECT，需连同 moc 接线一起做）。已迁移的分区由 `modules/core/Dglab.Core.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用 Core 的类型。本节与 [module-graph.json](module-graph.json) 既是现状记录，也是后续阶段的目标。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
+**阶段 3：UpdateManager 已迁移（首个 Q_OBJECT 分区）**——至此 Core 的 12 个分区全部在模块里（AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、LogExporter、UpdateManager，加上阶段 1 的 Console / ProcessChecker / DebugLog / DebugLogUtils）。已迁移的分区由 `modules/core/Dglab.Core.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用 Core 的类型。本节与 [module-graph.json](module-graph.json) 既是现状记录，也是后续阶段的目标。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
 
 模块一层一个，层内一个类一个分区，接口单元按层汇总：
 
 | 模块 | 层目录 | 分区数 | 已迁移 | 分区 |
 | --- | --- | --- | --- | --- |
-| `Dglab.Core` | `src/core` | 12 | 11 | AppConfig\*、AppConfigUtils\*、ConfigManager\*、MultiConfigManager\*、ConfigStructs\*、DefaultConfigs\*、Console\*、DebugLog\*、DebugLogUtils\*、LogExporter\*、ProcessChecker\*、UpdateManager |
+| `Dglab.Core` | `src/core` | 12 | 12 | AppConfig\*、AppConfigUtils\*、ConfigManager\*、MultiConfigManager\*、ConfigStructs\*、DefaultConfigs\*、Console\*、DebugLog\*、DebugLogUtils\*、LogExporter\*、ProcessChecker\*、UpdateManager\* |
 | `Dglab.Event` | `src/event` | 6 | 0 | EventDefinition、EventMapping、EventConflict、EventEngine、EventMath、EventRuntime |
 | `Dglab.Module` | `src/module` | 5 | 0 | ModuleValue、Module、ModuleManager、DataListener、PluginMeta |
 | `Dglab.Rule` | `src/rule` | 3 | 0 | Rule、RuleGraph、RuleManager |
@@ -101,7 +101,7 @@ DG-LAB-Client/
 - **GMF 头集合只有一份**：`include/core/DglabCoreHeaders.hpp` 是 Dglab.Core 的 GMF 头集合唯一来源（只有 include 段、不含 import），所有 Dglab.Core 单元与门面头都 include 它；新增分区要用的 GMF 头加到这一份里，不要另抄。
 - **宏只有一处定义**：`include/core/DebugLog_macros.hpp` 只放 `LOG_MODULE(...)`、不含任何 include，因此模块实现单元可以在 GMF 里 include 它（GMF 允许 `#include`，宏在模块 purview 里依然可见），门面头也只是 include 它。**不要在模块单元里手工展开宏体**——那会让日志判定出现第二份真相。
 - **宏不随模块导出，但要能在模块单元里用**：宏仍靠 `#include` 取得——`LOG_MODULE(...)` 走 `include/core/DebugLog_macros.hpp`（模块实现单元在 GMF 里 include 它），`BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 走 `AppConfig_utils.hpp`（该头因此保留）。
-- **moc / Q_OBJECT 已通过闸门**（`gate.status = passed`，实测 Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2）：Q_OBJECT 类可以作为分区导出，一个分区一对单元——`<Name>.cppm` 只放声明，`<Name>.cpp` 放成员定义并在末尾 `#include "moc_<Name>.inc"`（`moc -i` 的原始输出）。实现单元必须在 `module` 声明后显式 `import :<Name>;`，GMF 里必须先 include `<QObject>`、`<QtCore/qmetatype.h>`、`<QtCore/qtmochelpers.h>`、`<QtCore/qxptype_traits.h>`、`<memory>`，接口单元与实现单元都要写进同一个 `FILE_SET CXX_MODULES`。硬规则见 `module-graph.json` 的 `gate.rules`，尚未覆盖的形态见 `gate.untested`。
+- **moc / Q_OBJECT 已通过闸门**（`gate.status = passed`，实测 Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2）：Q_OBJECT 类可以作为分区导出，一个分区一对单元——`<Name>.cppm` 只放声明，`<Name>.cpp` 放成员定义并在末尾 `#include "moc_<Name>.inc"`（`moc -i` 的原始输出）。实现单元必须在 `module` 声明后显式 `import :<Name>;`，GMF 里必须先 include `<QObject>`、`<QtCore/qmetatype.h>`、`<QtCore/qtmochelpers.h>`、`<QtCore/qxptype_traits.h>`、`<memory>`，接口单元与实现单元都要写进同一个 `FILE_SET CXX_MODULES`。硬规则见 `module-graph.json` 的 `gate.rules`，尚未覆盖的形态见 `gate.untested`。落地封装是 `cmake/Modules.cmake` 的 `dglab_add_module_moc(<目标> <接口单元> <生成的 .inc>)`：它跑 `Qt6::moc -i`、建依赖目标、把构建目录推进包含路径，并对接口单元设 `SKIP_AUTOMOC`（否则目标级 `CMAKE_AUTOMOC` 会报 `AutoMoc error`）。首个使用者是 `Dglab.Core:UpdateManager`。新增步骤见 [build.md](build.md) 的「新增一个带 moc 的分区」。
 - **第三方不动**：nlohmann/json、miniz、qrcodegen 仍按现有 include / 静态库方式使用，Qt 头同理，全部写在 `.cppm` 的 global module fragment 里。
 
 **阶段 1 实测到的四条 MSVC 约束**（Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2，均为踩到后修正过）：

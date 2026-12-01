@@ -17,11 +17,16 @@
 // / DefaultConfigs 的导出签名里都有 nlohmann::json，按上面的硬规则，消费方在 import 之前就拿到了
 // 同一份 json.hpp，因此不存在「头文件版本漂移成 ODR 事故」的窗口。
 #include <QFile>
+#include <QFutureWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QObject>
 #include <QString>
+#include <QTimer>
 
 #include <nlohmann/json.hpp>
 

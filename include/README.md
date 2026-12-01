@@ -40,7 +40,7 @@ include/
 | `DebugLog.h` | 门面头：`import Dglab.Core` + `LOG_MODULE` 宏（`DebugLog` / `LogSink` / `DebugLogUtil` 已迁到模块 `Dglab.Core`；调试控制台、进程检查与日志工具三个头文件随之删除，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」） |
 | `AppConfig_macros.hpp` | `BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 的唯一出处（零 include，宏不随模块导出） |
 | `LogExporter.h` | 门面头：`LogExporter` 已迁到模块 `Dglab.Core`，这里只留 `import Dglab.Core;`（被未迁移的 `include/ui/LogBridge.h` 包含） |
-| `UpdateManager.h` | 自动更新：清单拉取、版本比较、平台包选择、SHA256 校验、更新脚本生成与执行（迁移留到阶段 3） |
+| `UpdateManager.h` | 门面头：`UpdateManager` 已迁到模块 `Dglab.Core`（首个 Q_OBJECT 分区，元对象由构建期 moc 生成为 `.inc`），这里只留 `#include "DglabCoreHeaders.hpp"` + `import Dglab.Core;` |
 
 > 其余 core 头（AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / Console / ProcessChecker / DebugLog_utils）已随迁移删除，声明与模板实现都在模块 `modules/core/*.cppm` 里，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」。
 

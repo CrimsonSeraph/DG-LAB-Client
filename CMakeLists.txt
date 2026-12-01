@@ -48,6 +48,7 @@ endif()
 include(qt.cmake)
 
 # 引入 CMake 脚本
+include(cmake/Modules.cmake)
 include(cmake/Plugins.cmake)
 
 # 设置 C++ 标准
@@ -179,10 +180,10 @@ set(CORE_LOG
 # 工具类：ProcessChecker 已迁到模块 Dglab.Core（见下方 dglab_modules），不再有独立源码组
 
 # 更新系统
+# 更新系统：UpdateManager 已迁到模块 Dglab.Core（见下方 dglab_modules），
+# 这里只留门面头做源码分组；实现单元由 CXX_MODULES 文件集承载，不要再列进普通源列表
+# （否则同一个 .cpp 会被编两次：一次模块单元、一次常规 TU → C7684/C7621）
 set(CORE_UPDATE
-	# 源文件
-	src/core/UpdateManager.cpp
-	# 头文件
 	include/core/UpdateManager.h
 )
 
@@ -786,9 +787,15 @@ target_sources(dglab_modules
 			src/core/DefaultConfigs.cpp
 			modules/core/LogExporter.cppm
 			src/core/LogExporter.cpp
+			modules/core/UpdateManager.cppm
+			src/core/UpdateManager.cpp
 )
 # 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
-target_link_libraries(dglab_modules PUBLIC Qt::Core nlohmann_json)
+# Qt::Network 是 PUBLIC：UpdateManager 的声明里有 QNetworkAccessManager / QNetworkReply，
+# 门面头（= GMF 头集合）也包含它们，所有消费方都要有 Network 的包含路径；
+# Qt::Concurrent 只在实现单元用（<QtConcurrent>），保持 PRIVATE。
+target_link_libraries(dglab_modules PUBLIC Qt::Core Qt::Network nlohmann_json)
+target_link_libraries(dglab_modules PRIVATE Qt::Concurrent)
 target_include_directories(dglab_modules
 	PUBLIC
 		# 模块单元的 GMF 用 #include "core/..." 引用共享头集合与宏头
@@ -797,9 +804,13 @@ target_include_directories(dglab_modules
 		${DGLAB_GENERATED_DIR}
 		# 过渡用：AppConfig.cpp 的 GMF 还要 include RuleManager.h（规则系统尚未迁移）
 		${CMAKE_CURRENT_SOURCE_DIR}/include/rule
-		# 后续 moc 生成的 .inc 落在构建目录：接口单元与实现单元都要能找到（本阶段尚无 moc 接线）
+		# moc 生成的 .inc 落在构建目录：接口单元与实现单元都要能找到（见下方 dglab_add_module_moc）
 		${CMAKE_CURRENT_BINARY_DIR}
 )
+# 首个 Q_OBJECT 分区：元对象由 moc -i 生成为构建目录里的 moc_UpdateManager.inc，
+# 再由 src/core/UpdateManager.cpp 末尾 #include（moc 不认识模块，这是唯一可行的接线）
+dglab_add_module_moc(dglab_modules modules/core/UpdateManager.cppm moc_UpdateManager.inc)
+
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)
 
