@@ -50,6 +50,40 @@ DG-LAB-Client/
 └── main.cpp                    # 程序入口
 ```
 
+## 模块与分区
+
+**阶段 0：仅建立门槛与文档骨架，源码尚未迁移。** 仓库里还没有 `.cppm`，构建仍走 `.h`/`.hpp` + `.cpp`；本节与 [module-graph.json](module-graph.json) 是迁移目标与契约，不是现状描述。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
+
+模块一层一个，层内一个类一个分区，接口单元按层汇总：
+
+| 模块 | 层目录 | 分区数 | 分区 |
+| --- | --- | --- | --- |
+| `Dglab.Core` | `src/core` | 11 | AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、Console、DebugLog、LogExporter、ProcessChecker、UpdateManager |
+| `Dglab.Event` | `src/event` | 6 | EventDefinition、EventMapping、EventConflict、EventEngine、EventMath、EventRuntime |
+| `Dglab.Module` | `src/module` | 5 | ModuleValue、Module、ModuleManager、DataListener、PluginMeta |
+| `Dglab.Rule` | `src/rule` | 3 | Rule、RuleGraph、RuleManager |
+| `Dglab.Wave` | `src/wave` | 5 | Wave、TagCatalog、TagRule、WaveImportExport、WaveLibrary |
+| `Dglab.Ble` | `src/ble` | 9 | CivetFrames、OpossumFrames、PawFrames、IOutputDevice、CoyoteBleController、OpossumBleController、PawPrintsBleController、CivetBleController、BleDeviceManager |
+| `Dglab.Device` | `src/device` | 1 | DeviceValueBridge |
+| `Dglab.Net` | `src/net` | 2 | DglabRelayServer、IpSelector |
+| `Dglab.Ui` | `src/ui` | 15 | ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge |
+
+**文件布局规则**
+
+- `src/<layer>/Dglab.<Layer>.cppm`：接口单元 `export module Dglab.<Layer>;`，内部只有 `export import :<Name>;` 把本层分区汇总出去——消费方 `import Dglab.Ui;` 就够了。
+- `src/<layer>/<Name>.cppm`：分区接口单元 `export module Dglab.<Layer>:<Name>;`。
+- `src/<layer>/<Name>.cpp`：同名分区的实现单元 `module Dglab.<Layer>:<Name>;`，不再 `#include` 自己的接口。
+- 一个分区迁完之后删掉 `include/<layer>/<Name>.h`；`_impl.hpp`（模板与内联实现）与 `_utils.hpp`（辅助模板）并入该分区的接口单元，不再单独存在。**阶段 0 这些头文件全部保留。**
+
+**桥接路径**（哪些东西不迁）
+
+- **插件 C ABI 头文件永久保留**：`include/plugin/*.h` 与 `plugin_export.h` 是宿主与插件之间的二进制接口，插件由第三方独立编译，不随模块化改动。
+- **宏类头文件只作 global module fragment 桥接**：`include/core/DebugLog.h` 的 `LOG_MODULE(...)`、`include/core/AppConfig_utils.hpp` 的 `BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 不随模块导出，模块单元与消费方都用 `#include` 取。
+- **moc / Q_OBJECT 由闸门决定**：`gate.id = moc-qobject` 的状态是 `pending`——Q_OBJECT 类能否作为模块单元由探针验证；未通过前，含 Q_OBJECT 的分区保留 `include/<layer>/<Name>.h` 交给 AUTOMOC，模块侧只包非 QObject 实体。
+- **第三方不动**：nlohmann/json、miniz、qrcodegen 仍按现有 include / 静态库方式使用，Qt 头同理，全部写在 `.cppm` 的 global module fragment 里。
+
+模块清单、分区到现有头文件的对应、层间依赖边与桥接清单都落在 [module-graph.json](module-graph.json)：`modules[]` 给模块与分区（含 `legacy`、`qobject`、`status`），`edges[]` 由 `include/<layer>/*.h`、`include/<layer>/*.hpp` 的 `#include "..."` 机械派生（只覆盖头文件可见的层间依赖，`.cpp` 侧的依赖在阶段 1 补齐），`bridges[]` 给上面四条桥接。构建侧的门槛与开关见 [build.md](build.md) 的「C++20 模块」。
+
 ## 数据流
 
 数值到设备的走向是一条单向链，层与层之间只经由接口相连:
@@ -166,4 +200,5 @@ DG-LAB-Client/
 - [build.md](build.md)：构建、测试、环境事实与验收清单
 - [faq.md](faq.md)：常见问题
 - [screenshots.md](screenshots.md)：截图清单
+- [module-graph.json](module-graph.json)：模块与分区清单、层间依赖边与桥接清单（阶段 0 骨架）
 - [../include/README.md](../include/README.md)、[../src/README.md](../src/README.md)、[../src/ui/README.md](../src/ui/README.md)：分层与界面控件契约

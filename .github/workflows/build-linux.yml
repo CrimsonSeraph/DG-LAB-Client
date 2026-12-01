@@ -44,6 +44,9 @@ concurrency:
 env:
   QT_VERSION: "6.9.3"
   PYTHON_VERSION: "3.10"
+  # C++20 模块的扫描要求 GCC >= 14，24.04 默认是 13，显式指定 14
+  CC: gcc-14
+  CXX: g++-14
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
   SCHEDULE_TMP: ${{ github.workspace }}/.ci-tmp
@@ -51,7 +54,7 @@ env:
 jobs:
   build:
     name: Linux x64
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: 拉取源码
@@ -82,8 +85,9 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
+          # cmake 取 noble 仓库的 3.28.3（>= 3.28 的模块扫描门槛）；gcc-14 / g++-14 供上面的 CC / CXX 使用
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build ccache patchelf file zsync imagemagick \
+            cmake ninja-build ccache patchelf file zsync imagemagick gcc-14 g++-14 \
             libgl1 libglx-mesa0 libegl1 libopengl0 \
             libxkbcommon0 libxkbcommon-x11-0 \
             libxcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \

@@ -1,0 +1,811 @@
+{
+  "schemaVersion": 1,
+  "status": "phase-0-scaffold",
+  "conventions": {
+    "naming": "一个层一个模块，命名 Dglab.<Layer>（源目录 src/<layer>）",
+    "interfaceUnit": "src/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
+    "partitionInterface": "src/<layer>/<Name>.cppm —— export module Dglab.<Layer>:<Name>;",
+    "partitionImplementation": "src/<layer>/<Name>.cpp 与分区同名，写成 module Dglab.<Layer>:<Name>;",
+    "legacyHeaderPolicy": "分区迁完后删除 include/<layer>/<Name>.h；_impl.hpp（模板与内联实现）与 _utils.hpp（辅助模板）并入该分区的接口单元，不单独保留",
+    "globalModuleFragment": "Qt、第三方与系统头一律写在 .cppm 的 module; global module fragment 里 #include；导出接口暴露 Qt / nlohmann 类型时消费方自行 include 同版本头文件；#define 不随模块导出"
+  },
+  "gate": {
+    "id": "moc-qobject",
+    "status": "pending",
+    "question": "Q_OBJECT 类能否作为模块单元（分区接口 .cppm）编译并由 moc 处理，还是必须留在头文件里交给 AUTOMOC？",
+    "fallback": "不能进模块时：含 Q_OBJECT 的分区保留 include/<layer>/<Name>.h 交给 AUTOMOC，模块侧只包非 QObject 实体，该类不进 .cppm",
+    "affectedPartitions": [
+      "Dglab.Core:UpdateManager",
+      "Dglab.Event:EventRuntime",
+      "Dglab.Module:ModuleManager",
+      "Dglab.Module:DataListener",
+      "Dglab.Rule:RuleManager",
+      "Dglab.Wave:WaveLibrary",
+      "Dglab.Ble:IOutputDevice",
+      "Dglab.Ble:CoyoteBleController",
+      "Dglab.Ble:OpossumBleController",
+      "Dglab.Ble:PawPrintsBleController",
+      "Dglab.Ble:CivetBleController",
+      "Dglab.Ble:BleDeviceManager",
+      "Dglab.Device:DeviceValueBridge",
+      "Dglab.Net:DglabRelayServer",
+      "Dglab.Net:IpSelector",
+      "Dglab.Ui:ThemeManager",
+      "Dglab.Ui:AppBridge",
+      "Dglab.Ui:UiConnector",
+      "Dglab.Ui:TrayController",
+      "Dglab.Ui:DeviceController",
+      "Dglab.Ui:HomeBridge",
+      "Dglab.Ui:ModuleBridge",
+      "Dglab.Ui:MarketBridge",
+      "Dglab.Ui:WaveBridge",
+      "Dglab.Ui:RuleGraphBridge",
+      "Dglab.Ui:LogBridge",
+      "Dglab.Ui:EventBridge",
+      "Dglab.Ui:UpdateBridge"
+    ]
+  },
+  "bridges": [
+    {
+      "id": "plugin-c-abi",
+      "kind": "c-abi",
+      "paths": [
+        "include/plugin/plugin_export.h",
+        "include/plugin/IPlugin.h",
+        "include/plugin/PluginHost.h"
+      ],
+      "policy": "永久保留为头文件：插件由第三方独立编译，宿主与插件之间的二进制接口不随模块化改动"
+    },
+    {
+      "id": "macro-logging",
+      "kind": "macro",
+      "paths": [
+        "include/core/DebugLog.h"
+      ],
+      "macros": [
+        "LOG_MODULE"
+      ],
+      "policy": "宏没有模块语义，只作 global module fragment 桥接：模块单元与消费方都 #include 该头取宏，不导出"
+    },
+    {
+      "id": "macro-field-map",
+      "kind": "macro",
+      "paths": [
+        "include/core/AppConfig_utils.hpp"
+      ],
+      "macros": [
+        "BEGIN_FIELD_MAP",
+        "FIELD",
+        "END_FIELD_MAP"
+      ],
+      "policy": "字段映射宏只作 global module fragment 桥接，头文件保留；宏不导出，消费方自行 #include"
+    },
+    {
+      "id": "third-party",
+      "kind": "third-party",
+      "paths": [
+        "third_party/nlohmann",
+        "third_party/miniz",
+        "third_party/qrcodegen"
+      ],
+      "policy": "第三方不动：nlohmann/json 与 qrcodegen 仍按头文件 include、miniz 仍以静态库链接，全部只出现在 global module fragment 中"
+    }
+  ],
+  "modules": [
+    {
+      "name": "Dglab.Core",
+      "layer": "core",
+      "interfaceUnit": "src/core/Dglab.Core.cppm",
+      "dependsOn": [],
+      "partitions": [
+        {
+          "name": "AppConfig",
+          "interface": "src/core/AppConfig.cppm",
+          "implementation": "src/core/AppConfig.cpp",
+          "legacy": [
+            "include/core/AppConfig.h",
+            "include/core/AppConfig_impl.hpp"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "AppConfigUtils",
+          "interface": "src/core/AppConfigUtils.cppm",
+          "implementation": null,
+          "legacy": [
+            "include/core/AppConfig_utils.hpp"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "ConfigManager",
+          "interface": "src/core/ConfigManager.cppm",
+          "implementation": "src/core/ConfigManager.cpp",
+          "legacy": [
+            "include/core/ConfigManager.h",
+            "include/core/ConfigManager_impl.hpp"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "MultiConfigManager",
+          "interface": "src/core/MultiConfigManager.cppm",
+          "implementation": "src/core/MultiConfigManager.cpp",
+          "legacy": [
+            "include/core/MultiConfigManager.h",
+            "include/core/MultiConfigManager_impl.hpp"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "ConfigStructs",
+          "interface": "src/core/ConfigStructs.cppm",
+          "implementation": "src/core/ConfigStructs.cpp",
+          "legacy": [
+            "include/core/ConfigStructs.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "DefaultConfigs",
+          "interface": "src/core/DefaultConfigs.cppm",
+          "implementation": "src/core/DefaultConfigs.cpp",
+          "legacy": [
+            "include/core/DefaultConfigs.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "Console",
+          "interface": "src/core/Console.cppm",
+          "implementation": "src/core/Console.cpp",
+          "legacy": [
+            "include/core/Console.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "DebugLog",
+          "interface": "src/core/DebugLog.cppm",
+          "implementation": "src/core/DebugLog.cpp",
+          "legacy": [
+            "include/core/DebugLog.h",
+            "include/core/DebugLog_utils.hpp"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "LogExporter",
+          "interface": "src/core/LogExporter.cppm",
+          "implementation": "src/core/LogExporter.cpp",
+          "legacy": [
+            "include/core/LogExporter.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "ProcessChecker",
+          "interface": "src/core/ProcessChecker.cppm",
+          "implementation": "src/core/ProcessChecker.cpp",
+          "legacy": [
+            "include/core/ProcessChecker.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "UpdateManager",
+          "interface": "src/core/UpdateManager.cppm",
+          "implementation": "src/core/UpdateManager.cpp",
+          "legacy": [
+            "include/core/UpdateManager.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "name": "Dglab.Event",
+      "layer": "event",
+      "interfaceUnit": "src/event/Dglab.Event.cppm",
+      "dependsOn": [],
+      "partitions": [
+        {
+          "name": "EventDefinition",
+          "interface": "src/event/EventDefinition.cppm",
+          "implementation": "src/event/EventDefinition.cpp",
+          "legacy": [
+            "include/event/EventDefinition.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "EventMapping",
+          "interface": "src/event/EventMapping.cppm",
+          "implementation": "src/event/EventMapping.cpp",
+          "legacy": [
+            "include/event/EventMapping.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "EventConflict",
+          "interface": "src/event/EventConflict.cppm",
+          "implementation": "src/event/EventConflict.cpp",
+          "legacy": [
+            "include/event/EventConflict.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "EventEngine",
+          "interface": "src/event/EventEngine.cppm",
+          "implementation": "src/event/EventEngine.cpp",
+          "legacy": [
+            "include/event/EventEngine.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "EventMath",
+          "interface": "src/event/EventMath.cppm",
+          "implementation": "src/event/EventMath.cpp",
+          "legacy": [
+            "include/event/EventMath.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "EventRuntime",
+          "interface": "src/event/EventRuntime.cppm",
+          "implementation": "src/event/EventRuntime.cpp",
+          "legacy": [
+            "include/event/EventRuntime.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "name": "Dglab.Module",
+      "layer": "module",
+      "interfaceUnit": "src/module/Dglab.Module.cppm",
+      "dependsOn": [
+        "Dglab.Event"
+      ],
+      "partitions": [
+        {
+          "name": "ModuleValue",
+          "interface": "src/module/ModuleValue.cppm",
+          "implementation": "src/module/ModuleValue.cpp",
+          "legacy": [
+            "include/module/ModuleValue.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "Module",
+          "interface": "src/module/Module.cppm",
+          "implementation": "src/module/Module.cpp",
+          "legacy": [
+            "include/module/Module.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "ModuleManager",
+          "interface": "src/module/ModuleManager.cppm",
+          "implementation": "src/module/ModuleManager.cpp",
+          "legacy": [
+            "include/module/ModuleManager.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "DataListener",
+          "interface": "src/module/DataListener.cppm",
+          "implementation": "src/module/DataListener.cpp",
+          "legacy": [
+            "include/module/DataListener.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "PluginMeta",
+          "interface": "src/module/PluginMeta.cppm",
+          "implementation": "src/module/PluginMeta.cpp",
+          "legacy": [
+            "include/module/PluginMeta.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "name": "Dglab.Rule",
+      "layer": "rule",
+      "interfaceUnit": "src/rule/Dglab.Rule.cppm",
+      "dependsOn": [],
+      "partitions": [
+        {
+          "name": "Rule",
+          "interface": "src/rule/Rule.cppm",
+          "implementation": "src/rule/Rule.cpp",
+          "legacy": [
+            "include/rule/Rule.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "RuleGraph",
+          "interface": "src/rule/RuleGraph.cppm",
+          "implementation": "src/rule/RuleGraph.cpp",
+          "legacy": [
+            "include/rule/RuleGraph.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "RuleManager",
+          "interface": "src/rule/RuleManager.cppm",
+          "implementation": "src/rule/RuleManager.cpp",
+          "legacy": [
+            "include/rule/RuleManager.h",
+            "include/rule/RuleManager_impl.hpp"
+          ],
+          "qobject": true,
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "name": "Dglab.Wave",
+      "layer": "wave",
+      "interfaceUnit": "src/wave/Dglab.Wave.cppm",
+      "dependsOn": [],
+      "partitions": [
+        {
+          "name": "Wave",
+          "interface": "src/wave/Wave.cppm",
+          "implementation": "src/wave/Wave.cpp",
+          "legacy": [
+            "include/wave/Wave.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "TagCatalog",
+          "interface": "src/wave/TagCatalog.cppm",
+          "implementation": "src/wave/TagCatalog.cpp",
+          "legacy": [
+            "include/wave/TagCatalog.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "TagRule",
+          "interface": "src/wave/TagRule.cppm",
+          "implementation": "src/wave/TagRule.cpp",
+          "legacy": [
+            "include/wave/TagRule.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "WaveImportExport",
+          "interface": "src/wave/WaveImportExport.cppm",
+          "implementation": "src/wave/WaveImportExport.cpp",
+          "legacy": [
+            "include/wave/WaveImportExport.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "WaveLibrary",
+          "interface": "src/wave/WaveLibrary.cppm",
+          "implementation": "src/wave/WaveLibrary.cpp",
+          "legacy": [
+            "include/wave/WaveLibrary.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "name": "Dglab.Ble",
+      "layer": "ble",
+      "interfaceUnit": "src/ble/Dglab.Ble.cppm",
+      "dependsOn": [],
+      "partitions": [
+        {
+          "name": "CivetFrames",
+          "interface": "src/ble/CivetFrames.cppm",
+          "implementation": null,
+          "legacy": [
+            "include/ble/CivetFrames.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "OpossumFrames",
+          "interface": "src/ble/OpossumFrames.cppm",
+          "implementation": null,
+          "legacy": [
+            "include/ble/OpossumFrames.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "PawFrames",
+          "interface": "src/ble/PawFrames.cppm",
+          "implementation": null,
+          "legacy": [
+            "include/ble/PawFrames.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "IOutputDevice",
+          "interface": "src/ble/IOutputDevice.cppm",
+          "implementation": null,
+          "legacy": [
+            "include/ble/IOutputDevice.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "CoyoteBleController",
+          "interface": "src/ble/CoyoteBleController.cppm",
+          "implementation": "src/ble/CoyoteBleController.cpp",
+          "legacy": [
+            "include/ble/CoyoteBleController.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "OpossumBleController",
+          "interface": "src/ble/OpossumBleController.cppm",
+          "implementation": "src/ble/OpossumBleController.cpp",
+          "legacy": [
+            "include/ble/OpossumBleController.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "PawPrintsBleController",
+          "interface": "src/ble/PawPrintsBleController.cppm",
+          "implementation": "src/ble/PawPrintsBleController.cpp",
+          "legacy": [
+            "include/ble/PawPrintsBleController.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "CivetBleController",
+          "interface": "src/ble/CivetBleController.cppm",
+          "implementation": "src/ble/CivetBleController.cpp",
+          "legacy": [
+            "include/ble/CivetBleController.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "BleDeviceManager",
+          "interface": "src/ble/BleDeviceManager.cppm",
+          "implementation": "src/ble/BleDeviceManager.cpp",
+          "legacy": [
+            "include/ble/BleDeviceManager.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "name": "Dglab.Device",
+      "layer": "device",
+      "interfaceUnit": "src/device/Dglab.Device.cppm",
+      "dependsOn": [
+        "Dglab.Event",
+        "Dglab.Module"
+      ],
+      "partitions": [
+        {
+          "name": "DeviceValueBridge",
+          "interface": "src/device/DeviceValueBridge.cppm",
+          "implementation": "src/device/DeviceValueBridge.cpp",
+          "legacy": [
+            "include/device/DeviceValueBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "name": "Dglab.Net",
+      "layer": "net",
+      "interfaceUnit": "src/net/Dglab.Net.cppm",
+      "dependsOn": [],
+      "partitions": [
+        {
+          "name": "DglabRelayServer",
+          "interface": "src/net/DglabRelayServer.cppm",
+          "implementation": "src/net/DglabRelayServer.cpp",
+          "legacy": [
+            "include/net/DglabRelayServer.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "IpSelector",
+          "interface": "src/net/IpSelector.cppm",
+          "implementation": "src/net/IpSelector.cpp",
+          "legacy": [
+            "include/net/IpSelector.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "name": "Dglab.Ui",
+      "layer": "ui",
+      "interfaceUnit": "src/ui/Dglab.Ui.cppm",
+      "dependsOn": [
+        "Dglab.Core",
+        "Dglab.Event",
+        "Dglab.Rule",
+        "Dglab.Wave"
+      ],
+      "partitions": [
+        {
+          "name": "ThemeManager",
+          "interface": "src/ui/ThemeManager.cppm",
+          "implementation": "src/ui/ThemeManager.cpp",
+          "legacy": [
+            "include/ui/ThemeManager.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "AppBridge",
+          "interface": "src/ui/AppBridge.cppm",
+          "implementation": "src/ui/AppBridge.cpp",
+          "legacy": [
+            "include/ui/AppBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "UiConnector",
+          "interface": "src/ui/UiConnector.cppm",
+          "implementation": "src/ui/UiConnector.cpp",
+          "legacy": [
+            "include/ui/UiConnector.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "TrayController",
+          "interface": "src/ui/TrayController.cppm",
+          "implementation": "src/ui/TrayController.cpp",
+          "legacy": [
+            "include/ui/TrayController.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "DeviceController",
+          "interface": "src/ui/DeviceController.cppm",
+          "implementation": "src/ui/DeviceController.cpp",
+          "legacy": [
+            "include/ui/DeviceController.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "HomeBridge",
+          "interface": "src/ui/HomeBridge.cppm",
+          "implementation": "src/ui/HomeBridge.cpp",
+          "legacy": [
+            "include/ui/HomeBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "ModuleBridge",
+          "interface": "src/ui/ModuleBridge.cppm",
+          "implementation": "src/ui/ModuleBridge.cpp",
+          "legacy": [
+            "include/ui/ModuleBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "MarketBridge",
+          "interface": "src/ui/MarketBridge.cppm",
+          "implementation": "src/ui/MarketBridge.cpp",
+          "legacy": [
+            "include/ui/MarketBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "ModuleBannerImageProvider",
+          "interface": "src/ui/ModuleBannerImageProvider.cppm",
+          "implementation": "src/ui/ModuleBannerImageProvider.cpp",
+          "legacy": [
+            "include/ui/ModuleBannerImageProvider.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "WaveBridge",
+          "interface": "src/ui/WaveBridge.cppm",
+          "implementation": "src/ui/WaveBridge.cpp",
+          "legacy": [
+            "include/ui/WaveBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "QrImageProvider",
+          "interface": "src/ui/QrImageProvider.cppm",
+          "implementation": "src/ui/QrImageProvider.cpp",
+          "legacy": [
+            "include/ui/QrImageProvider.h"
+          ],
+          "qobject": false,
+          "status": "planned"
+        },
+        {
+          "name": "RuleGraphBridge",
+          "interface": "src/ui/RuleGraphBridge.cppm",
+          "implementation": "src/ui/RuleGraphBridge.cpp",
+          "legacy": [
+            "include/ui/RuleGraphBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "LogBridge",
+          "interface": "src/ui/LogBridge.cppm",
+          "implementation": "src/ui/LogBridge.cpp",
+          "legacy": [
+            "include/ui/LogBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "EventBridge",
+          "interface": "src/ui/EventBridge.cppm",
+          "implementation": "src/ui/EventBridge.cpp",
+          "legacy": [
+            "include/ui/EventBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        },
+        {
+          "name": "UpdateBridge",
+          "interface": "src/ui/UpdateBridge.cppm",
+          "implementation": "src/ui/UpdateBridge.cpp",
+          "legacy": [
+            "include/ui/UpdateBridge.h"
+          ],
+          "qobject": true,
+          "status": "planned"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "Dglab.Device",
+      "to": "Dglab.Event",
+      "evidence": [
+        "DeviceValueBridge.h -> include/event/EventDefinition.h"
+      ]
+    },
+    {
+      "from": "Dglab.Device",
+      "to": "Dglab.Module",
+      "evidence": [
+        "DeviceValueBridge.h -> include/module/ModuleValue.h"
+      ]
+    },
+    {
+      "from": "Dglab.Module",
+      "to": "Dglab.Event",
+      "evidence": [
+        "PluginMeta.h -> include/event/EventDefinition.h"
+      ]
+    },
+    {
+      "from": "Dglab.Ui",
+      "to": "Dglab.Core",
+      "evidence": [
+        "LogBridge.h -> include/core/DebugLog.h",
+        "LogBridge.h -> include/core/LogExporter.h"
+      ]
+    },
+    {
+      "from": "Dglab.Ui",
+      "to": "Dglab.Event",
+      "evidence": [
+        "DeviceController.h -> include/event/EventMath.h"
+      ]
+    },
+    {
+      "from": "Dglab.Ui",
+      "to": "Dglab.Rule",
+      "evidence": [
+        "RuleGraphBridge.h -> include/rule/RuleGraph.h"
+      ]
+    },
+    {
+      "from": "Dglab.Ui",
+      "to": "Dglab.Wave",
+      "evidence": [
+        "WaveBridge.h -> include/wave/Wave.h",
+        "WaveBridge.h -> include/wave/WaveLibrary.h"
+      ]
+    }
+  ],
+  "notes": [
+    "edges 由 include/<layer>/*.h 与 include/<layer>/*.hpp 的 #include 指令机械派生（映射到层、去掉同层自环与 include/plugin），每边给出最多 3 条「文件 -> 文件」证据；.cpp 侧的层间依赖在阶段 1 补齐",
+    "qobject 字段由 grep Q_OBJECT 在对应 legacy 头文件上判定",
+    "dglab_modules 静态库在阶段 1 建立；阶段 0 不建空目标（空静态库目标在配置期即失败）"
+  ]
+}

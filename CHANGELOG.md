@@ -18,6 +18,7 @@
 ### Changed
 
 - 调整各平台安装/提权/启动实现：Windows 改用 PowerShell 调用 NSIS；macOS 普通权限优先 + `osascript`、`ditto`、`open -n`；Linux 使用 `pkexec`、`nohup`；统一 shell 转义。
+- 构建：引入 C++20 模块化迁移的构建门槛与文档骨架（CMake >= 3.28、模块扫描开关 `CMAKE_CXX_SCAN_FOR_MODULES`、编译器门槛提升至 GCC 14 / Clang 16 / MSVC 19.4、模块图文档 [docs/module-graph.json](docs/module-graph.json)）。阶段 0 只落门槛与文档，源码尚未迁移。
 
 ## [v2.6.0] - 2026-11-23
 

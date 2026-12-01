@@ -4,7 +4,8 @@
 
 ## 系统依赖
 
-- **C++ 编译器**: 支持 C++20 标准（如 GCC 10+、Clang 12+、MSVC 2022）
+- **C++ 编译器**: 支持 C++20 模块（GCC 14+、Clang / AppleClang 16+、MSVC 19.4+）——源码正在迁到 C++20 模块，编译器的门槛由模块扫描与模块单元编译决定，见下方「C++20 模块」
+- **CMake**: 3.28 及以上（`CMAKE_CXX_SCAN_FOR_MODULES` 依赖扫描从 3.28 起覆盖各生成器）
 - **Qt 6**: Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets（系统托盘菜单）、Concurrent
 - **Python**（可选）: 仅用于打包可选的 Python 第三方包（`PYTHON_PACKAGES_DIR`）；插件自带的 Python 脚本运行时由宿主配置 `python.path` 指定的解释器执行，构建阶段不需要
 
@@ -17,6 +18,15 @@
 - **[qrcodegen](https://github.com/nayuki/QR-Code-generator)** (master 分支) —— 应用内生成 DG-LAB APP 配对二维码。C++ 实现留存于 `third_party/qrcodegen/`，许可声明内嵌于源文件头部。
 
 许可证与版权声明：nlohmann/json、miniz、qrcodegen 均为 MIT，许可文本分别随源码存放于各自目录（`third_party/nlohmann/LICENSE.MIT`、`third_party/miniz/LICENSE`；qrcodegen 内嵌在源文件头部）；Qt 的 LGPLv3 许可文本位于 `licenses/LICENSE.LGPLv3`。完整的第三方组件与许可清单见仓库根目录 [NOTICE.md](../NOTICE.md)。
+
+## C++20 模块
+
+源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 0：只有构建门槛与文档骨架，源码尚未迁移**，仓库里还没有 `.cppm`。
+
+- **模块扫描开关**: `CMakeLists.txt` 里 `set(CMAKE_CXX_SCAN_FOR_MODULES ON)`。打开后构建系统为每个模块单元先编出 **IFC**（Interface File Content，编译器侧的二进制接口单元），引用方再拿 IFC 而不是头文件编译；这正是 CMake 抬到 >= 3.28、编译器抬到 GCC >= 14 / Clang(AppleClang) >= 16 / MSVC >= 19.4 的原因。尚无 `.cppm` 时开关不改变任何产物。
+- **Qt / 第三方 / 系统头放在 global module fragment**: 它们都不是模块单元，一律写在 `.cppm` 的 `module;` global module fragment 里 `#include`，本仓库不提供 `import Qt6.Core` 或 `import std`。
+- **导出接口暴露外部类型时要自己 include**: 导出声明里出现 Qt 或 nlohmann 类型时，消费方需自行 `#include` 同版本头文件——模块只导出自己声明的实体，不替第三方向外传递声明；头文件版本与宿主不一致是 ODR 事故，不是编译错误。
+- **宏不随模块导出**: `#define` 没有模块语义，`LOG_MODULE()`、`BEGIN_FIELD_MAP()` 这类宏仍要靠 `#include` 桥接头取得，对应头文件在迁移后保留（清单见 `module-graph.json` 的 `bridges`）。
 
 ## Python 包依赖
 
