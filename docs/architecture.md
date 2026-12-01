@@ -79,7 +79,7 @@ DG-LAB-Client/
 
 - **插件 C ABI 头文件永久保留**：`include/plugin/*.h` 与 `plugin_export.h` 是宿主与插件之间的二进制接口，插件由第三方独立编译，不随模块化改动。
 - **宏类头文件只作 global module fragment 桥接**：`include/core/DebugLog.h` 的 `LOG_MODULE(...)`、`include/core/AppConfig_utils.hpp` 的 `BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 不随模块导出，模块单元与消费方都用 `#include` 取。
-- **moc / Q_OBJECT 由闸门决定**：`gate.id = moc-qobject` 的状态是 `pending`——Q_OBJECT 类能否作为模块单元由探针验证；未通过前，含 Q_OBJECT 的分区保留 `include/<layer>/<Name>.h` 交给 AUTOMOC，模块侧只包非 QObject 实体。
+- **moc / Q_OBJECT 已通过闸门**（`gate.status = passed`，实测 Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2）：Q_OBJECT 类可以作为分区导出，一个分区一对单元——`<Name>.cppm` 只放声明，`<Name>.cpp` 放成员定义并在末尾 `#include "moc_<Name>.inc"`（`moc -i` 的原始输出）。实现单元必须在 `module` 声明后显式 `import :<Name>;`，GMF 里必须先 include `<QObject>`、`<QtCore/qmetatype.h>`、`<QtCore/qtmochelpers.h>`、`<QtCore/qxptype_traits.h>`、`<memory>`，接口单元与实现单元都要写进同一个 `FILE_SET CXX_MODULES`。硬规则见 `module-graph.json` 的 `gate.rules`，尚未覆盖的形态见 `gate.untested`。
 - **第三方不动**：nlohmann/json、miniz、qrcodegen 仍按现有 include / 静态库方式使用，Qt 头同理，全部写在 `.cppm` 的 global module fragment 里。
 
 模块清单、分区到现有头文件的对应、层间依赖边与桥接清单都落在 [module-graph.json](module-graph.json)：`modules[]` 给模块与分区（含 `legacy`、`qobject`、`status`），`edges[]` 由 `include/<layer>/*.h`、`include/<layer>/*.hpp` 的 `#include "..."` 机械派生（只覆盖头文件可见的层间依赖，`.cpp` 侧的依赖在阶段 1 补齐），`bridges[]` 给上面四条桥接。构建侧的门槛与开关见 [build.md](build.md) 的「C++20 模块」。

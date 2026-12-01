@@ -27,6 +27,7 @@
 - **Qt / 第三方 / 系统头放在 global module fragment**: 它们都不是模块单元，一律写在 `.cppm` 的 `module;` global module fragment 里 `#include`，本仓库不提供 `import Qt6.Core` 或 `import std`。
 - **导出接口暴露外部类型时要自己 include**: 导出声明里出现 Qt 或 nlohmann 类型时，消费方需自行 `#include` 同版本头文件——模块只导出自己声明的实体，不替第三方向外传递声明；头文件版本与宿主不一致是 ODR 事故，不是编译错误。
 - **宏不随模块导出**: `#define` 没有模块语义，`LOG_MODULE()`、`BEGIN_FIELD_MAP()` 这类宏仍要靠 `#include` 桥接头取得，对应头文件在迁移后保留（清单见 `module-graph.json` 的 `bridges`）。
+- **Q_OBJECT 类的写法**: moc 不认模块，元对象代码由构建期 `Qt6::moc -i <Name>.cppm` 生成 `.inc`，再并入同名分区的实现单元。三条硬性要求（实测 Qt 6.9.3 + MSVC 19.52）：接口单元与实现单元都要进 `FILE_SET CXX_MODULES`（漏了实现单元会 `error C7620`）；实现单元显式 `import :<Name>;`（漏了会 `error C2653`）；GMF 先 include moc 需要的四个 Qt 头与 `<memory>`（漏了会 `error C2953/C2572` 头文件归属冲突）。另外不要在 `.cppm` 里写 `Q_DECLARE_METATYPE`——MSVC 19.52 会让 `CL.exe` 以 `0xC0000005` 崩溃。完整配方见 `module-graph.json` 的 `gate.recipe` / `gate.rules`。
 
 ## Python 包依赖
 

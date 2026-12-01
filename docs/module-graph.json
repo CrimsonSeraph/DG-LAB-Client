@@ -11,7 +11,7 @@
   },
   "gate": {
     "id": "moc-qobject",
-    "status": "pending",
+    "status": "passed",
     "question": "Q_OBJECT 类能否作为模块单元（分区接口 .cppm）编译并由 moc 处理，还是必须留在头文件里交给 AUTOMOC？",
     "fallback": "不能进模块时：含 Q_OBJECT 的分区保留 include/<layer>/<Name>.h 交给 AUTOMOC，模块侧只包非 QObject 实体，该类不进 .cppm",
     "affectedPartitions": [
@@ -43,6 +43,38 @@
       "Dglab.Ui:LogBridge",
       "Dglab.Ui:EventBridge",
       "Dglab.Ui:UpdateBridge"
+    ],
+    "verdict": "Q_OBJECT 类可以作为模块分区导出；moc 生成的元对象代码并入同名分区的实现单元。信号槽、qobject_cast、Q_PROPERTY/NOTIFY、Q_INVOKABLE 跨模块边界均实测正常。",
+    "recipe": {
+      "interfaceUnit": "export module Dglab.<Layer>:<Name>; —— 只放类声明；GMF 里 #include <QObject> 与本类签名用到的类型头",
+      "implementationUnit": "module Dglab.<Layer>:<Name>; —— 成员定义 + #include \"moc_<Name>.inc\"；GMF 必须包含 <QObject> <QtCore/qmetatype.h> <QtCore/qtmochelpers.h> <QtCore/qxptype_traits.h> <memory> 与签名类型头",
+      "explicitImport": "分区实现单元必须在 module 声明后显式 import :<Name>;（分区单元没有对接口分区的隐式可见性）",
+      "cmake": "add_custom_command(OUTPUT moc_<Name>.inc COMMAND Qt6::moc -i <interface>.cppm -o <inc>) + add_custom_target + add_dependencies(库 <target>) + target_include_directories(库 PUBLIC ${CMAKE_CURRENT_BINARY_DIR})；接口单元与实现单元都必须写进同一个 FILE_SET CXX_MODULES",
+      "fileSetRule": "模块单元（接口与实现）全部进 FILE_SET CXX_MODULES；实现单元留在普通源列表会 error C7620（CMake 只给文件集接线模块依赖元数据）"
+    },
+    "rules": [
+      "一分区 = 一对单元：<Name>.cppm（export module Dglab.<Layer>:<Name>;，只放声明）+ <Name>.cpp（module Dglab.<Layer>:<Name>;，定义 + moc .inc），两者都在同一个 FILE_SET CXX_MODULES 里",
+      "分区实现单元必须显式 import :<Name>;；主实现单元写 import Dglab.<Layer>; 等效，统一写显式 import 最省心",
+      "挂 moc .inc 的单元，GMF 必须含 <QObject>、<QtCore/qmetatype.h>、<QtCore/qtmochelpers.h>、<QtCore/qxptype_traits.h>、<memory>，否则重现 C2953/C2572 归属冲突",
+      "moc 用 Qt6::moc -i <接口>.cppm 生成 .inc，原始输出直接用，不需要裁剪",
+      "信号签名里出现其他分区的自定义类型时，挂 moc 的实现单元也要 import 那个分区",
+      "禁止在 .cppm 接口单元里写 Q_DECLARE_METATYPE：MSVC 19.52 会让 CL.exe 以 0xC0000005 崩溃（export 它则报 C7760）；需要时放实现单元，或干脆省略（Qt 6 按名字自动注册信号参数类型）"
+    ],
+    "verifiedOn": {
+      "qt": "6.9.3 msvc2022_64",
+      "msvc": "19.52.37029 (tools 14.52.37025)",
+      "cmake": "4.3.2",
+      "generator": "Visual Studio 18 2026"
+    },
+    "evidence": [
+      "C:/Users/LTYY/AppData/Local/Temp/dglab-moc-spike/REPORT.md",
+      "C:/Users/LTYY/AppData/Local/Temp/dglab-spike2/REPORT.md",
+      "e4_v2raw / p1 / p2 / p3 / p4e / p5 均由调度方独立复跑通过"
+    ],
+    "untested": [
+      "DLL 形态（SHARED）的模块库",
+      "GCC / Clang 交叉验证（当前 CI 的 Linux 构建尚未跑过模块）",
+      "QML 类型注册（QML_ELEMENT）——本仓库目前不用，仅 setContextProperty"
     ]
   },
   "bridges": [
