@@ -27,13 +27,43 @@
 
 namespace {
 
-// 更新清单地址的配置键与缺省值，缺省值与 DefaultConfigs 的 app.update.manifest_url 保持一致
-const char* const kManifestUrlKey = "app.update.manifest_url";
-const char* const kDefaultManifestUrl =
-    "https://github.com/CrimsonSeraph/DG-LAB-Client/releases/latest/download/manifest.json";
-// 清单请求硬超时（毫秒）：早于 Qt 6.7 没有 setTransferTimeout，各版本都靠这一层兜底
-constexpr int kCheckTimeoutMs = 30'000;
+    // 更新清单地址的配置键与缺省值，缺省值与 DefaultConfigs 的 app.update.manifest_url 保持一致
+    const char* const kManifestUrlKey = "app.update.manifest_url";
+    const char* const kDefaultManifestUrl =
+        "https://github.com/CrimsonSeraph/DG-LAB-Client/releases/latest/download/manifest.json";
+    // 清单请求硬超时（毫秒）：早于 Qt 6.7 没有 setTransferTimeout，各版本都靠这一层兜底
+    constexpr int kCheckTimeoutMs = 30'000;
 
+    /// @brief .bat 字面量转义：% -> %%，并转为 Windows 分隔符
+    /// @param s 待转义内容
+    /// @return 转义结果
+    QString bat_literal(QString s) {
+        s.replace("%", "%%");
+        return QDir::toNativeSeparators(s);
+    }
+
+    /// @brief POSIX shell 单引号转义：' -> '\''
+    /// @param s 待转义内容
+    /// @return 转移结果
+    QString sh_quote(QString s) {
+        s.replace("'", "'\\''");
+        return "'" + s + "'";
+    }
+
+    /// @brief 从某个目录逐级向上寻找 *.app bundle，返回最外层 .app 的绝对路径
+    /// @param dir 目标目录
+    /// @return 最外层 .app 的绝对路径
+    QString find_app_bundle(QString dir) {
+        dir = QDir(dir).absolutePath();
+        while (!dir.isEmpty() && dir != "/") {
+            if (dir.endsWith(".app", Qt::CaseInsensitive))
+                return dir;
+            const int idx = dir.lastIndexOf('/');
+            if (idx <= 0) break;
+            dir = dir.left(idx);
+        }
+        return QString();
+    }
 } // namespace
 
 UpdateManager::UpdateManager(QObject* parent)
@@ -317,11 +347,9 @@ void UpdateManager::on_download_finished() {
 
     // 尾部残余数据写进同一句柄，随后统一 flush 并关闭，校验读到的是落盘后的完整文件
     const QByteArray tail = reply->readAll();
-    const bool wrote = download_file_ != nullptr
-        && download_file_->write(tail) == static_cast<qint64>(tail.size());
+    const bool wrote = download_file_ != nullptr && download_file_->write(tail) == static_cast<qint64>(tail.size());
     if (!wrote) {
-        current_error_ = "无法写入临时文件: "
-            + (download_file_ == nullptr ? QStringLiteral("句柄缺失") : download_file_->errorString());
+        current_error_ = "无法写入临时文件: " + (download_file_ == nullptr ? QStringLiteral("句柄缺失") : download_file_->errorString());
         close_download_file();
         emit download_finished(false, current_error_);
         return;
@@ -391,6 +419,7 @@ bool UpdateManager::verify_sha256(const QString& file_path, const QString& expec
 
 QString UpdateManager::generate_windows_script(const QString& installer_path) {
     const QString exe_path = QCoreApplication::applicationFilePath();
+    const QString app_dir = QCoreApplication::applicationDirPath();
     const QString script_path = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/dglab_update.bat";
     const QString fail_flag = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/update_failed.flag";
     const qint64 self_pid = QCoreApplication::applicationPid();
@@ -398,35 +427,49 @@ QString UpdateManager::generate_windows_script(const QString& installer_path) {
     QFile file(script_path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         current_error_ = "无法写入更新脚本: " + file.errorString();
-        return QString(); // 空串，调用方检查
+        return QString();
     }
     QTextStream out(&file);
 
     out << "@echo off\n"
         << "chcp 65001 >nul\n"
+        << "setlocal EnableExtensions\n"
         << "\n"
         << "set \"TARGET_PID=" << self_pid << "\"\n"
-        << "set \"INSTALLER=" << QDir::toNativeSeparators(installer_path) << "\"\n"
-        << "set \"EXE=" << QDir::toNativeSeparators(exe_path) << "\"\n"
-        << "set \"FLAG=" << QDir::toNativeSeparators(update_flag_path()) << "\"\n"
-        << "set \"FAIL_FLAG=" << QDir::toNativeSeparators(fail_flag) << "\"\n"
+        << "set \"INSTALLER=" << bat_literal(installer_path) << "\"\n"
+        << "set \"EXE=" << bat_literal(exe_path) << "\"\n"
+        << "set \"INSTDIR=" << bat_literal(app_dir) << "\"\n"
+        << "set \"FLAG=" << bat_literal(update_flag_path()) << "\"\n"
+        << "set \"FAIL_FLAG=" << bat_literal(fail_flag) << "\"\n"
         << "\n"
-        << "rem 等待旧进程退出（按 PID 精确轮询）\n"
         << ":wait_exit\n"
         << "set \"RUNNING=\"\n"
-        << "for /f \"tokens=2 delims=,\" %%a in (\'tasklist /FI \"PID eq %TARGET_PID%\" /FO CSV /NH 2^>nul\') do set \"RUNNING=%%~a\"\n"
+        << "for /f \"tokens=2 delims=,\" %%a in ('tasklist /FI \"PID eq %TARGET_PID%\" /FO CSV /NH 2^>nul') do set \"RUNNING=%%~a\"\n"
         << "if \"%RUNNING%\"==\"%TARGET_PID%\" (\n"
         << "    timeout /t 1 /nobreak >nul\n"
         << "    goto wait_exit\n"
         << ")\n"
         << "\n"
-        << "rem 静默安装（NSIS 覆盖旧文件）\n"
-        << "start /wait \"\" \"%INSTALLER%\" /S\n"
+        << "rem 用 PowerShell 调用 NSIS：\n"
+        << "rem  -ArgumentList 传单一字符串时原样下发，路径含 & | < > ^ 也\n"
+        << "rem  不会被 cmd 二次解释；\n"
+        << "rem  /D= 仍置于末尾不加引号，符合 NSIS 约定；\n"
+        << "rem  PowerShell 不可用时退回 cmd（此时仅普通路径可靠）。\n"
+        << "where powershell.exe >nul 2>&1\n"
+        << "if errorlevel 1 goto use_cmd\n"
+        << "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Start-Process -FilePath $env:INSTALLER -ArgumentList ('/S /D=' + $env:INSTDIR) -Wait\"\n"
+        << "goto after_install\n"
+        << ":use_cmd\n"
+        << "start /wait \"\" \"%INSTALLER%\" /S /D=%INSTDIR%\n"
+        << ":after_install\n"
         << "\n"
-        << "rem 启动新版本\n"
+        << "if not exist \"%EXE%\" (\n"
+        << "    echo update failed > \"%FAIL_FLAG%\"\n"
+        << "    goto cleanup\n"
+        << ")\n"
+        << "\n"
         << "start \"\" \"%EXE%\" --updated\n"
         << "\n"
-        << "rem 轮询等待健康标记（最多 20 秒）\n"
         << "set /a waited=0\n"
         << ":wait_flag\n"
         << "if exist \"%FLAG%\" goto flag_ok\n"
@@ -447,36 +490,82 @@ QString UpdateManager::generate_windows_script(const QString& installer_path) {
 }
 
 QString UpdateManager::generate_macos_script(const QString& dmg_path) {
-    QString app_path = QCoreApplication::applicationDirPath();
-    if (app_path.contains(".app/")) {
-        app_path = app_path.left(app_path.indexOf(".app/") + 4);
-    }
+    QString app_path = find_app_bundle(QCoreApplication::applicationDirPath());
+    if (app_path.isEmpty())
+        app_path = QCoreApplication::applicationDirPath();
+
     const QString script_path = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/dglab_update.sh";
     const qint64 self_pid = QCoreApplication::applicationPid();
 
     QFile file(script_path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         current_error_ = "无法写入更新脚本: " + file.errorString();
-        return QString(); // 空串，调用方检查
+        return QString();
     }
     QTextStream out(&file);
 
     out << "#!/bin/bash\n"
         << "set -euo pipefail\n"
         << "\n"
+        << "APP_PATH=" << sh_quote(app_path) << "\n"
+        << "DMG_PATH=" << sh_quote(dmg_path) << "\n"
+        << "FLAG=" << sh_quote(update_flag_path()) << "\n"
+        << "TARGET_PID=" << self_pid << "\n"
+        << "MOUNT_DIR=\"\"\n"
+        << "\n"
+        << "# 以 root 身份执行一段由多条命令构成的提权脚本。\n"
+        << "# 把所有操作合并到一次 osascript 调用中，密码框只弹一次。\n"
+        << "run_as_root() {\n"
+        << "    local body=\"$1\"\n"
+        << "    local priv\n"
+        << "    priv=$(mktemp /tmp/dglab_priv.XXXXXX)\n"
+        << "    {\n"
+        << "        echo '#!/bin/bash'\n"
+        << "        echo 'set -euo pipefail'\n"
+        << "        echo \"$body\"\n"
+        << "    } > \"$priv\"\n"
+        << "    chmod 755 \"$priv\"\n"
+        << "    osascript -e \"do shell script \\\"$priv\\\" with administrator privileges\"\n"
+        << "    local rc=$?\n"
+        << "    rm -f \"$priv\"\n"
+        << "    return $rc\n"
+        << "}\n"
+        << "\n"
+        << "# 优先普通权限，失败再用 root 重试；两种路径输出同一效果。\n"
+        << "privileged_replace() {\n"
+        << "    if rm -rf \"$APP_PATH\" 2>/dev/null && ditto \"$APP_SRC\" \"$APP_PATH\" 2>/dev/null; then\n"
+        << "        return 0\n"
+        << "    fi\n"
+        << "    local body\n"
+        << "    body=$(printf 'rm -rf %q\\nditto %q %q\\n' \"$APP_PATH\" \"$APP_SRC\" \"$APP_PATH\")\n"
+        << "    run_as_root \"$body\"\n"
+        << "}\n"
+        << "\n"
+        << "privileged_restore() {\n"
+        << "    if rm -rf \"$APP_PATH\" 2>/dev/null && mv \"$APP_PATH.bak\" \"$APP_PATH\" 2>/dev/null; then\n"
+        << "        return 0\n"
+        << "    fi\n"
+        << "    local body\n"
+        << "    body=$(printf 'rm -rf %q\\nmv %q %q\\n' \"$APP_PATH\" \"$APP_PATH.bak\" \"$APP_PATH\")\n"
+        << "    run_as_root \"$body\"\n"
+        << "}\n"
+        << "\n"
         << "rollback() {\n"
-        << "    rm -rf \"$APP_PATH\" 2>/dev/null\n"
-        << "    mv \"$APP_PATH.bak\" \"$APP_PATH\" 2>/dev/null\n"
-        << "    open \"$APP_PATH\" 2>/dev/null\n"
+        << "    trap - ERR\n"
+        << "    set +e\n"
+        << "    if [ -n \"$MOUNT_DIR\" ] && [ -d \"$MOUNT_DIR\" ]; then\n"
+        << "        hdiutil detach \"$MOUNT_DIR\" -quiet 2>/dev/null || true\n"
+        << "        rmdir \"$MOUNT_DIR\" 2>/dev/null || true\n"
+        << "    fi\n"
+        << "    if [ -d \"$APP_PATH.bak\" ]; then\n"
+        << "        privileged_restore 2>/dev/null || true\n"
+        << "    fi\n"
+        << "    open \"$APP_PATH\" 2>/dev/null || true\n"
+        << "    rm -f \"$0\" 2>/dev/null || true\n"
         << "    exit 1\n"
         << "}\n"
         << "trap rollback ERR\n"
-        << "TARGET_PID=" << self_pid << "\n"
-        << "APP_PATH=\"" << app_path << "\"\n"
-        << "DMG_PATH=\"" << dmg_path << "\"\n"
-        << "FLAG=\"" << update_flag_path() << "\"\n"
         << "\n"
-        << "# 等待旧进程退出（按 PID 精确轮询，30 秒兜底）\n"
         << "elapsed=0\n"
         << "while kill -0 \"$TARGET_PID\" 2>/dev/null; do\n"
         << "    sleep 1\n"
@@ -484,20 +573,30 @@ QString UpdateManager::generate_macos_script(const QString& dmg_path) {
         << "    if [ \"$elapsed\" -ge 30 ]; then break; fi\n"
         << "done\n"
         << "\n"
-        << "# 备份并替换\n"
-        << "mv \"$APP_PATH\" \"$APP_PATH.bak\"\n"
+        << "# 备份旧版本（若在只读目录，先普通权限 mv，失败由提权分支接管）\n"
+        << "if ! mv \"$APP_PATH\" \"$APP_PATH.bak\" 2>/dev/null; then\n"
+        << "    run_as_root \"$(printf 'mv %q %q\\n' \"$APP_PATH\" \"$APP_PATH.bak\")\"\n"
+        << "fi\n"
+        << "\n"
         << "MOUNT_DIR=$(mktemp -d /tmp/dglab_update.XXXXXX)\n"
-        << "if ! hdiutil attach \"$DMG_PATH\" -nobrowse -quiet -mountpoint \"$MOUNT_DIR\"; then\n"
+        << "hdiutil attach \"$DMG_PATH\" -nobrowse -quiet -mountpoint \"$MOUNT_DIR\"\n"
+        << "APP_SRC=\"\"\n"
+        << "for candidate in \"$MOUNT_DIR\"/*.app; do\n"
+        << "    if [ -d \"$candidate\" ]; then APP_SRC=\"$candidate\"; break; fi\n"
+        << "done\n"
+        << "if [ -z \"$APP_SRC\" ]; then\n"
+        << "    echo \"未在 DMG 中找到 .app\" >&2\n"
         << "    rollback\n"
         << "fi\n"
-        << "cp -R \"$MOUNT_DIR\"/*.app \"$APP_PATH\"\n"
+        << "\n"
+        << "privileged_replace\n"
         << "hdiutil detach \"$MOUNT_DIR\" -quiet\n"
         << "rmdir \"$MOUNT_DIR\"\n"
+        << "MOUNT_DIR=\"\"\n"
         << "\n"
-        << "# 启动新版本\n"
-        << "\"$APP_PATH/Contents/MacOS/DG-LAB-Client\" --updated &\n"
+        << "[ -d \"$APP_PATH\" ]\n"
+        << "open -n \"$APP_PATH\" --args --updated\n"
         << "\n"
-        << "# 轮询等待健康标记（最多 20 秒）\n"
         << "elapsed=0\n"
         << "while [ ! -f \"$FLAG\" ]; do\n"
         << "    sleep 1\n"
@@ -506,12 +605,11 @@ QString UpdateManager::generate_macos_script(const QString& dmg_path) {
         << "done\n"
         << "\n"
         << "if [ -f \"$FLAG\" ]; then\n"
-        << "    rm -rf \"$APP_PATH.bak\"\n"
+        << "    rm -rf \"$APP_PATH.bak\" 2>/dev/null || \\\n"
+        << "        run_as_root \"$(printf 'rm -rf %q\\n' \"$APP_PATH.bak\")\" || true\n"
         << "    rm -f \"$FLAG\"\n"
         << "else\n"
-        << "    rm -rf \"$APP_PATH\"\n"
-        << "    mv \"$APP_PATH.bak\" \"$APP_PATH\"\n"
-        << "    open \"$APP_PATH\"\n"
+        << "    rollback\n"
         << "fi\n"
         << "rm -f \"$0\"\n";
 
@@ -529,33 +627,75 @@ QString UpdateManager::generate_macos_script(const QString& dmg_path) {
 
 QString UpdateManager::generate_linux_script(const QString& appimage_path) {
     QString current_appimage = qEnvironmentVariable("APPIMAGE");
-    if (current_appimage.isEmpty()) current_appimage = QCoreApplication::applicationFilePath();
+    if (current_appimage.isEmpty())
+        current_appimage = QCoreApplication::applicationFilePath();
+
     const QString script_path = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/dglab_update.sh";
     const qint64 self_pid = QCoreApplication::applicationPid();
 
     QFile file(script_path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         current_error_ = "无法写入更新脚本: " + file.errorString();
-        return QString(); // 空串，调用方检查
+        return QString();
     }
     QTextStream out(&file);
 
     out << "#!/bin/bash\n"
         << "set -euo pipefail\n"
         << "\n"
+        << "CURRENT_APPIMAGE=" << sh_quote(current_appimage) << "\n"
+        << "NEW_APPIMAGE=" << sh_quote(appimage_path) << "\n"
+        << "FLAG=" << sh_quote(update_flag_path()) << "\n"
+        << "TARGET_PID=" << self_pid << "\n"
+        << "\n"
+        << "# 用 pkexec 以 root 身份执行一段命令。\n"
+        << "# 直接把命令字符串交给 bash -c，避免创建用户可写的临时脚本\n"
+        << "# （pkexec 会拒绝执行这种脚本）。多次命令合在一起来只弹一次\n"
+        << "# 图形化密码框。\n"
+        << "run_as_root() {\n"
+        << "    pkexec /bin/bash -c \"$1\"\n"
+        << "}\n"
+        << "\n"
+        << "privileged_replace() {\n"
+        << "    if mv \"$CURRENT_APPIMAGE\" \"$CURRENT_APPIMAGE.bak\" 2>/dev/null && \\\n"
+        << "       mv \"$NEW_APPIMAGE\" \"$CURRENT_APPIMAGE\" 2>/dev/null && \\\n"
+        << "       chmod +x \"$CURRENT_APPIMAGE\" 2>/dev/null; then\n"
+        << "        return 0\n"
+        << "    fi\n"
+        << "    local cmd\n"
+        << "    cmd=$(printf 'mv %q %q && mv %q %q && chmod +x %q' \\\n"
+        << "        \"$CURRENT_APPIMAGE\" \"$CURRENT_APPIMAGE.bak\" \\\n"
+        << "        \"$NEW_APPIMAGE\" \"$CURRENT_APPIMAGE\" \\\n"
+        << "        \"$CURRENT_APPIMAGE\")\n"
+        << "    run_as_root \"$cmd\"\n"
+        << "}\n"
+        << "\n"
+        << "privileged_restore() {\n"
+        << "    if rm -f \"$CURRENT_APPIMAGE\" 2>/dev/null && \\\n"
+        << "       mv \"$CURRENT_APPIMAGE.bak\" \"$CURRENT_APPIMAGE\" 2>/dev/null; then\n"
+        << "        chmod +x \"$CURRENT_APPIMAGE\" 2>/dev/null || true\n"
+        << "        return 0\n"
+        << "    fi\n"
+        << "    local cmd\n"
+        << "    cmd=$(printf 'rm -f %q && mv %q %q && chmod +x %q' \\\n"
+        << "        \"$CURRENT_APPIMAGE\" \\\n"
+        << "        \"$CURRENT_APPIMAGE.bak\" \"$CURRENT_APPIMAGE\" \\\n"
+        << "        \"$CURRENT_APPIMAGE\")\n"
+        << "    run_as_root \"$cmd\"\n"
+        << "}\n"
+        << "\n"
         << "rollback() {\n"
-        << "    rm -f \"$CURRENT_APPIMAGE\" 2>/dev/null\n"
-        << "    mv \"$CURRENT_APPIMAGE.bak\" \"$CURRENT_APPIMAGE\" 2>/dev/null\n"
-        << "    \"$CURRENT_APPIMAGE\" &\n"
+        << "    trap - ERR\n"
+        << "    set +e\n"
+        << "    if [ -f \"$CURRENT_APPIMAGE.bak\" ]; then\n"
+        << "        privileged_restore 2>/dev/null || true\n"
+        << "    fi\n"
+        << "    nohup \"$CURRENT_APPIMAGE\" >/dev/null 2>&1 &\n"
+        << "    rm -f \"$0\" 2>/dev/null\n"
         << "    exit 1\n"
         << "}\n"
         << "trap rollback ERR\n"
-        << "TARGET_PID=" << self_pid << "\n"
-        << "CURRENT_APPIMAGE=\"" << current_appimage << "\"\n"
-        << "NEW_APPIMAGE=\"" << appimage_path << "\"\n"
-        << "FLAG=\"" << update_flag_path() << "\"\n"
         << "\n"
-        << "# 等待旧进程退出（按 PID 精确轮询，30 秒兜底）\n"
         << "elapsed=0\n"
         << "while kill -0 \"$TARGET_PID\" 2>/dev/null; do\n"
         << "    sleep 1\n"
@@ -563,15 +703,10 @@ QString UpdateManager::generate_linux_script(const QString& appimage_path) {
         << "    if [ \"$elapsed\" -ge 30 ]; then break; fi\n"
         << "done\n"
         << "\n"
-        << "# 备份并替换\n"
-        << "mv \"$CURRENT_APPIMAGE\" \"$CURRENT_APPIMAGE.bak\"\n"
-        << "mv \"$NEW_APPIMAGE\" \"$CURRENT_APPIMAGE\"\n"
-        << "chmod +x \"$CURRENT_APPIMAGE\"\n"
+        << "privileged_replace\n"
+        << "[ -x \"$CURRENT_APPIMAGE\" ]\n"
+        << "nohup \"$CURRENT_APPIMAGE\" --updated >/dev/null 2>&1 &\n"
         << "\n"
-        << "# 启动新版本\n"
-        << "\"$CURRENT_APPIMAGE\" --updated &\n"
-        << "\n"
-        << "# 轮询等待健康标记（最多 20 秒）\n"
         << "elapsed=0\n"
         << "while [ ! -f \"$FLAG\" ]; do\n"
         << "    sleep 1\n"
@@ -580,12 +715,11 @@ QString UpdateManager::generate_linux_script(const QString& appimage_path) {
         << "done\n"
         << "\n"
         << "if [ -f \"$FLAG\" ]; then\n"
-        << "    rm -f \"$CURRENT_APPIMAGE.bak\"\n"
+        << "    rm -f \"$CURRENT_APPIMAGE.bak\" 2>/dev/null || \\\n"
+        << "        run_as_root \"$(printf 'rm -f %q' \"$CURRENT_APPIMAGE.bak\")\" || true\n"
         << "    rm -f \"$FLAG\"\n"
         << "else\n"
-        << "    rm -f \"$CURRENT_APPIMAGE\"\n"
-        << "    mv \"$CURRENT_APPIMAGE.bak\" \"$CURRENT_APPIMAGE\"\n"
-        << "    \"$CURRENT_APPIMAGE\" &\n"
+        << "    rollback\n"
         << "fi\n"
         << "rm -f \"$0\"\n";
 

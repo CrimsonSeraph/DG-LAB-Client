@@ -6,6 +6,19 @@
 
 > **注意**: 当前版本为 v2.6.0（版本号唯一来源为 `config/main.json` 的 `app.version`），正在逐步修复、完善功能。
 
+## [Unreleased]
+
+> **变动**: [v2.6.0...HEAD](https://github.com/CrimsonSeraph/DG-LAB-Client/compare/v2.6.0...HEAD)
+
+### Fixed
+
+- 修复各平台更新脚本的安装路径、回滚清理与启动问题：Windows 装回原目录并校验；macOS 正确识别最外层 `.app`、DMG 缺失回滚；Linux 校验可执行权限并避免 SIGHUP。
+- 修复更新失败后的残留与递归风险：清理 `.bak`、卸载临时挂载点、`rollback` 先关闭 `ERR` 陷阱。
+
+### Changed
+
+- 调整各平台安装/提权/启动实现：Windows 改用 PowerShell 调用 NSIS；macOS 普通权限优先 + `osascript`、`ditto`、`open -n`；Linux 使用 `pkexec`、`nohup`；统一 shell 转义。
+
 ## [v2.6.0] - 2026-11-23
 
 > **变动**: [v2.5.0...v2.6.0](https://github.com/CrimsonSeraph/DG-LAB-Client/compare/v2.5.0...v2.6.0)
