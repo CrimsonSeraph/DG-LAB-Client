@@ -1,35 +1,24 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/rule/RuleManager.h 迁入模块。
+// 接口单元只放声明，实现单元在 src/rule/RuleManager.cpp。
 
-#include "Rule.h"
-#include "RuleGraph.h"
+module;
 
-#include <nlohmann/json.hpp>
+#include "rule/DglabRuleHeaders.hpp"
 
-#include <QJsonObject>
-#include <QObject>
-#include <QString>
+export module Dglab.Rule:RuleManager;
 
-#include <map>
-#include <memory>
-#include <mutex>
-#include <optional>
-#include <set>
-#include <string>
-#include <unordered_map>
-#include <vector>
-
-// ConfigManager 已在模块 Dglab.Core 里：按硬规则先让 GMF 头集合就位，再 import 模块。
-// 本头文件只被 classic TU 与 rule 层的 .cpp 包含，不会被任何模块单元的 GMF include。
-#include "core/DglabCoreHeaders.hpp"
-
+// 分区单元对其它分区没有隐式可见性，用到的要显式 import
+import :Rule;
+import :RuleGraph;
+// ConfigManager 在 Dglab.Core 里，声明用 std::shared_ptr<ConfigManager> 持有配置管理器
 import Dglab.Core;
 
 // RuleManager - 规则管理器（单例）
 // 负责规则加载、启用判定、周期触发、规则间引用与级联计算
-class RuleManager : public QObject {
+export class RuleManager : public QObject {
     Q_OBJECT
 
 public:
@@ -405,4 +394,24 @@ private slots:
         int new_value);
 };
 
-#include "RuleManager_impl.hpp"
+// 模板成员实现（原 include/rule/RuleManager_impl.hpp）：模板必须在接口单元里可见
+/*
+ * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+
+
+
+// 模板方法实现
+
+export template<typename... Args>
+inline QJsonObject RuleManager::evaluate_command(const std::string& rule_name, Args... args) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = rules_.find(rule_name);
+    if (it == rules_.end()) {
+        throw std::runtime_error("规则不存在: " + rule_name);
+    }
+    std::vector<int> values = {args...};
+    return it->second.generate_command(values);
+}

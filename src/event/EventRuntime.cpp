@@ -10,7 +10,7 @@ module;
 #include "core/DglabCoreHeaders.hpp"
 #include "core/DebugLog_macros.hpp"
 #include "module/DglabModuleHeaders.hpp"
-#include "event/EventRuleBridge.hpp"
+#include "rule/DglabRuleHeaders.hpp"
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
 #include <QObject>
 #include <QtCore/qmetatype.h>
@@ -33,6 +33,7 @@ import :EventRuntime;
 import :EventEngine;
 import :EventMapping;
 import Dglab.Module;
+import Dglab.Rule;
 import Dglab.EventModel;
 
 namespace {
@@ -66,10 +67,9 @@ void EventRuntime::initialize() {
     connect(&modules, &ModuleManager::plugin_state_changed, this, &EventRuntime::reload);
 
     // 启用级联：规则层的依赖集合决定哪些事件在运行期视为启用（初始化拉取一次，此后随信号刷新）
-    // 规则层还没迁移，取数与订阅走 include/event/EventRuleBridge.hpp 的常规 TU 桥
-    cascade_events_ = to_event_set(rule_cascade_enabled_events());
-    subscribe_rule_cascade_changed(this, [this]() {
-        set_cascade_events(to_event_set(rule_cascade_enabled_events()));
+    cascade_events_ = to_event_set(RuleManager::instance().get_cascade_enabled_events());
+    connect(&RuleManager::instance(), &RuleManager::cascade_changed, this, [this]() {
+        set_cascade_events(to_event_set(RuleManager::instance().get_cascade_enabled_events()));
     });
 
     frame_timer_ = new QTimer(this);

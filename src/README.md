@@ -30,9 +30,9 @@ src/
 └── README.md # 本说明文件
 ```
 
-> 模块化迁移后，接口单元（`.cppm`）在 `modules/<层>/`，本目录下同名的 `.cpp` 是它们的实现单元（`module Dglab.<层>:<Name>;`）。当前已迁移 **core 全部 12 个分区**、**event 6 个分区**、**事件 schema 模块 `Dglab.EventModel`**、**module 4 个分区**（`modules/core/`、`modules/event/`、`modules/eventmodel/`、`modules/module/`）；其余层仍是一对一 `.h`（`include/`）+ `.cpp`（本目录）。
+> 模块化迁移后，接口单元（`.cppm`）在 `modules/<层>/`，本目录下同名的 `.cpp` 是它们的实现单元（`module Dglab.<层>:<Name>;`）。当前已迁移 **core 全部 12 个分区**、**event 6 个分区**、**事件 schema 模块 `Dglab.EventModel`**、**module 4 个分区**、**rule 3 个分区**（`modules/rule/`）（`modules/core/`、`modules/event/`、`modules/eventmodel/`、`modules/module/`）；其余层仍是一对一 `.h`（`include/`）+ `.cpp`（本目录）。
 >
-> event 层唯一的例外：`src/event/EventRuleBridge.cpp` 仍是常规 TU，是规则层取数桥（让 EventRuntime 的模块单元不必在 GMF 里 include 含 import 的 `RuleManager.h`），规则层迁移后应删除。`src/event/EventDefinition.cpp` 已改为 `Dglab.EventModel:EventDefinition` 的实现单元。
+> event 层没有例外了：阶段 6 删除了 `EventRuleBridge`，`EventRuntime.cpp` 直接 `import Dglab.Rule;`。规则层唯一的例外是 `src/rule/RuleExpression.cpp`——`<QJSEngine>` 进模块单元 GMF 会让 MSVC 崩 `error C1001`，所以表达式求值留在常规 TU。
 >
 > `ModuleValue` 是**永久桥接**：`src/module/ModuleValue.cpp` 保持常规 TU（`cmake/Plugins.cmake` 会把它编进每个插件），不迁进模块；`src/module/` 下其余 4 个 `.cpp` 已改为模块实现单元。
 

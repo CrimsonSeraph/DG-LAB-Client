@@ -1,17 +1,16 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/rule/Rule.h 迁入模块。
+// 接口单元只放声明，实现单元在 src/rule/Rule.cpp。
 
-#include <QJsonObject>
+module;
 
-#include <optional>
-#include <regex>
-#include <sstream>
-#include <stdexcept>
-#include <string>
-#include <vector>
+#include "rule/DglabRuleHeaders.hpp"
 
+export module Dglab.Rule:Rule;
+
+export {
 // 父级类型与父级结构
 enum class ParentType {
     NONE = 0,   ///< 无父级
@@ -172,3 +171,4 @@ private:
     /// @return 计算结果（已钳位）
     int evaluate_expression(const std::string& expr) const;
 };
+}

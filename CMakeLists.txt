@@ -188,15 +188,14 @@ set(CORE_UPDATE
 )
 
 # 规则引擎（rule）
+# 规则层：Rule / RuleGraph / RuleManager 已迁到模块 Dglab.Rule（见 CXX_MODULES 文件集）。
+# 这里只留门面头 RuleGraph.h（未迁移的 include/ui/RuleGraphBridge.h 仍在用）与 GMF 头集合。
 set(RULE
-	# 源文件
-	src/rule/Rule.cpp
-	src/rule/RuleManager.cpp
-	src/rule/RuleGraph.cpp
+	# 源文件（常规 TU：QJSEngine 求值不能进模块单元，见 include/rule/RuleExpression.hpp）
+	src/rule/RuleExpression.cpp
 	# 头文件
-	include/rule/Rule.h
-	include/rule/RuleManager.h
-	include/rule/RuleManager_impl.hpp
+	include/rule/DglabRuleHeaders.hpp
+	include/rule/RuleExpression.hpp
 	include/rule/RuleGraph.h
 )
 
@@ -217,14 +216,13 @@ set(MODULE
 # 这里只留「仍由常规 TU 编译」的源与还没搬进模块的头：
 #   EventDefinition.cpp —— 根分区的类型定义仍留在头里（全局模块），函数实现由常规 TU 编译
 #   EventRuleBridge.cpp —— 规则层取数桥，隔离含 import 的门面头，避免污染模块单元的 GMF
+# 事件层：源与实现单元都已在模块里（Dglab.Event / Dglab.EventModel），这里只留头集合与门面头。
+# EventRuleBridge 已在阶段 6 删除（EventRuntime 直接 import Dglab.Rule）。
 set(EVENT
-	# 源文件（EventDefinition 已改为模块实现单元，见 CXX_MODULES 文件集）
-	src/event/EventRuleBridge.cpp
 	# 头文件
 	include/event/DglabEventHeaders.hpp
 	include/event/DglabEventModelHeaders.hpp
 	include/event/EventMath.h
-	include/event/EventRuleBridge.hpp
 )
 
 # 蓝牙（ble）：扫描入口（CoyoteBleController）、郊狼 V3 / 负鼠 V1 输出驱动、
@@ -805,26 +803,32 @@ target_sources(dglab_modules
 			src/module/PluginMeta.cpp
 			src/module/DataListener.cpp
 			src/module/ModuleManager.cpp
+			modules/rule/Dglab.Rule.cppm
+			modules/rule/Rule.cppm
+			modules/rule/RuleGraph.cppm
+			modules/rule/RuleManager.cppm
+			src/rule/Rule.cpp
+			src/rule/RuleGraph.cpp
+			src/rule/RuleManager.cpp
 )
 # 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
 # Qt::Network 是 PUBLIC：UpdateManager 的声明里有 QNetworkAccessManager / QNetworkReply，
 # 门面头（= GMF 头集合）也包含它们，所有消费方都要有 Network 的包含路径；
 # Qt::Concurrent 只在实现单元用（<QtConcurrent>），保持 PRIVATE。
 target_link_libraries(dglab_modules PUBLIC Qt::Core Qt::Network nlohmann_json)
-target_link_libraries(dglab_modules PRIVATE Qt::Concurrent)
+# Qt::Qml 只在实现单元用：Rule.cpp 的 GMF 用 <QJSEngine> 求值规则表达式
+target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml)
 target_include_directories(dglab_modules
 	PUBLIC
 		# 模块单元的 GMF 用 #include "core/..." 引用共享头集合与宏头
 		${CMAKE_CURRENT_SOURCE_DIR}/include
 		# AppVersion.h：AppConfig / DefaultConfigs 的 GMF 要用（构建期由 config/main.json 生成）
 		${DGLAB_GENERATED_DIR}
-		# 过渡用（规则层 / 模块层 / 波形层尚未迁移，它们的头用裸文件名互相包含）：
-		#   include/rule   —— RuleManager.h / RuleGraph.h
-		#   include/module —— ModuleManager.h / Module.h / ModuleValue.h
-		#   include/plugin —— PluginHost.h / PluginMeta.h（ModuleManager.h 直接引裸名）
+		# 过渡用（模块层 / 波形层尚未迁移，它们的头用裸文件名互相包含）：
+		#   include/module —— ModuleValue.h（永久桥接）
+		#   include/plugin —— PluginHost.h 内部的裸 IPlugin.h
 		#   include/wave   —— WaveLibrary.h / Wave.h
 		#   third_party/miniz —— ModuleManager.cpp 的 GMF 用到 miniz.h（插件包解压）
-		${CMAKE_CURRENT_SOURCE_DIR}/include/rule
 		${CMAKE_CURRENT_SOURCE_DIR}/include/module
 		${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 		${CMAKE_CURRENT_SOURCE_DIR}/include/wave
@@ -838,6 +842,7 @@ dglab_add_module_moc(dglab_modules modules/core/UpdateManager.cppm moc_UpdateMan
 dglab_add_module_moc(dglab_modules modules/event/EventRuntime.cppm moc_EventRuntime.inc)
 dglab_add_module_moc(dglab_modules modules/module/ModuleManager.cppm moc_ModuleManager.inc)
 dglab_add_module_moc(dglab_modules modules/module/DataListener.cppm moc_DataListener.inc)
+dglab_add_module_moc(dglab_modules modules/rule/RuleManager.cppm moc_RuleManager.inc)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)

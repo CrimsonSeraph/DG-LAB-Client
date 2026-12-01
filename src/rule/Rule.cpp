@@ -1,17 +1,29 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "Rule.h"
+// Rule 分区的实现单元（模块 Dglab.Rule）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
+// 项目头、Qt 头与标准库头全部留在 GMF。
 
-#include "DebugLog.h"
+module;
 
-#include <QJSEngine>
+#include "rule/DglabRuleHeaders.hpp"
+// QJSEngine 求值单列在常规 TU（见 include/rule/RuleExpression.hpp 的说明）
+#include "rule/RuleExpression.hpp"
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
+
 #include <QJsonObject>
-
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <stdexcept>
+
+module Dglab.Rule:Rule;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import Dglab.Core;
+import :Rule;
 
 // 构造/析构（public）
 
@@ -271,17 +283,17 @@ std::string Rule::evaluate_value_pattern(const std::vector<std::optional<int>>& 
 }
 
 int Rule::evaluate_expression(const std::string& expr) const {
-    static thread_local QJSEngine engine;
-    QJSValue result = engine.evaluate(QString::fromStdString(expr));
-    if (result.isError()) {
+    bool evaluated = false;
+    std::string error;
+    int raw_value = evaluate_rule_expression(expr, evaluated, error);
+    if (!evaluated) {
         // 表达式按次求值，同一表达式的错误只上报一次，避免刷屏
         if (DebugLogUtil::should_log_once("rule-expression-error:" + expr)) {
             LOG_MODULE("Rule", "evaluate_expression", LOG_ERROR,
-                "表达式求值失败: " << expr << ", 错误: " << result.toString().toStdString());
+                "表达式求值失败: " << expr << ", 错误: " << error);
         }
         return 0;
     }
-    int raw_value = result.toInt();
 
     // 根据模式对结果进行范围钳位
     if (mode_ == 2) {
@@ -292,3 +304,4 @@ int Rule::evaluate_expression(const std::string& expr) const {
     }
     return raw_value;
 }
+

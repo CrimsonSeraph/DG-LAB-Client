@@ -9,6 +9,8 @@
 //   3) 事件侧运行期启用集合对映射 enabled 的覆盖。
 // 全部用例在临时目录内构造规则图与配置，不读写仓库里的 config/。
 
+#include "rule/DglabRuleHeaders.hpp"
+
 #include "core/DglabCoreHeaders.hpp"
 
 #include "module/DglabModuleHeaders.hpp"
@@ -16,10 +18,10 @@
 #include "event/DglabEventHeaders.hpp"
 
 import Dglab.Core;
+import Dglab.Rule;
 import Dglab.Module;
 import Dglab.Event;
 #include "RuleGraph.h"
-#include "RuleManager.h"
 
 #include <QCoreApplication>
 #include <QDir>

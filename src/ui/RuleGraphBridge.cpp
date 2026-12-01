@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 
+#include "rule/DglabRuleHeaders.hpp"
+import Dglab.Rule;
+
 #include "module/DglabModuleHeaders.hpp"
 import Dglab.Module;
 #include "RuleGraphBridge.h"
 
 #include "DebugLog.h"
 #include "DeviceController.h"
-#include "RuleManager.h"
 
 #include <QMap>
 #include <QVariantMap>

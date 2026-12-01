@@ -21,7 +21,7 @@
 
 ## C++20 模块
 
-源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 5：Core / Event / EventModel / Module 四个模块已迁移**（Core 12 个分区、Event 6 个、EventModel 1 个、Module 4 个；其中 UpdateManager、EventRuntime、ModuleManager、DataListener 是 Q_OBJECT 分区）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，其它层尚未开始；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
+源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 6：Core / Event / EventModel / Module / Rule 五个模块已迁移**（Core 12 个分区、Event 6 个、EventModel 1 个、Module 4 个、Rule 3 个；其中 UpdateManager、EventRuntime、ModuleManager、DataListener、RuleManager 是 Q_OBJECT 分区）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，其它层尚未开始；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
 
 - **模块扫描开关**: `CMakeLists.txt` 里 `set(CMAKE_CXX_SCAN_FOR_MODULES ON)`。打开后构建系统为每个模块单元先编出 **IFC**（Interface File Content，编译器侧的二进制接口单元），引用方再拿 IFC 而不是头文件编译；这正是 CMake 抬到 >= 3.28、编译器抬到 GCC >= 14 / Clang(AppleClang) >= 16 / MSVC >= 19.4 的原因。尚无 `.cppm` 时开关不改变任何产物。
 - **Qt / 第三方 / 系统头放在 global module fragment**: 它们都不是模块单元，一律写在 `.cppm` 的 `module;` global module fragment 里 `#include`，本仓库不提供 `import Qt6.Core` 或 `import std`。
@@ -138,6 +138,7 @@ Q_OBJECT 类进模块的接线已经在 `cmake/Modules.cmake` 里封成函数，
 | `error C2953` / `C2572`（头文件归属冲突） | moc 生成的 `.inc` 里 `#include` 的头没有先出现在 GMF 里，于是被“贴”到模块上 | GMF 先 include `<QObject> <QtCore/qmetatype.h> <QtCore/qtmochelpers.h> <QtCore/qxptype_traits.h> <memory>` |
 | `AutoMoc error: contains a "Q_OBJECT" macro, but does not include "X.moc"` | 目标级 `CMAKE_AUTOMOC` 扫到了接口单元 | `dglab_add_module_moc` 已对接口单元设 `SKIP_AUTOMOC`；手工接线时自行设置 |
 | `error C7684`（IFC 解析歧义）/ `C7621`（找不到分区） | 同一个 `.cpp` 既在 FILE_SET 里、又留在普通源分组里，被编两次 | 从 `CORE_*/UI_*` 等源码分组里删掉该 `.cpp`（`UpdateManager.cpp` 曾因此报错） |
+| `error C1001`（Internal compiler error，落在 `module/utilities.h`，位置指向实现单元 EOF） | GMF 里 include 了**模块不友好**的 Qt 头：实测 `<QJSEngine>`（Qt QML）会让 MSVC 19.52 在 IFC 收尾阶段崩溃；同理 `Q_DECLARE_METATYPE` 也会崩 `CL.exe` | 把用到该头的代码抽到**常规 TU**（普通头声明 + 常规 `.cpp` 实现），模块单元只调用普通函数——样板见 `include/rule/RuleExpression.hpp` + `src/rule/RuleExpression.cpp` |
 ## 插件（可选构建）
 
 插件（`plugins/` 下的动态库）与应用是两条独立的构建线：每个插件自带 `plugins/<插件>/CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS` 控制是否随应用一起构建，**默认 OFF**。OFF 时根本不进 `plugins/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的目录与安装包里没有 `module/`——插件版本由 [distribution.md](distribution.md) 的插件线单独发布。

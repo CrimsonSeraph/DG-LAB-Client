@@ -1,23 +1,40 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "RuleManager.h"
+// RuleManager 分区的实现单元（模块 Dglab.Rule）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
+// 项目头、Qt 头与标准库头全部留在 GMF。
 
+module;
+
+#include "rule/DglabRuleHeaders.hpp"
+#include "module/DglabModuleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
+
+// moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QObject>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+#include <memory>
 
 #include "module/DglabModuleHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Module;
-#include "DebugLog.h"
-
 #include <QJsonObject>
 #include <QRegularExpression>
-
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+
+module Dglab.Rule:RuleManager;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import Dglab.Core;
+import :RuleManager;
+import :Rule;
+import :RuleGraph;
+import Dglab.Module;
 
 namespace fs = std::filesystem;
 
@@ -1726,3 +1743,7 @@ void RuleManager::on_module_value_changed(const QString& module_name, const QStr
             QString::fromStdString(ch), value);
     }
 }
+
+// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+#include "moc_RuleManager.inc"
+

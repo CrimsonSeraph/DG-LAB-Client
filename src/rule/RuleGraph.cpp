@@ -1,28 +1,37 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "RuleGraph.h"
+// RuleGraph 分区的实现单元（模块 Dglab.Rule）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
+// 项目头、Qt 头与标准库头全部留在 GMF。
 
+module;
+
+#include "rule/DglabRuleHeaders.hpp"
+#include "module/DglabModuleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
 #include "module/DglabModuleHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Module;
-#include "DebugLog.h"
-#include "Rule.h"
-#include "RuleManager.h"
-
 #include <QDir>
 #include <QFile>
 #include <QList>
 #include <QSet>
 #include <QVector>
-
 #include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
+
+module Dglab.Rule:RuleGraph;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import Dglab.Core;
+import :RuleGraph;
+import :Rule;
+// RuleGraph 的实现要读 RuleManager 的规则表（原头文件层面是互相包含，现在只在实现层单向依赖）
+import :RuleManager;
+import Dglab.Module;
 
 namespace {
 
@@ -1176,3 +1185,4 @@ int RuleGraph::supersede_channel_edges(int keep_node_id, const QString& scope) {
     }
     return removed;
 }
+

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "rule/DglabRuleHeaders.hpp"
+
 #include "AppBridge.h"
 #include "core/DglabCoreHeaders.hpp"
 
@@ -20,7 +22,6 @@
 #include "ModuleBridge.h"
 #include "NoticeBridge.h"
 #include "RuleGraphBridge.h"
-#include "RuleManager.h"
 #include "ThemeManager.h"
 #include "TrayController.h"
 #include "UiConnector.h"
@@ -49,6 +50,7 @@
 
 // Console 已迁到模块 Dglab.Core（原来的控制台头文件已删除）
 import Dglab.Core;
+import Dglab.Rule;
 import Dglab.Module;
 import Dglab.Event;
 

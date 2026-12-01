@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `core/` | 核心基础设施 | 配置系统（AppConfig / ConfigManager / MultiConfigManager / 结构体 / 默认配置）、日志系统（DebugLog、Console、LogExporter）；模块 `Dglab.Core` 的 GMF 头集合与门面头也在这里 |
 | `event/` | 事件引擎 | 已迁到模块 `Dglab.Event` + `Dglab.EventModel`：只剩两份 GMF 头集合（`DglabEventHeaders.hpp`、`DglabEventModelHeaders.hpp`）、门面头 `EventMath.h`、规则层取数桥 `EventRuleBridge.hpp`；其余事件头（含 `EventDefinition.h`）全部删除 |
-| `rule/` | 规则引擎 | `Rule` / `RuleManager`（含模板实现）与规则图模型 `RuleGraph` |
+| `rule/` | 规则引擎 | 已迁到模块 `Dglab.Rule`：只剩 GMF 头集合 `DglabRuleHeaders.hpp`、门面头 `RuleGraph.h`、QJSEngine 求值桥 `RuleExpression.hpp`（常规 TU，不能进模块）；`Rule` / `RuleManager` 的头与 `RuleManager_impl.hpp` 已删除 |
 | `module/` | 数值模块 | 已迁到模块 `Dglab.Module`：只剩 GMF 头集合 `DglabModuleHeaders.hpp` 与**永久桥接** `ModuleValue.h`（普通头，随插件一起编译）；`Module` / `ModuleManager` / `DataListener` 的头已删除 |
 | `wave/` | 波形 | `Wave` 与 `WaveLibrary` |
 | `ble/` | 蓝牙 | `IOutputDevice`（输出设备接口）、`CoyoteBleController`（兼扫描入口）、`OpossumBleController` |
