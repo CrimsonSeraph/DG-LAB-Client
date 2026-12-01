@@ -3,7 +3,9 @@
 
 #include "LogBridge.h"
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 
 #include <QCoreApplication>
 #include <QDir>

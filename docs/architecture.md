@@ -52,13 +52,13 @@ DG-LAB-Client/
 
 ## 模块与分区
 
-**阶段 1：Core 的 Console / ProcessChecker / DebugLog 已迁移，其余仍在头文件。** 已迁移的分区由 `src/core/Dglab.Core.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其余 8 个 Core 分区和其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用 `DebugLog`。本节与 [module-graph.json](module-graph.json) 既是现状记录，也是后续阶段的目标。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
+**阶段 2：Core 的配置与日志已迁移**（AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、LogExporter，加上阶段 1 的 Console / ProcessChecker / DebugLog / DebugLogUtils，共 11 个分区），**UpdateManager 待阶段 3**（Q_OBJECT，需连同 moc 接线一起做）。已迁移的分区由 `src/core/Dglab.Core.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用 Core 的类型。本节与 [module-graph.json](module-graph.json) 既是现状记录，也是后续阶段的目标。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
 
 模块一层一个，层内一个类一个分区，接口单元按层汇总：
 
 | 模块 | 层目录 | 分区数 | 已迁移 | 分区 |
 | --- | --- | --- | --- | --- |
-| `Dglab.Core` | `src/core` | 12 | 4 | AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、Console\*、DebugLog\*、DebugLogUtils\*、LogExporter、ProcessChecker\*、UpdateManager |
+| `Dglab.Core` | `src/core` | 12 | 11 | AppConfig\*、AppConfigUtils\*、ConfigManager\*、MultiConfigManager\*、ConfigStructs\*、DefaultConfigs\*、Console\*、DebugLog\*、DebugLogUtils\*、LogExporter\*、ProcessChecker\*、UpdateManager |
 | `Dglab.Event` | `src/event` | 6 | 0 | EventDefinition、EventMapping、EventConflict、EventEngine、EventMath、EventRuntime |
 | `Dglab.Module` | `src/module` | 5 | 0 | ModuleValue、Module、ModuleManager、DataListener、PluginMeta |
 | `Dglab.Rule` | `src/rule` | 3 | 0 | Rule、RuleGraph、RuleManager |
@@ -68,7 +68,7 @@ DG-LAB-Client/
 | `Dglab.Net` | `src/net` | 2 | 0 | DglabRelayServer、IpSelector |
 | `Dglab.Ui` | `src/ui` | 15 | 0 | ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge |
 
-\* 为已迁移分区（`status = migrated`、`phase = 1`）：接口单元在 `src/core/DebugLog.cppm` 这一类文件里，实现单元是同名 `.cpp`，原来的 `include/core/*.h` 已删除（`DebugLog.h` 例外，见「桥接路径」）。其余分区的 `status` 仍是 `planned`。
+\* 为已迁移分区（`status = migrated`、`phase = 1|2`）：接口单元在 `src/core/DebugLog.cppm` 这一类文件里，实现单元是同名 `.cpp`，原来的 `include/core/*.h` 已删除（`DebugLog.h` 例外，见「桥接路径」）。其余分区的 `status` 仍是 `planned`。
 
 **文件布局规则**
 
@@ -108,6 +108,8 @@ DG-LAB-Client/
 6. **呈现**: `UiConnector` 按 `objectName` 把 QML 控件连到桥接对象，QML 自身不写信号处理器（画布类手势是登记在案的例外）。
 
 `main.cpp` 是组合根：它装配配置、日志、模块管理器、事件运行时、设备控制器与桥接对象，事件层因此不需要认识界面层。
+
+**规则系统的引导也在组合根**：`config.initialize()` 成功之后，由 `main.cpp` 紧跟着调用 `RuleManager::instance().init()` 与 `load_rule_file("rules.json")`。此前这段引导在 `AppConfig::initialize()` 里，等于让 Core 层认识 Rule 层；搬出来之后 `Dglab.Core` 没有任何指向 `Dglab.Rule` 的依赖（模块化迁移也要求这一点：Core 的分区单元不能 include 规则层的头）。
 
 ## 配置系统
 

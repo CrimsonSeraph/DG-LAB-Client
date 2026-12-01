@@ -3,7 +3,9 @@
 
 #include "DeviceController.h"
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "BleDeviceManager.h"
 #include "DebugLog.h"
 #include "DglabRelayServer.h"

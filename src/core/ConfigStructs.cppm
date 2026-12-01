@@ -1,19 +1,17 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/core/ConfigStructs.h 迁入模块；同名头文件已删除，模块单元只在这里出现。
 
-#include <nlohmann/json.hpp>
+module;
 
-#include <chrono>
-#include <map>
-#include <optional>
-#include <string>
-#include <vector>
+#include "core/DglabCoreHeaders.hpp"
+
+export module Dglab.Core:ConfigStructs;
 
 // ConfigTemplate - 通用配置模板结构体
 
-template<typename Tag>
+export template<typename Tag>
 struct ConfigTemplate {
     // 成员变量
     // 基础字段
@@ -80,7 +78,7 @@ struct ConfigTemplate {
 
 // MainConfig - 主配置结构体
 
-struct MainConfig {
+export struct MainConfig {
     // 成员变量
     std::string app_name_;
     std::string app_version_;
@@ -98,7 +96,7 @@ struct MainConfig {
 
 // SystemConfig - 系统配置结构体
 
-struct SystemConfig {
+export struct SystemConfig {
     // 成员变量
     int websocket_port_ = 9999;
 
@@ -110,7 +108,7 @@ struct SystemConfig {
 
 // UserConfig - 用户配置结构体
 
-struct UserConfig {
+export struct UserConfig {
     // 成员变量
     std::string theme_ = "light";
     int ui_font_size_ = 16;

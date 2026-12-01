@@ -3,7 +3,9 @@
 
 #include "TrayController.h"
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "DebugLog.h"
 
 #include <QAction>

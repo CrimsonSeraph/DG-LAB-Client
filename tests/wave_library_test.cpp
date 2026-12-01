@@ -6,7 +6,9 @@
 // 波形库回归测试：官方内置波形加载、V2/V3 双版本帧、存储 round-trip、旧格式兼容与非法帧拒绝
 // 全部用例在临时目录内构造，不触碰仓库 config/
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "Wave.h"
 #include "WaveLibrary.h"
 

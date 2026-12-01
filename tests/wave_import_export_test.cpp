@@ -7,7 +7,9 @@
 // 逐条容错（只有 raw / 只有 V3 / 非法帧 / 别名键）与缺帧标记。
 // 全部用例在临时目录内构造，不触碰仓库 config/
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "Wave.h"
 #include "WaveImportExport.h"
 #include "WaveLibrary.h"

@@ -7,7 +7,9 @@
 // 以及「注册 → 事件声明出现 → 断开注销 → 事件声明消失 → 再注册重新出现」的全链路。
 // 配置在临时目录内构造，不读写仓库里的 config/
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "BleDeviceManager.h"
 #include "DeviceValueBridge.h"
 #include "EventMapping.h"

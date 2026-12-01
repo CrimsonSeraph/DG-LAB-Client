@@ -3,24 +3,20 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-#pragma once
+// 本分区由原 include/core/AppConfig_utils.hpp 迁入模块；同名头文件已删除，模块单元只在这里出现。
 
-#include "ConfigManager.h"
-#include "ConfigStructs.h"
-#include "DebugLog.h"
+module;
 
-#include <nlohmann/json.hpp>
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
-#include <concepts>
-#include <functional>
-#include <map>
-#include <memory>
-#include <mutex>
-#include <optional>
-#include <string>
+export module Dglab.Core:AppConfigUtils;
+
+import :ConfigManager;
+import :DebugLog;
 
 // ConfigValue - 简单类型配置包装器
-template<typename T>
+export template<typename T>
 class ConfigValue {
 public:
     ConfigValue() = default;
@@ -141,14 +137,14 @@ private:
 };
 
 // ConfigObject - 复杂类型配置包装器
-template<typename T>
+export template<typename T>
 concept ConfigSerializable = requires(T t, nlohmann::json& j) {
     { T::to_json(j, t) } -> std::same_as<void>;
     { T::from_json(j, t) } -> std::same_as<void>;
     { t.validate() } -> std::same_as<bool>;
 };
 
-template<ConfigSerializable T>
+export template<ConfigSerializable T>
 class ConfigObject {
 public:
     ConfigObject() = default;
@@ -281,31 +277,16 @@ private:
 };
 
 // 自动注册字段（宏辅助）
-template<typename T>
+export template<typename T>
 struct FieldMap {
     static_assert(!std::is_same_v<T, T>, "FieldMap 未针对此类型进行专门化");
 };
 
-#define BEGIN_FIELD_MAP(Class) \
-    template<>                 \
-    struct FieldMap<Class> {   \
-        using T = Class;       \
-        static void set(T& obj, const std::string& name, const nlohmann::json& val) {
-
-#define FIELD(Class, Type, Name)    \
-    if (name == #Name) {            \
-        obj.Name = val.get<Type>(); \
-        return;                     \
-    }
-
-#define END_FIELD_MAP()                                 \
-    throw std::runtime_error("Unknown field: " + name); \
-    }                                                   \
-    }                                                   \
-    ;
+// BEGIN_FIELD_MAP / FIELD / END_FIELD_MAP 已迁到 include/core/AppConfig_macros.hpp：
+// 宏不随模块导出，使用方在自己的 GMF 里 include 那一份头文件
 
 // 配置构建器
-template<typename T>
+export template<typename T>
 class ConfigBuilder {
 public:
     ConfigBuilder() = default;
@@ -333,7 +314,7 @@ private:
 };
 
 // 配置验证器
-template<typename T>
+export template<typename T>
 class ConfigValidator {
 public:
     using ValidatorFunc = std::function<bool(const T&)>;
@@ -359,7 +340,7 @@ private:
 };
 
 // 配置监听器接口
-template<typename T>
+export template<typename T>
 class ConfigListener {
 public:
     virtual ~ConfigListener() = default;
@@ -369,7 +350,7 @@ public:
 };
 
 // 配置更新器（批量更新）
-template<typename T>
+export template<typename T>
 class ConfigUpdater {
 public:
     void add_update(const std::string& key_path, const T& value) {

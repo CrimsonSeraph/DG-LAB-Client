@@ -3,7 +3,9 @@
 
 #include "DeviceValueBridge.h"
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "CivetBleController.h"
 #include "DebugLog.h"
 #include "EventRuntime.h"

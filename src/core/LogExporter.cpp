@@ -1,17 +1,29 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "LogExporter.h"
+// LogExporter 分区的实现单元。模块声明之后不再出现 #include：
+// 项目头与 Qt / 标准库头全部留在 GMF。
 
-#include "AppConfig.h"
+module;
+
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QMap>
 #include <QRegularExpression>
-
 #include <algorithm>
+
+module Dglab.Core:LogExporter;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+import :LogExporter;
+import :AppConfig;
+import :AppConfigUtils;
+import :ConfigStructs;
+import :DebugLog;
 
 namespace {
 // 解析日志行中的级别标签并按过滤条件判断是否导出（手动导出逐行过滤用）

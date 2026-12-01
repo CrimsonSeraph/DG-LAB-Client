@@ -7,7 +7,9 @@
 // 以及内置事件声明进入 EventRuntime 的最小链路（注册 → 载入 → 数值变化触发）
 // 配置与通道上限在临时目录内构造，不读写仓库里的 config/
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "CoyoteBleController.h"
 #include "DeviceValueBridge.h"
 #include "EventMapping.h"

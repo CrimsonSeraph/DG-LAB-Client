@@ -163,31 +163,16 @@ set(ENTRY_SOURCES
 # 核心基础设施（core）
 
 # 配置系统
-set(CORE_CONFIG
-	# 源文件
-	src/core/AppConfig.cpp
-	src/core/ConfigManager.cpp
-	src/core/MultiConfigManager.cpp
-	src/core/ConfigStructs.cpp
-	src/core/DefaultConfigs.cpp
-	# 头文件
-	include/core/AppConfig.h
-	include/core/AppConfig_impl.hpp
-	include/core/AppConfig_utils.hpp
-	include/core/ConfigManager.h
-	include/core/ConfigManager_impl.hpp
-	include/core/MultiConfigManager.h
-	include/core/MultiConfigManager_impl.hpp
-	include/core/ConfigStructs.h
-	include/core/DefaultConfigs.h
-)
+# 配置系统：AppConfig / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs
+# 已整体迁到模块 Dglab.Core（见下方 dglab_modules），不再有独立源码组
 
 # 日志系统
+# 日志：DebugLog / LogExporter 已迁到模块 Dglab.Core（见下方 dglab_modules），这里只留桥接头
 set(CORE_LOG
-	# 源文件（DebugLog / Console 已迁到模块 Dglab.Core，见下方 dglab_modules）
-	src/core/LogExporter.cpp
-	# 头文件：DebugLog.h 只剩下门面头（import Dglab.Core + LOG_MODULE 宏）
+	include/core/DglabCoreHeaders.hpp
+	include/core/DebugLog_macros.hpp
 	include/core/DebugLog.h
+	include/core/AppConfig_macros.hpp
 	include/core/LogExporter.h
 )
 
@@ -377,7 +362,6 @@ set(CONFIGS
 # 汇总
 set(PROJECT_SOURCES
 	${ENTRY_SOURCES}
-	${CORE_CONFIG}
 	${CORE_LOG}
 	${CORE_UPDATE}
 	${RULE}
@@ -768,7 +752,7 @@ target_include_directories(${PROJECT_NAME}
 		${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
 )
 
-# C++20 模块库：core 层第一批分区（Console / ProcessChecker / DebugLog / DebugLogUtils）
+# C++20 模块库：Dglab.Core 的全部已迁移分区（配置 / 日志 / 工具类，清单见 docs/module-graph.json）
 # 所有模块单元——接口 .cppm 与实现 .cpp——必须写进同一个 FILE_SET CXX_MODULES：
 # 实现单元留在普通源列表会被当成普通 TU，MSVC 直接报 error C7620
 add_library(dglab_modules STATIC)
@@ -785,13 +769,30 @@ target_sources(dglab_modules
 			src/core/DebugLog.cpp
 			src/core/DebugLogUtils.cppm
 			src/core/DebugLogUtils.cpp
+			src/core/AppConfig.cppm
+			src/core/AppConfig.cpp
+			src/core/AppConfigUtils.cppm
+			src/core/ConfigManager.cppm
+			src/core/ConfigManager.cpp
+			src/core/MultiConfigManager.cppm
+			src/core/MultiConfigManager.cpp
+			src/core/ConfigStructs.cppm
+			src/core/ConfigStructs.cpp
+			src/core/DefaultConfigs.cppm
+			src/core/DefaultConfigs.cpp
+			src/core/LogExporter.cppm
+			src/core/LogExporter.cpp
 )
-# 分区接口在 GMF 里 include Qt 头并暴露 QString / QFile，消费方链接时需要 Qt::Core
-target_link_libraries(dglab_modules PUBLIC Qt::Core)
+# 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
+target_link_libraries(dglab_modules PUBLIC Qt::Core nlohmann_json)
 target_include_directories(dglab_modules
 	PUBLIC
 		# 模块单元的 GMF 用 #include "core/..." 引用共享头集合与宏头
 		${CMAKE_CURRENT_SOURCE_DIR}/include
+		# AppVersion.h：AppConfig / DefaultConfigs 的 GMF 要用（构建期由 config/main.json 生成）
+		${DGLAB_GENERATED_DIR}
+		# 过渡用：AppConfig.cpp 的 GMF 还要 include RuleManager.h（规则系统尚未迁移）
+		${CMAKE_CURRENT_SOURCE_DIR}/include/rule
 		# 后续 moc 生成的 .inc 落在构建目录：接口单元与实现单元都要能找到（本阶段尚无 moc 接线）
 		${CMAKE_CURRENT_BINARY_DIR}
 )
@@ -881,7 +882,6 @@ if(DGLAB_BUILD_TESTS)
 		${MODULE}
 		${EVENT}
 		${WAVE}
-		${CORE_CONFIG}
 		${CORE_LOG}
 	)
 	target_link_libraries(rule_graph_eval_test
@@ -915,7 +915,6 @@ if(DGLAB_BUILD_TESTS)
 		${MODULE}
 		${EVENT}
 		${WAVE}
-		${CORE_CONFIG}
 		${CORE_LOG}
 	)
 	target_link_libraries(event_engine_module_test
@@ -1024,7 +1023,6 @@ if(DGLAB_BUILD_TESTS)
 		${MODULE}
 		${EVENT}
 		${WAVE}
-		${CORE_CONFIG}
 		${CORE_LOG}
 	)
 	target_link_libraries(paw_device_test
@@ -1076,7 +1074,6 @@ if(DGLAB_BUILD_TESTS)
 		${MODULE}
 		${EVENT}
 		${WAVE}
-		${CORE_CONFIG}
 		${CORE_LOG}
 	)
 	target_link_libraries(civet_device_test
@@ -1128,7 +1125,6 @@ if(DGLAB_BUILD_TESTS)
 		${MODULE}
 		${EVENT}
 		${WAVE}
-		${CORE_CONFIG}
 		${CORE_LOG}
 	)
 	target_link_libraries(input_link_test
@@ -1177,7 +1173,6 @@ if(DGLAB_BUILD_TESTS)
 		${MODULE}
 		${EVENT}
 		${WAVE}
-		${CORE_CONFIG}
 		${CORE_LOG}
 	)
 	target_link_libraries(model_recognition_test
@@ -1216,7 +1211,6 @@ if(DGLAB_BUILD_TESTS)
 		${RULE}
 		${MODULE}
 		${EVENT}
-		${CORE_CONFIG}
 		${CORE_LOG}
 		DGLABClient.qrc
 	)
@@ -1252,7 +1246,6 @@ if(DGLAB_BUILD_TESTS)
 		${RULE}
 		${MODULE}
 		${EVENT}
-		${CORE_CONFIG}
 		${CORE_LOG}
 		DGLABClient.qrc
 	)
@@ -1288,7 +1281,6 @@ if(DGLAB_BUILD_TESTS)
 		${RULE}
 		${MODULE}
 		${EVENT}
-		${CORE_CONFIG}
 		${CORE_LOG}
 		DGLABClient.qrc
 	)
@@ -1325,7 +1317,6 @@ if(DGLAB_BUILD_TESTS)
 		${RULE}
 		${MODULE}
 		${EVENT}
-		${CORE_CONFIG}
 		${CORE_LOG}
 		DGLABClient.qrc
 	)
@@ -1362,7 +1353,6 @@ if(DGLAB_BUILD_TESTS)
 		${MODULE}
 		${EVENT}
 		${WAVE}
-		${CORE_CONFIG}
 		${CORE_LOG}
 	)
 	target_link_libraries(config_reload_test

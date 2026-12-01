@@ -5,7 +5,14 @@
 // 消费方 import Dglab.Core; 即可拿到本层已迁移的全部分区。
 export module Dglab.Core;
 
+export import :AppConfig;
+export import :AppConfigUtils;
+export import :ConfigManager;
+export import :ConfigStructs;
 export import :Console;
-export import :ProcessChecker;
 export import :DebugLog;
 export import :DebugLogUtils;
+export import :DefaultConfigs;
+export import :LogExporter;
+export import :MultiConfigManager;
+export import :ProcessChecker;

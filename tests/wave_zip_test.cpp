@@ -8,7 +8,9 @@
 // 以及 store 与 deflate 两种压缩方式的读取。
 // 全部用例在临时目录内构造，不触碰仓库 config/
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "Wave.h"
 #include "WaveImportExport.h"
 #include "WaveLibrary.h"

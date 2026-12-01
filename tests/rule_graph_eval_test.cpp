@@ -9,7 +9,9 @@
 //   3) 事件侧运行期启用集合对映射 enabled 的覆盖。
 // 全部用例在临时目录内构造规则图与配置，不读写仓库里的 config/。
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "EventMapping.h"
 #include "EventRuntime.h"
 #include "ModuleManager.h"

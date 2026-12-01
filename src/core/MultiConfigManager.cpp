@@ -1,9 +1,13 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "MultiConfigManager.h"
+// MultiConfigManager 分区的实现单元。模块声明之后不再出现 #include：
+// 项目头与 Qt / 标准库头全部留在 GMF。
 
-#include "DebugLog.h"
+module;
+
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -11,8 +15,14 @@
 #include <map>
 #include <set>
 #include <sstream>
-
 #include <sys/stat.h>
+
+module Dglab.Core:MultiConfigManager;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+import :MultiConfigManager;
+import :ConfigManager;
+import :DebugLog;
 
 namespace fs = std::filesystem;
 

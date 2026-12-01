@@ -3,7 +3,9 @@
 
 #include "ModuleManager.h"
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "DataListener.h"
 #include "DebugLog.h"
 #include "IPlugin.h"

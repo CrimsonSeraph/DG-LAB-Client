@@ -6,7 +6,9 @@
 // 事件引擎模块移除的回归测试：注册模块并触发 → remove_module → 再发生数值变化不触发、无残留声明
 // 通道上限在临时目录内构造，不读写仓库里的 config/
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "EventEngine.h"
 #include "EventMapping.h"
 #include "ModuleManager.h"

@@ -35,16 +35,14 @@ include/
 
 | 文件 | 描述 |
 | --- | --- |
-| `AppConfig.h` / `AppConfig_impl.hpp` / `AppConfig_utils.hpp` | 配置主类与模板方法、`ConfigValue<T>` / `ConfigObject<T>` 包装 |
-| `ConfigManager.h` / `ConfigManager_impl.hpp` | 单文件配置读写与变更通知 |
-| `MultiConfigManager.h` / `MultiConfigManager_impl.hpp` | 多配置文件优先级合并与热重载 |
-| `ConfigStructs.h` | `MainConfig` / `SystemConfig` / `UserConfig` |
-| `DefaultConfigs.h` | 默认配置提供 |
 | `DglabCoreHeaders.hpp` | `Dglab.Core` 的 GMF 头集合唯一来源：任何 import `Dglab.Core` 的编译单元都要先 include 它（见 [../docs/architecture.md](../docs/architecture.md)「模块与分区」） |
 | `DebugLog_macros.hpp` | `LOG_MODULE(...)` 的唯一出处（不含任何 include，模块单元的 GMF 与门面头都 include 它） |
 | `DebugLog.h` | 门面头：`import Dglab.Core` + `LOG_MODULE` 宏（`DebugLog` / `LogSink` / `DebugLogUtil` 已迁到模块 `Dglab.Core`；调试控制台、进程检查与日志工具三个头文件随之删除，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」） |
-| `LogExporter.h` | 自动/手动日志导出设置与导出、清理 |
-| `UpdateManager.h` | 自动更新：清单拉取、版本比较、平台包选择、SHA256 校验、更新脚本生成与执行 |
+| `AppConfig_macros.hpp` | `BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 的唯一出处（零 include，宏不随模块导出） |
+| `LogExporter.h` | 门面头：`LogExporter` 已迁到模块 `Dglab.Core`，这里只留 `import Dglab.Core;`（被未迁移的 `include/ui/LogBridge.h` 包含） |
+| `UpdateManager.h` | 自动更新：清单拉取、版本比较、平台包选择、SHA256 校验、更新脚本生成与执行（迁移留到阶段 3） |
+
+> 其余 core 头（AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / Console / ProcessChecker / DebugLog_utils）已随迁移删除，声明与模板实现都在模块 `src/core/*.cppm` 里，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」。
 
 ## 二、rule/
 

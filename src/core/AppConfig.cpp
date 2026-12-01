@@ -1,18 +1,17 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "AppConfig.h"
+// AppConfig 分区的实现单元。模块声明之后不再出现 #include：
+// 项目头与 Qt / 标准库头全部留在 GMF。
+
+module;
+
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
 #include "AppVersion.h"
-#include "ConfigManager.h"
-#include "DebugLog.h"
-#include "DefaultConfigs.h"
-#include "MultiConfigManager.h"
-#include "RuleManager.h"
-
 #include <QCoreApplication>
 #include <QObject>
-
 #include <algorithm>
 #include <atomic>
 #include <filesystem>
@@ -20,6 +19,17 @@
 #include <mutex>
 #include <sstream>
 #include <thread>
+
+module Dglab.Core:AppConfig;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+import :AppConfig;
+import :AppConfigUtils;
+import :ConfigStructs;
+import :ConfigManager;
+import :MultiConfigManager;
+import :DefaultConfigs;
+import :DebugLog;
 
 namespace fs = std::filesystem;
 
@@ -149,15 +159,7 @@ bool AppConfig::initialize(const std::string& config_dir) {
         }
     }
 
-    LOG_MODULE("AppConfig", "initialize", LOG_DEBUG, "规则系统开始初始化");
-    try {
-        RuleManager::instance().init();
-        RuleManager::instance().load_rule_file("rules.json");
-        LOG_MODULE("AppConfig", "initialize", LOG_INFO, "规则系统初始化完成");
-    }
-    catch (const std::exception& e) {
-        LOG_MODULE("AppConfig", "initialize", LOG_ERROR, "规则系统初始化失败: " << e.what());
-    }
+    // 规则系统由组合根（main.cpp）引导：Core 层不依赖 Rule 层，见 docs/architecture.md
     return true;
 }
 

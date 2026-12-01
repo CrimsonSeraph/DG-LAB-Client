@@ -3,7 +3,9 @@
 
 #include "HomeBridge.h"
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "DebugLog.h"
 #include "DeviceController.h"
 #include "ModuleManager.h"

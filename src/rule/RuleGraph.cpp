@@ -3,7 +3,9 @@
 
 #include "RuleGraph.h"
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "DebugLog.h"
 #include "ModuleManager.h"
 #include "Rule.h"

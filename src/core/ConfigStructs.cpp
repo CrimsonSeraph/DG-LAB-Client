@@ -1,12 +1,20 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "ConfigStructs.h"
+// ConfigStructs 分区的实现单元。模块声明之后不再出现 #include：
+// 项目头与 Qt / 标准库头全部留在 GMF。
 
-#include "DebugLog.h"
+module;
+
+#include "core/DglabCoreHeaders.hpp"
 
 #include <nlohmann/json.hpp>
 #include <string>
+
+module Dglab.Core:ConfigStructs;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+import :ConfigStructs;
 
 // MainConfig 方法实现
 

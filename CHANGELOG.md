@@ -20,6 +20,7 @@
 - 调整各平台安装/提权/启动实现：Windows 改用 PowerShell 调用 NSIS；macOS 普通权限优先 + `osascript`、`ditto`、`open -n`；Linux 使用 `pkexec`、`nohup`；统一 shell 转义。
 - 构建：引入 C++20 模块化迁移的构建门槛与文档骨架（CMake >= 3.28、模块扫描开关 `CMAKE_CXX_SCAN_FOR_MODULES`、编译器门槛提升至 GCC 14 / Clang 16 / MSVC 19.4、模块图文档 [docs/module-graph.json](docs/module-graph.json)）。阶段 0 只落门槛与文档，源码尚未迁移。
 - 构建：core 层第一批分区迁入 C++20 模块 `Dglab.Core`（Console / ProcessChecker / DebugLog / DebugLogUtils）——新增静态库 `dglab_modules` 承载 `FILE_SET CXX_MODULES`，删除 `include/core/Console.h`、`include/core/ProcessChecker.h`、`include/core/DebugLog_utils.hpp`，`include/core/DebugLog.h` 降级为门面头（`import Dglab.Core` + 原样的 `LOG_MODULE` 宏），因此 44 个未迁移的头/源文件一行都不用改。
+- 构建：core 层的配置与日志迁入 C++20 模块 `Dglab.Core`（AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、LogExporter）——`dglab_modules` 承载 11 个分区，9 个头文件删除（`LogExporter.h` 降级为门面头），字段映射宏搬进 `include/core/AppConfig_macros.hpp`，29 个消费文件由 `#include` 改为 `import Dglab.Core;`。规则引导（`RuleManager` 初始化）从 `AppConfig::initialize()` 搬到 `main.cpp` 组合根，`Dglab.Core` 不再依赖规则层。
 - 构建：插件改为独立构建单元——每个插件自带 `module/<插件>/CMakeLists.txt`，根脚本用 `DGLAB_BUILD_PLUGINS`（默认 OFF）扫描 `module/*/CMakeLists.txt` 加入；app 安装包与压缩包因此不再含插件，三个 app 工作流改为反向断言「安装目录与包内没有 `module/`」，插件发布工作流显式打开该开关。
 
 ## [v2.6.0] - 2026-11-23

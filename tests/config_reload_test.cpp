@@ -10,8 +10,9 @@
 // 以及运行期动态创建的 app.devices.<MAC> 子树连续写入与外部整份覆盖后仍完整
 // 全部用例在临时目录内构造，不触碰仓库 config/
 
-#include "AppConfig.h"
-#include "ConfigManager.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 
 #include <QCoreApplication>
 #include <QDir>

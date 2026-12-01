@@ -3,7 +3,9 @@
 
 #include "WaveLibrary.h"
 
-#include "AppConfig.h"
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 #include "DebugLog.h"
 #include "TagCatalog.h"
 #include "TagRule.h"

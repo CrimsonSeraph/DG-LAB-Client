@@ -21,8 +21,11 @@
 #include <unordered_map>
 #include <vector>
 
-class ConfigManager;
-class AppConfig;
+// ConfigManager 已在模块 Dglab.Core 里：按硬规则先让 GMF 头集合就位，再 import 模块。
+// 本头文件只被 classic TU 与 rule 层的 .cpp 包含，不会被任何模块单元的 GMF include。
+#include "core/DglabCoreHeaders.hpp"
+
+import Dglab.Core;
 
 // RuleManager - 规则管理器（单例）
 // 负责规则加载、启用判定、周期触发、规则间引用与级联计算

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "phase-1-core-leaves",
+  "status": "phase-2-core-config",
   "conventions": {
     "naming": "一个层一个模块，命名 Dglab.<Layer>（源目录 src/<layer>）",
     "interfaceUnit": "src/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
@@ -144,64 +144,56 @@
           "name": "AppConfig",
           "interface": "src/core/AppConfig.cppm",
           "implementation": "src/core/AppConfig.cpp",
-          "legacy": [
-            "include/core/AppConfig.h",
-            "include/core/AppConfig_impl.hpp"
-          ],
+          "legacy": [],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 2
         },
         {
           "name": "AppConfigUtils",
           "interface": "src/core/AppConfigUtils.cppm",
           "implementation": null,
-          "legacy": [
-            "include/core/AppConfig_utils.hpp"
-          ],
+          "legacy": [],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 2,
+          "note": "纯模板/内联设施（ConfigValue / ConfigObject / FieldMap / ConfigBuilder …），没有实现单元"
         },
         {
           "name": "ConfigManager",
           "interface": "src/core/ConfigManager.cppm",
           "implementation": "src/core/ConfigManager.cpp",
-          "legacy": [
-            "include/core/ConfigManager.h",
-            "include/core/ConfigManager_impl.hpp"
-          ],
+          "legacy": [],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 2
         },
         {
           "name": "MultiConfigManager",
           "interface": "src/core/MultiConfigManager.cppm",
           "implementation": "src/core/MultiConfigManager.cpp",
-          "legacy": [
-            "include/core/MultiConfigManager.h",
-            "include/core/MultiConfigManager_impl.hpp"
-          ],
+          "legacy": [],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 2
         },
         {
           "name": "ConfigStructs",
           "interface": "src/core/ConfigStructs.cppm",
           "implementation": "src/core/ConfigStructs.cpp",
-          "legacy": [
-            "include/core/ConfigStructs.h"
-          ],
+          "legacy": [],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 2
         },
         {
           "name": "DefaultConfigs",
           "interface": "src/core/DefaultConfigs.cppm",
           "implementation": "src/core/DefaultConfigs.cpp",
-          "legacy": [
-            "include/core/DefaultConfigs.h"
-          ],
+          "legacy": [],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 2
         },
         {
           "name": "Console",
@@ -242,7 +234,9 @@
             "include/core/LogExporter.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 2,
+          "note": "LogExporter.h 降级为门面头（未迁移的 include/ui/LogBridge.h 仍 include 它），阶段 10 清除"
         },
         {
           "name": "ProcessChecker",
@@ -861,6 +855,8 @@
     "门面头（#include 里写 import）是本仓库对未迁移头的临时桥接，阶段 10 清除",
     "MSVC 约束二：接口单元里的 thread_local 会被实例化进每个 import 方 TU，而 MSVC 不拉入 __tlregdtor，链接期 LNK2001；带线程局部状态的辅助函数改到实现单元定义",
     "硬规则（MSVC）：任何 import Dglab.Core 的编译单元（含 Dglab.Core 自己的实现单元、含其它模块的单元）都必须先 include 该模块的 GMF 头集合 include/core/DglabCoreHeaders.hpp 再 import，否则同一头在 import 之后被文本包含会报 QTextStream / QCborTag / std::_Stop_callback_base 之类重定义",
-    "GMF 头集合只有一份（include/core/DglabCoreHeaders.hpp），新增分区要用的头加到这一份，不要另抄；LOG_MODULE 只在 include/core/DebugLog_macros.hpp 定义一次，模块单元在 GMF 里 include 它、禁止手工展开宏体"
+    "GMF 头集合只有一份（include/core/DglabCoreHeaders.hpp），新增分区要用的头加到这一份，不要另抄；LOG_MODULE 只在 include/core/DebugLog_macros.hpp 定义一次，模块单元在 GMF 里 include 它、禁止手工展开宏体",
+    "阶段 2 解耦：规则引导（RuleManager::instance().init() + load_rule_file）从 AppConfig::initialize 搬到 main.cpp 组合根，Dglab.Core 不再有任何指向 Dglab.Rule 的依赖；include/rule/RuleManager.h 的 ConfigManager 前置声明改为门面式（include 本模块 GMF 头集合 + import Dglab.Core），否则会与模块实体冲突（C7756）",
+    "阶段 2 的 7 个分区：AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / LogExporter（_impl.hpp 的模板成员定义并入对应接口单元，消费方实例化时可见）；UpdateManager 仍是 Q_OBJECT，留到阶段 3 连同 moc 接线"
   ]
 }
