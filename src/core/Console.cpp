@@ -1,16 +1,25 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "Console.h"
+// Console 分区的实现单元。模块声明之后不再出现任何 #include：
+// <windows.h> / <iostream> 全部留在 GMF，避免宏与类型泄漏进 BMI。
+module;
 
-#include "DebugLog.h"
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
+
+#include <iostream>
+#include <sstream>
 
 #ifdef _WIN32
-#include <iostream>
 #include <windows.h>
-#else
-#include <iostream>
 #endif
+
+module Dglab.Core:Console;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+import :Console;
+import :DebugLog;
 
 // 单例（public）
 
@@ -95,7 +104,7 @@ bool Console::create_debug_console() {
 
     freopen_s(&fp, "CONOUT$", "w", stdout);
     freopen_s(&fp, "CONOUT$", "w", stderr);
-    freopen_s(&fp, "CONIN$", "r", stdin);
+    freopen_s(&fp, "CONOUT$", "r", stdin);
 
     // 同步C++标准流与C流
     std::ios::sync_with_stdio(true);

@@ -4,7 +4,6 @@
 #include "AppBridge.h"
 #include "AppConfig.h"
 #include "BleDeviceManager.h"
-#include "Console.h"
 #include "CoyoteBleController.h"
 #include "DebugLog.h"
 #include "DeviceController.h"
@@ -44,6 +43,9 @@
 #include <QTimer>
 
 #include <iostream>
+
+// Console 已迁到模块 Dglab.Core（原来的控制台头文件已删除）
+import Dglab.Core;
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);

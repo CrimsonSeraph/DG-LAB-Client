@@ -1,23 +1,27 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "DebugLog.h"
+// DebugLog 分区的实现单元。Qt 头、标准库与 <windows.h> 全部留在 GMF，
+// 模块声明之后不再出现 #include。
+module;
+
+#include "core/DglabCoreHeaders.hpp"
 
 #include <QDateTime>
 #include <QDir>
 
-#include <functional>
 #include <iostream>
-#include <map>
-#include <mutex>
 #include <regex>
-#include <sstream>
-#include <string>
 #include <typeinfo>
 
 #ifdef _WIN32
 #include <windows.h>
 #endif
+
+module Dglab.Core:DebugLog;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+import :DebugLog;
 
 namespace {
 // 统一日志行格式：模块、方法、等级三段定宽对齐，后接消息

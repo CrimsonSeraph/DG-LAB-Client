@@ -52,37 +52,49 @@ DG-LAB-Client/
 
 ## 模块与分区
 
-**阶段 0：仅建立门槛与文档骨架，源码尚未迁移。** 仓库里还没有 `.cppm`，构建仍走 `.h`/`.hpp` + `.cpp`；本节与 [module-graph.json](module-graph.json) 是迁移目标与契约，不是现状描述。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
+**阶段 1：Core 的 Console / ProcessChecker / DebugLog 已迁移，其余仍在头文件。** 已迁移的分区由 `src/core/Dglab.Core.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其余 8 个 Core 分区和其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用 `DebugLog`。本节与 [module-graph.json](module-graph.json) 既是现状记录，也是后续阶段的目标。动机是把层边界落进编译单元：跨层引用变成模块导入，越界依赖在编译期就失败，而不是靠评审挡住。
 
 模块一层一个，层内一个类一个分区，接口单元按层汇总：
 
-| 模块 | 层目录 | 分区数 | 分区 |
-| --- | --- | --- | --- |
-| `Dglab.Core` | `src/core` | 11 | AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、Console、DebugLog、LogExporter、ProcessChecker、UpdateManager |
-| `Dglab.Event` | `src/event` | 6 | EventDefinition、EventMapping、EventConflict、EventEngine、EventMath、EventRuntime |
-| `Dglab.Module` | `src/module` | 5 | ModuleValue、Module、ModuleManager、DataListener、PluginMeta |
-| `Dglab.Rule` | `src/rule` | 3 | Rule、RuleGraph、RuleManager |
-| `Dglab.Wave` | `src/wave` | 5 | Wave、TagCatalog、TagRule、WaveImportExport、WaveLibrary |
-| `Dglab.Ble` | `src/ble` | 9 | CivetFrames、OpossumFrames、PawFrames、IOutputDevice、CoyoteBleController、OpossumBleController、PawPrintsBleController、CivetBleController、BleDeviceManager |
-| `Dglab.Device` | `src/device` | 1 | DeviceValueBridge |
-| `Dglab.Net` | `src/net` | 2 | DglabRelayServer、IpSelector |
-| `Dglab.Ui` | `src/ui` | 15 | ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge |
+| 模块 | 层目录 | 分区数 | 已迁移 | 分区 |
+| --- | --- | --- | --- | --- |
+| `Dglab.Core` | `src/core` | 12 | 4 | AppConfig、AppConfigUtils、ConfigManager、MultiConfigManager、ConfigStructs、DefaultConfigs、Console\*、DebugLog\*、DebugLogUtils\*、LogExporter、ProcessChecker\*、UpdateManager |
+| `Dglab.Event` | `src/event` | 6 | 0 | EventDefinition、EventMapping、EventConflict、EventEngine、EventMath、EventRuntime |
+| `Dglab.Module` | `src/module` | 5 | 0 | ModuleValue、Module、ModuleManager、DataListener、PluginMeta |
+| `Dglab.Rule` | `src/rule` | 3 | 0 | Rule、RuleGraph、RuleManager |
+| `Dglab.Wave` | `src/wave` | 5 | 0 | Wave、TagCatalog、TagRule、WaveImportExport、WaveLibrary |
+| `Dglab.Ble` | `src/ble` | 9 | 0 | CivetFrames、OpossumFrames、PawFrames、IOutputDevice、CoyoteBleController、OpossumBleController、PawPrintsBleController、CivetBleController、BleDeviceManager |
+| `Dglab.Device` | `src/device` | 1 | 0 | DeviceValueBridge |
+| `Dglab.Net` | `src/net` | 2 | 0 | DglabRelayServer、IpSelector |
+| `Dglab.Ui` | `src/ui` | 15 | 0 | ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge |
+
+\* 为已迁移分区（`status = migrated`、`phase = 1`）：接口单元在 `src/core/DebugLog.cppm` 这一类文件里，实现单元是同名 `.cpp`，原来的 `include/core/*.h` 已删除（`DebugLog.h` 例外，见「桥接路径」）。其余分区的 `status` 仍是 `planned`。
 
 **文件布局规则**
 
 - `src/<layer>/Dglab.<Layer>.cppm`：接口单元 `export module Dglab.<Layer>;`，内部只有 `export import :<Name>;` 把本层分区汇总出去——消费方 `import Dglab.Ui;` 就够了。
 - `src/<layer>/<Name>.cppm`：分区接口单元 `export module Dglab.<Layer>:<Name>;`。
 - `src/<layer>/<Name>.cpp`：同名分区的实现单元 `module Dglab.<Layer>:<Name>;`，不再 `#include` 自己的接口。
-- 一个分区迁完之后删掉 `include/<layer>/<Name>.h`；`_impl.hpp`（模板与内联实现）与 `_utils.hpp`（辅助模板）并入该分区的接口单元，不再单独存在。**阶段 0 这些头文件全部保留。**
+- 一个分区迁完之后删掉 `include/<layer>/<Name>.h`；`_impl.hpp`（模板与内联实现）与 `_utils.hpp`（辅助模板）并入该分区的接口单元，不再单独存在。**阶段 1 已按此删除 `include/core/Console.h`、`include/core/ProcessChecker.h`、`include/core/DebugLog_utils.hpp`；`include/core/DebugLog.h` 降级为门面头，保留到阶段 10 才清除。**
 
 **桥接路径**（哪些东西不迁）
 
 - **插件 C ABI 头文件永久保留**：`include/plugin/*.h` 与 `plugin_export.h` 是宿主与插件之间的二进制接口，插件由第三方独立编译，不随模块化改动。
-- **宏类头文件只作 global module fragment 桥接**：`include/core/DebugLog.h` 的 `LOG_MODULE(...)`、`include/core/AppConfig_utils.hpp` 的 `BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 不随模块导出，模块单元与消费方都用 `#include` 取。
+- **门面头（facade header）兜住未迁移的代码**：`include/core/DebugLog.h` 现在只有三步——`#include "DglabCoreHeaders.hpp"`（GMF 头集合）、`import Dglab.Core;`、`#include "DebugLog_macros.hpp"`。44 个仍以 `#include "DebugLog.h"` 使用日志的头/源文件（`AppConfig.h` 链、`LogBridge.h`、各层 `.cpp`）因此一行都不用改。门面头**绝不能**被模块的 GMF include（GMF 内不允许出现 `import`）。
+- **GMF 头集合只有一份**：`include/core/DglabCoreHeaders.hpp` 是 Dglab.Core 的 GMF 头集合唯一来源（只有 include 段、不含 import），所有 Dglab.Core 单元与门面头都 include 它；新增分区要用的 GMF 头加到这一份里，不要另抄。
+- **宏只有一处定义**：`include/core/DebugLog_macros.hpp` 只放 `LOG_MODULE(...)`、不含任何 include，因此模块实现单元可以在 GMF 里 include 它（GMF 允许 `#include`，宏在模块 purview 里依然可见），门面头也只是 include 它。**不要在模块单元里手工展开宏体**——那会让日志判定出现第二份真相。
+- **宏不随模块导出，但要能在模块单元里用**：宏仍靠 `#include` 取得——`LOG_MODULE(...)` 走 `include/core/DebugLog_macros.hpp`（模块实现单元在 GMF 里 include 它），`BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 走 `AppConfig_utils.hpp`（该头因此保留）。
 - **moc / Q_OBJECT 已通过闸门**（`gate.status = passed`，实测 Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2）：Q_OBJECT 类可以作为分区导出，一个分区一对单元——`<Name>.cppm` 只放声明，`<Name>.cpp` 放成员定义并在末尾 `#include "moc_<Name>.inc"`（`moc -i` 的原始输出）。实现单元必须在 `module` 声明后显式 `import :<Name>;`，GMF 里必须先 include `<QObject>`、`<QtCore/qmetatype.h>`、`<QtCore/qtmochelpers.h>`、`<QtCore/qxptype_traits.h>`、`<memory>`，接口单元与实现单元都要写进同一个 `FILE_SET CXX_MODULES`。硬规则见 `module-graph.json` 的 `gate.rules`，尚未覆盖的形态见 `gate.untested`。
 - **第三方不动**：nlohmann/json、miniz、qrcodegen 仍按现有 include / 静态库方式使用，Qt 头同理，全部写在 `.cppm` 的 global module fragment 里。
 
-模块清单、分区到现有头文件的对应、层间依赖边与桥接清单都落在 [module-graph.json](module-graph.json)：`modules[]` 给模块与分区（含 `legacy`、`qobject`、`status`），`edges[]` 由 `include/<layer>/*.h`、`include/<layer>/*.hpp` 的 `#include "..."` 机械派生（只覆盖头文件可见的层间依赖，`.cpp` 侧的依赖在阶段 1 补齐），`bridges[]` 给上面四条桥接。构建侧的门槛与开关见 [build.md](build.md) 的「C++20 模块」。
+**阶段 1 实测到的四条 MSVC 约束**（Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2，均为踩到后修正过）：
+
+1. **GMF 里的头会随 BMI 一起到消费方**：若某个头在 `import` 之后才被文本包含，同一份声明会被算成两个实体，报出 `QTextStream` / `QCborTag` / `std::_Stop_callback_base` 这类「重定义」。**硬规则：任何 import Dglab.Core 的编译单元（含 Dglab.Core 自己的实现单元、含其它模块的单元）都必须在本模块的 GMF 头集合 `include/core/DglabCoreHeaders.hpp` 就位之后再 import。** 门面头就是 `#include "DglabCoreHeaders.hpp"` → `import Dglab.Core;` → `#include "DebugLog_macros.hpp"` 这个顺序。
+2. **接口单元里的 `thread_local` 不能留**：它会被实例化进每个 import 本模块的 TU，而 MSVC 不为这些 TU 拉入 `__tlregdtor`，链接期 `LNK2001`。做法：带线程局部状态的辅助函数改为在实现单元定义——`DebugLogUtils.cpp` 承载 `should_log_once` 的去重表。
+3. **模块实现单元里拿不到宏**：宏不随模块导出，`LOG_MODULE` 要在 GMF 里 `#include "core/DebugLog_macros.hpp"` 才拿得到（`Console.cpp` 即此用法）；手工展开宏体会让日志判定逻辑出现第二份真相。
+4. **`<windows.h>` 只进实现单元的 GMF**（`Console.cpp`、`DebugLog.cpp`）：实现单元不产出 BMI，宏与类型不外溢；接口单元只用 `#ifdef _WIN32` 保持同一套条件成员声明，`<iostream>` 同理。
+
+模块清单、分区到现有头文件的对应、层间依赖边与桥接清单都落在 [module-graph.json](module-graph.json)：`modules[]` 给模块与分区（含 `legacy`、`qobject`、`status`），`edges[]` 由 `include/<layer>/*.h`、`include/<layer>/*.hpp` 的 `#include "..."` 机械派生（只覆盖头文件可见的层间依赖，`.cpp` 侧的依赖在阶段 1 补齐），`bridges[]` 给上面的桥接条目。构建侧的门槛与开关见 [build.md](build.md) 的「C++20 模块」。
 
 ## 数据流
 

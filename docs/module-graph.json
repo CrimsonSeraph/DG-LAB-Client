@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "phase-0-scaffold",
+  "status": "phase-1-core-leaves",
   "conventions": {
     "naming": "一个层一个模块，命名 Dglab.<Layer>（源目录 src/<layer>）",
     "interfaceUnit": "src/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
@@ -121,6 +121,16 @@
         "third_party/qrcodegen"
       ],
       "policy": "第三方不动：nlohmann/json 与 qrcodegen 仍按头文件 include、miniz 仍以静态库链接，全部只出现在 global module fragment 中"
+    },
+    {
+      "id": "facade-header",
+      "kind": "facade-header",
+      "paths": [
+        "include/core/DebugLog.h",
+        "include/core/DglabCoreHeaders.hpp",
+        "include/core/DebugLog_macros.hpp"
+      ],
+      "policy": "门面头 = #include \"DglabCoreHeaders.hpp\" + import Dglab.Core; + #include \"DebugLog_macros.hpp\"；未迁移的头/源文件因此不用改。绝不能被模块的 GMF include（GMF 内禁止 import），GMF 头集合必须写在 import 之前。阶段 10 清除"
     }
   ],
   "modules": [
@@ -197,22 +207,32 @@
           "name": "Console",
           "interface": "src/core/Console.cppm",
           "implementation": "src/core/Console.cpp",
-          "legacy": [
-            "include/core/Console.h"
-          ],
+          "legacy": [],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 1
         },
         {
           "name": "DebugLog",
           "interface": "src/core/DebugLog.cppm",
           "implementation": "src/core/DebugLog.cpp",
           "legacy": [
-            "include/core/DebugLog.h",
-            "include/core/DebugLog_utils.hpp"
+            "include/core/DebugLog.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 1,
+          "note": "include/core/DebugLog.h 降级为门面头（#include + import Dglab.Core + LOG_MODULE 宏），阶段 10 清除"
+        },
+        {
+          "name": "DebugLogUtils",
+          "interface": "src/core/DebugLogUtils.cppm",
+          "implementation": "src/core/DebugLogUtils.cpp",
+          "legacy": [],
+          "qobject": false,
+          "status": "migrated",
+          "phase": 1,
+          "note": "json_value_to_string / remove_newline 为 inline，should_log_once 的去重表（thread_local）放实现单元，规避 MSVC __tlregdtor 链接错误"
         },
         {
           "name": "LogExporter",
@@ -228,11 +248,10 @@
           "name": "ProcessChecker",
           "interface": "src/core/ProcessChecker.cppm",
           "implementation": "src/core/ProcessChecker.cpp",
-          "legacy": [
-            "include/core/ProcessChecker.h"
-          ],
+          "legacy": [],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 1
         },
         {
           "name": "UpdateManager",
@@ -838,6 +857,10 @@
   "notes": [
     "edges 由 include/<layer>/*.h 与 include/<layer>/*.hpp 的 #include 指令机械派生（映射到层、去掉同层自环与 include/plugin），每边给出最多 3 条「文件 -> 文件」证据；.cpp 侧的层间依赖在阶段 1 补齐",
     "qobject 字段由 grep Q_OBJECT 在对应 legacy 头文件上判定",
-    "dglab_modules 静态库在阶段 1 建立；阶段 0 不建空目标（空静态库目标在配置期即失败）"
+    "dglab_modules 静态库已在阶段 1 建立：FILE_SET CXX_MODULES 承载 Dglab.Core 的 4 个分区（Console / ProcessChecker / DebugLog / DebugLogUtils），宿主与 11 个单元测试目标都链接它",
+    "门面头（#include 里写 import）是本仓库对未迁移头的临时桥接，阶段 10 清除",
+    "MSVC 约束二：接口单元里的 thread_local 会被实例化进每个 import 方 TU，而 MSVC 不拉入 __tlregdtor，链接期 LNK2001；带线程局部状态的辅助函数改到实现单元定义",
+    "硬规则（MSVC）：任何 import Dglab.Core 的编译单元（含 Dglab.Core 自己的实现单元、含其它模块的单元）都必须先 include 该模块的 GMF 头集合 include/core/DglabCoreHeaders.hpp 再 import，否则同一头在 import 之后被文本包含会报 QTextStream / QCborTag / std::_Stop_callback_base 之类重定义",
+    "GMF 头集合只有一份（include/core/DglabCoreHeaders.hpp），新增分区要用的头加到这一份，不要另抄；LOG_MODULE 只在 include/core/DebugLog_macros.hpp 定义一次，模块单元在 GMF 里 include 它、禁止手工展开宏体"
   ]
 }

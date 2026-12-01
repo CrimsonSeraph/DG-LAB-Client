@@ -1,12 +1,20 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "ProcessChecker.h"
+// ProcessChecker 分区的实现单元。Qt 头与标准库都在 GMF，模块声明之后没有 #include。
+module;
+
+#include "core/DglabCoreHeaders.hpp"
 
 #include <QDebug>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStringList>
+
+module Dglab.Core:ProcessChecker;
+
+// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+import :ProcessChecker;
 
 bool ProcessChecker::isRunning(const QString& processName, bool caseSensitive) {
     if (processName.isEmpty())

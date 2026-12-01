@@ -1,11 +1,14 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 接口单元的 GMF 只放 Qt / 标准库头；导出签名用到 QString，消费方也要能看见它
+module;
 
-#include <QString>
+#include "core/DglabCoreHeaders.hpp"
 
-class ProcessChecker {
+export module Dglab.Core:ProcessChecker;
+
+export class ProcessChecker {
 public:
     /// @brief 检查指定名称的进程是否在运行
     /// @param processName 进程名（Windows下可带 .exe 扩展名，Unix下通常不带）

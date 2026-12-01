@@ -184,24 +184,14 @@ set(CORE_CONFIG
 
 # 日志系统
 set(CORE_LOG
-	# 源文件
-	src/core/DebugLog.cpp
-	src/core/Console.cpp
+	# 源文件（DebugLog / Console 已迁到模块 Dglab.Core，见下方 dglab_modules）
 	src/core/LogExporter.cpp
-	# 头文件
+	# 头文件：DebugLog.h 只剩下门面头（import Dglab.Core + LOG_MODULE 宏）
 	include/core/DebugLog.h
-	include/core/DebugLog_utils.hpp
-	include/core/Console.h
 	include/core/LogExporter.h
 )
 
-# 工具类
-set(CORE_TOOLS
-	# 源文件
-	src/core/ProcessChecker.cpp
-	# 头文件
-	include/core/ProcessChecker.h
-)
+# 工具类：ProcessChecker 已迁到模块 Dglab.Core（见下方 dglab_modules），不再有独立源码组
 
 # 更新系统
 set(CORE_UPDATE
@@ -389,7 +379,6 @@ set(PROJECT_SOURCES
 	${ENTRY_SOURCES}
 	${CORE_CONFIG}
 	${CORE_LOG}
-	${CORE_TOOLS}
 	${CORE_UPDATE}
 	${RULE}
 	${MODULE}
@@ -779,6 +768,36 @@ target_include_directories(${PROJECT_NAME}
 		${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
 )
 
+# C++20 模块库：core 层第一批分区（Console / ProcessChecker / DebugLog / DebugLogUtils）
+# 所有模块单元——接口 .cppm 与实现 .cpp——必须写进同一个 FILE_SET CXX_MODULES：
+# 实现单元留在普通源列表会被当成普通 TU，MSVC 直接报 error C7620
+add_library(dglab_modules STATIC)
+target_sources(dglab_modules
+	PUBLIC
+		FILE_SET CXX_MODULES
+		FILES
+			src/core/Dglab.Core.cppm
+			src/core/Console.cppm
+			src/core/Console.cpp
+			src/core/ProcessChecker.cppm
+			src/core/ProcessChecker.cpp
+			src/core/DebugLog.cppm
+			src/core/DebugLog.cpp
+			src/core/DebugLogUtils.cppm
+			src/core/DebugLogUtils.cpp
+)
+# 分区接口在 GMF 里 include Qt 头并暴露 QString / QFile，消费方链接时需要 Qt::Core
+target_link_libraries(dglab_modules PUBLIC Qt::Core)
+target_include_directories(dglab_modules
+	PUBLIC
+		# 模块单元的 GMF 用 #include "core/..." 引用共享头集合与宏头
+		${CMAKE_CURRENT_SOURCE_DIR}/include
+		# 后续 moc 生成的 .inc 落在构建目录：接口单元与实现单元都要能找到（本阶段尚无 moc 接线）
+		${CMAKE_CURRENT_BINARY_DIR}
+)
+# 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
+target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)
+
 # 插件 SDK：宿主与插件共用的 C ABI 动态库
 # 只导出 extern "C" 函数，不导出 C++ 类、不跨模块传 STL 容器，也不链接宿主内部实现
 add_library(dglab_plugin_sdk SHARED
@@ -873,6 +892,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(rule_graph_eval_test PRIVATE dglab_modules)
 	target_link_libraries(rule_graph_eval_test PRIVATE Qt::Concurrent)
 	target_include_directories(rule_graph_eval_test
 		PRIVATE
@@ -906,6 +926,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(event_engine_module_test PRIVATE dglab_modules)
 	target_link_libraries(event_engine_module_test PRIVATE Qt::Concurrent)
 	target_include_directories(event_engine_module_test
 		PRIVATE
@@ -1016,6 +1037,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(paw_device_test PRIVATE dglab_modules)
 	target_link_libraries(paw_device_test PRIVATE Qt::Concurrent)
 	target_include_directories(paw_device_test
 		PRIVATE
@@ -1067,6 +1089,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(civet_device_test PRIVATE dglab_modules)
 	target_link_libraries(civet_device_test PRIVATE Qt::Concurrent)
 	target_include_directories(civet_device_test
 		PRIVATE
@@ -1118,6 +1141,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(input_link_test PRIVATE dglab_modules)
 	target_link_libraries(input_link_test PRIVATE Qt::Concurrent)
 	target_include_directories(input_link_test
 		PRIVATE
@@ -1167,6 +1191,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(model_recognition_test PRIVATE dglab_modules)
 	target_include_directories(model_recognition_test
 		PRIVATE
 			${DGLAB_GENERATED_DIR}
@@ -1204,6 +1229,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(wave_library_test PRIVATE dglab_modules)
 	target_include_directories(wave_library_test
 		PRIVATE
 			${DGLAB_GENERATED_DIR}
@@ -1238,6 +1264,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(wave_import_export_test PRIVATE dglab_modules)
 	target_link_libraries(wave_import_export_test PRIVATE Qt::Concurrent)
 	target_include_directories(wave_import_export_test
 		PRIVATE
@@ -1273,6 +1300,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(wave_zip_test PRIVATE dglab_modules)
 	target_link_libraries(wave_zip_test PRIVATE Qt::Concurrent)
 	target_include_directories(wave_zip_test
 		PRIVATE
@@ -1309,6 +1337,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(wave_tag_test PRIVATE dglab_modules)
 	target_link_libraries(wave_tag_test PRIVATE Qt::Concurrent)
 	target_include_directories(wave_tag_test
 		PRIVATE
@@ -1344,6 +1373,7 @@ if(DGLAB_BUILD_TESTS)
 			nlohmann_json
 			miniz
 	)
+	target_link_libraries(config_reload_test PRIVATE dglab_modules)
 	target_link_libraries(config_reload_test PRIVATE Qt::Concurrent)
 	target_include_directories(config_reload_test
 		PRIVATE

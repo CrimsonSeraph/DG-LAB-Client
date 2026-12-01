@@ -1,17 +1,17 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// Console 分区接口单元：只放声明。
+// <windows.h> 只在实现单元的 GMF 里 include——它的宏与类型会污染 BMI，
+// 而接口单元只需要 #ifdef _WIN32 保持一致的条件成员声明。
+module;
 
-#ifdef _WIN32
-#include <iostream>
-#include <windows.h>
-#else
-#include <iostream>
-#endif
+#include "core/DglabCoreHeaders.hpp"
+
+export module Dglab.Core:Console;
 
 // Console - 控制台管理类（单例，Windows 平台支持）
-class Console {
+export class Console {
 public:
     // 单例
     /// @brief 获取单例实例

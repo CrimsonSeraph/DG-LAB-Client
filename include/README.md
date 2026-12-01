@@ -40,10 +40,10 @@ include/
 | `MultiConfigManager.h` / `MultiConfigManager_impl.hpp` | 多配置文件优先级合并与热重载 |
 | `ConfigStructs.h` | `MainConfig` / `SystemConfig` / `UserConfig` |
 | `DefaultConfigs.h` | 默认配置提供 |
-| `DebugLog.h` / `DebugLog_utils.hpp` | 日志核心与工具函数（`LogSink` / `LOG_MODULE`） |
-| `Console.h` | 调试控制台 |
+| `DglabCoreHeaders.hpp` | `Dglab.Core` 的 GMF 头集合唯一来源：任何 import `Dglab.Core` 的编译单元都要先 include 它（见 [../docs/architecture.md](../docs/architecture.md)「模块与分区」） |
+| `DebugLog_macros.hpp` | `LOG_MODULE(...)` 的唯一出处（不含任何 include，模块单元的 GMF 与门面头都 include 它） |
+| `DebugLog.h` | 门面头：`import Dglab.Core` + `LOG_MODULE` 宏（`DebugLog` / `LogSink` / `DebugLogUtil` 已迁到模块 `Dglab.Core`；调试控制台、进程检查与日志工具三个头文件随之删除，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」） |
 | `LogExporter.h` | 自动/手动日志导出设置与导出、清理 |
-| `ProcessChecker.h` | 进程存在性检查 |
 | `UpdateManager.h` | 自动更新：清单拉取、版本比较、平台包选择、SHA256 校验、更新脚本生成与执行 |
 
 ## 二、rule/
