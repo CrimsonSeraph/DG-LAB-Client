@@ -168,7 +168,7 @@ jobs:
           NOTES=""
           SOURCE=""
 
-          for f in release-notes.md CHANGELOG.md; do
+          for f in docs/release-notes.md CHANGELOG.md; do
             [ -f "$f" ] || continue
             NOTES="$(awk -v tag="$TAG" '
               BEGIN { bracket = "[" tag "]" }
