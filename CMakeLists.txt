@@ -236,21 +236,17 @@ set(BLE
 )
 
 # 设备数值桥（device）：输入类设备的通知 → 数值模块（爪印 → paw，灵猫 → civet）
+# 设备数值桥已迁到模块 Dglab.Device（见 CXX_MODULES 文件集），这里只留 GMF 头集合。
 set(DEVICE
-	# 源文件
-	src/device/DeviceValueBridge.cpp
 	# 头文件
-	include/device/DeviceValueBridge.h
+	include/device/DglabDeviceHeaders.hpp
 )
 
 # 网络（net）：应用内中转服务
+# 中转服务与网卡选择器已迁到模块 Dglab.Net（见 CXX_MODULES 文件集），这里只留 GMF 头集合。
 set(NET
-	# 源文件
-	src/net/DglabRelayServer.cpp
-	src/net/IpSelector.cpp
 	# 头文件
-	include/net/DglabRelayServer.h
-	include/net/IpSelector.h
+	include/net/DglabNetHeaders.hpp
 )
 
 # 波形（wave）
@@ -820,12 +816,21 @@ target_sources(dglab_modules
 			src/ble/PawPrintsBleController.cpp
 			src/ble/CivetBleController.cpp
 			src/ble/BleDeviceManager.cpp
+			modules/device/Dglab.Device.cppm
+			modules/device/DeviceValueBridge.cppm
+			src/device/DeviceValueBridge.cpp
+			modules/net/Dglab.Net.cppm
+			modules/net/DglabRelayServer.cppm
+			modules/net/IpSelector.cppm
+			src/net/DglabRelayServer.cpp
+			src/net/IpSelector.cpp
 )
 # 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
 # Qt::Network 是 PUBLIC：UpdateManager 的声明里有 QNetworkAccessManager / QNetworkReply，
 # 门面头（= GMF 头集合）也包含它们，所有消费方都要有 Network 的包含路径；
 # Qt::Concurrent 只在实现单元用（<QtConcurrent>），保持 PRIVATE。
-target_link_libraries(dglab_modules PUBLIC Qt::Core Qt::Network Qt::Bluetooth nlohmann_json)
+# Qt::WebSockets 是 PUBLIC：DglabRelayServer 的声明里有 QWebSocket* / QWebSocketServer* 成员与参数
+target_link_libraries(dglab_modules PUBLIC Qt::Core Qt::Network Qt::Bluetooth Qt::WebSockets nlohmann_json)
 # Qt::Qml 只在实现单元用：Rule.cpp 的 GMF 用 <QJSEngine> 求值规则表达式
 # Qt::Gui 同理：CoyoteBleController.cpp 的 GMF 用 <QGuiApplication>（取应用名做配对广播名）
 target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml Qt::Gui)
@@ -859,6 +864,9 @@ dglab_add_module_moc(dglab_modules modules/ble/OpossumBleController.cppm moc_Opo
 dglab_add_module_moc(dglab_modules modules/ble/PawPrintsBleController.cppm moc_PawPrintsBleController.inc)
 dglab_add_module_moc(dglab_modules modules/ble/CivetBleController.cppm moc_CivetBleController.inc)
 dglab_add_module_moc(dglab_modules modules/ble/BleDeviceManager.cppm moc_BleDeviceManager.inc)
+dglab_add_module_moc(dglab_modules modules/device/DeviceValueBridge.cppm moc_DeviceValueBridge.inc)
+dglab_add_module_moc(dglab_modules modules/net/DglabRelayServer.cppm moc_DglabRelayServer.inc)
+dglab_add_module_moc(dglab_modules modules/net/IpSelector.cppm moc_IpSelector.inc)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)
@@ -1150,9 +1158,7 @@ if(DGLAB_BUILD_TESTS)
 	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
 	add_executable(input_link_test
 		tests/input_link_test.cpp
-		src/device/DeviceValueBridge.cpp
 		include/ble/IOutputDevice.h
-		include/device/DeviceValueBridge.h
 		${RULE}
 		${MODULE}
 		${EVENT}

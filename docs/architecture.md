@@ -69,6 +69,8 @@ DG-LAB-Client/
 
 ## 模块与分区
 
+**阶段 9：Device 与 Net 已迁移**——`Dglab.Device`（1 分区：DeviceValueBridge，Q_OBJECT）与 `Dglab.Net`（2 分区：DglabRelayServer、IpSelector，都是 Q_OBJECT）进模块，共 3 次 `dglab_add_module_moc`。Device 的声明直接用到 Ble/Event 类型（`PawPrintsBleController*`、`EventRuntime*`、`EventDefinition`、`ModuleValue`），因此接口 import `Dglab.Ble` + `Dglab.Event`；Net 的声明里出现 `QWebSocket*` / `QWebSocketServer*`，所以 **Qt::WebSockets 提为 PUBLIC**，Qt WebSockets 头进入 Net 的 GMF 头集合。三个头（`include/device/DeviceValueBridge.h`、`include/net/{DglabRelayServer,IpSelector}.h`）的包含者全是 .cpp/测试，因此直接删除、不留门面；未迁移头里的 3 条前向声明（`class DglabRelayServer; class IpSelector;` 等）一并清掉。已迁模块共 15 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2 个分区）。以下为阶段 8 及更早的历史记录：
+
 **阶段 8：Ble 层已迁移**——蓝牙层 9 个分区（CivetFrames、OpossumFrames、PawFrames、IOutputDevice、CoyoteBleController、OpossumBleController、PawPrintsBleController、CivetBleController、BleDeviceManager）进模块 `Dglab.Ble`，其中 **6 个是 Q_OBJECT**（IOutputDevice / 4 个控制器 / BleDeviceManager），共 6 次 `dglab_add_module_moc`；Qt Bluetooth 类型出现在声明里，`dglab_modules` 的 **Qt::Bluetooth 是 PUBLIC**。接口级零外部模块依赖，只有实现单元 import `Dglab.Core`。为断开 BleDeviceManager ↔ CoyoteBleController/OpossumBleController 的接口环，把两个只在本类里用的私有辅助 `watch_coyote` / `watch_opossum`（各两条 `connect`）按调用点内联，类成员与信号签名未变。已迁模块共 13 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 个分区）。以下为阶段 7 及更早的历史记录：
 
 **阶段 7：Wave 层已迁移**——波形层 5 个分区（Wave、TagCatalog、TagRule、WaveImportExport、WaveLibrary）进模块 `Dglab.Wave`，WaveLibrary 是第六个 Q_OBJECT 分区；**接口级零外部模块依赖**（不 import Core/Module/Rule/EventModel），只有实现单元 `WaveLibrary.cpp` import `Dglab.Core` 取 AppConfig，miniz（`<miniz.h>`）只出现在实现单元 `WaveImportExport.cpp` 的 GMF 里。已迁模块共 12 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 个分区）。以下为阶段 6 及更早的历史记录：
@@ -86,8 +88,8 @@ DG-LAB-Client/
 | `Dglab.Rule` | `src/rule` | 3 | 3 | Rule\*、RuleGraph\*、RuleManager\*（Q_OBJECT）；表达式求值（QJSEngine）留在常规 TU `src/rule/RuleExpression.cpp` |
 | `Dglab.Wave` | `src/wave` | 5 | 5 | Wave\*、TagCatalog\*、TagRule\*、WaveImportExport\*、WaveLibrary\*（Q_OBJECT）；miniz 只在实现单元 |
 | `Dglab.Ble` | `src/ble` | 9 | 9 | CivetFrames\*、OpossumFrames\*、PawFrames\*、IOutputDevice\*（Q_OBJECT）、CoyoteBleController\*（Q_OBJECT）、OpossumBleController\*（Q_OBJECT）、PawPrintsBleController\*（Q_OBJECT）、CivetBleController\*（Q_OBJECT）、BleDeviceManager\*（Q_OBJECT） |
-| `Dglab.Device` | `src/device` | 1 | 0 | DeviceValueBridge |
-| `Dglab.Net` | `src/net` | 2 | 0 | DglabRelayServer、IpSelector |
+| `Dglab.Device` | `src/device` | 1 | 1 | DeviceValueBridge\*（Q_OBJECT） |
+| `Dglab.Net` | `src/net` | 2 | 2 | DglabRelayServer\*（Q_OBJECT）、IpSelector\*（Q_OBJECT） |
 | `Dglab.Ui` | `src/ui` | 15 | 0 | ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge |
 
 \* 为已迁移分区（`status = migrated`、`phase = 1|2`）：接口单元在 `modules/core/DebugLog.cppm` 这一类文件里，实现单元是同名 `.cpp`，原来的 `include/core/*.h` 已删除（`DebugLog.h` 例外，见「桥接路径」）。其余分区的 `status` 仍是 `planned`。
@@ -134,6 +136,7 @@ DG-LAB-Client/
 | 4 | ~~`include/plugin/PluginMeta.h` 的位置~~ **已清零（阶段 5）** | 该头已删除，`PluginMeta` 只作为 `Dglab.Module:PluginMeta` 分区存在（`modules/module/PluginMeta.cppm` + `src/module/PluginMeta.cpp`）。`include/plugin/` 现在只剩真正的插件契约：`IPlugin.h`、`PluginHost.h`、`PathFinder.h`、`PythonRunner.h`、`plugin_export.h` | 为什么当初这么绕：宿主专用的侧车元数据被放在插件 SDK 的 PUBLIC 包含目录里，沿用旧的「模块/插件」混称 | 阶段 5 已完成 | `ls include/plugin/` 不含 `PluginMeta.h`（已满足） |
 | 5 | `dglab_modules` 的过渡包含路径 | `target_include_directories(dglab_modules PUBLIC …)` 现只剩 3 条：`include/module`（永久桥接 `ModuleValue.h`）、`include/plugin`（`PluginHost.h` 内部的裸 `IPlugin.h`）、`third_party/miniz`（`ModuleManager.cpp` 与 `WaveImportExport.cpp` 的 GMF 用 `miniz.h`） | 这几层的头用**裸文件名**互相包含，模块单元的 GMF 需要能直接 include 它们；`include/wave` 已在阶段 7 删除 | `include/module`、`include/plugin` → 阶段 11 复核（插件契约层与永久桥接决定去留）；`third_party/miniz` → 阶段 11（两处使用随模块单元长期存在，可能转 permanent） | 过渡项只剩 `include/module`、`include/plugin`、`third_party/miniz` |
 | 6 | 未覆盖的 CI | Linux / macOS 上的模块构建从未实跑（`gate.untested` 记录的同一件事）；编译器门槛 GCC ≥ 14 / Clang ≥ 16 只写在 CMake 里，没有平台真正编过模块 | 本地只有 MSVC 19.52 + Qt 6.9.3；跨平台验证需要 CI 机器 | 阶段 11：三平台 CI 都要编过 `dglab_modules`（至少构建该目标，不必跑全部测试） | 三个 `build-*.yml` 都构建过 `dglab_modules` 且为绿 |
+| 7 | **`BleDeviceManager` 的 `watch_coyote` / `watch_opossum` 两个私有辅助**（阶段 8 内联） | 两个辅助的**函数体**已按调用点内联进 `open_link(...)` 的两处分支（coyote / opossum 各 2~3 条 `connect`），类里不再有这两个成员；接口里也不再出现 `CoyoteBleDevice*` / `OpossumBleController*` 之外的控制器类型 | 前向声明断环 → MSVC 把同名类型算成两个实体（`cannot convert 'BleDeviceManager *' to 'BleDeviceManager *'`）；双向 `import` → `MSB8086 Cyclic build dependency`。二者都不可行，内联是当时唯一能保持类成员/信号签名不变的解法 | 解除条件（阶段 11 复核，或更早）：把设备类型从 `BleDeviceManager` 接口里彻底解耦——例如让 `watch_*` 改吃 `QObject*` + 运行期 `qobject_cast`，或把 `CoyoteBleDevice` 拆成独立分区（阶段 8 曾评估：需同时拆 1245 行的 `CoyoteBleController.cpp`） | `grep -n 'watch_coyote\|watch_opossum' modules/ble/` 只剩注释，且两处内联的 `connect` 回到具名函数里 |
 
 
 **分类台账（debt vs permanent）**：阶段 11 只能清 **debt**；标注 **permanent** 的是长期结构，误删会破坏构建或插件契约，必须保留。
@@ -146,6 +149,7 @@ DG-LAB-Client/
 | `include/plugin/PluginMeta.h` 的位置 | 已清零（阶段 5） | 声明只在 `Dglab.Module:PluginMeta` |
 | `dglab_modules` 过渡包含路径（`include/module`、`include/plugin`、`third_party/miniz`） | **debt**（其中 `third_party/miniz` 可能转 permanent） | `include/module`/`include/plugin` 随插件契约层迁移消失；miniz 的两处使用（`ModuleManager.cpp`、`WaveImportExport.cpp`）都在模块单元里长期存在，阶段 11 复核后若确认无法移除即标 permanent |
 | 未覆盖的 Linux/macOS 模块 CI | **debt** | 阶段 11 让三平台 CI 都编过 `dglab_modules` |
+| **BleDeviceManager 的 watch_coyote / watch_opossum 内联**（第 7 条） | **debt** | 为断开与控制器分区的接口环而内联；解除条件见第 7 条（接口解耦或拆分区） |
 | **`ModuleValue`（永久桥接）** | **permanent** | `include/module/ModuleValue.h` + `src/module/ModuleValue.cpp` 必须与每个插件一起编译（`cmake/Plugins.cmake` 直接引用），插件侧构造数值要用它；迁进模块会让插件依赖宿主 BMI，与插件 C ABI 隔离原则冲突。**阶段 11 不得删除、不得迁移** |
 | **`include/rule/RuleExpression.hpp` + `src/rule/RuleExpression.cpp`** | **permanent** | `<QJSEngine>` 进模块单元的 GMF 会让 MSVC 19.52 崩在 IFC 收尾（`error C1001`，见 [build.md](build.md) 常见错误表）；只要编译器/Qt 现状不变，表达式求值就必须留在常规 TU。阶段 11 只能复核「是否已有新编译器修复」，不能直接搬进模块 |
 

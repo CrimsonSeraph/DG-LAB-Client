@@ -10,7 +10,8 @@
 | `module/` | 数值模块 | 已迁到模块 `Dglab.Module`：只剩 GMF 头集合 `DglabModuleHeaders.hpp` 与**永久桥接** `ModuleValue.h`（普通头，随插件一起编译）；`Module` / `ModuleManager` / `DataListener` 的头已删除 |
 | `wave/` | 波形 | 已迁到模块 `Dglab.Wave`：只剩 GMF 头集合 `DglabWaveHeaders.hpp` 与两个门面头 `Wave.h` / `WaveLibrary.h`；TagCatalog / TagRule / WaveImportExport 的头已删除 |
 | `ble/` | 蓝牙 | 已迁到模块 `Dglab.Ble`（9 分区，6 个 Q_OBJECT）：只剩 GMF 头集合 `DglabBleHeaders.hpp` 与门面头 `IOutputDevice.h`；其余 8 个头已删除 |
-| `net/` | 网络 | `DglabRelayServer`、`IpSelector` |
+| `device/` | 设备数值桥 | 已迁到模块 `Dglab.Device`：只剩 GMF 头集合 `DglabDeviceHeaders.hpp`（原 `DeviceValueBridge.h` 已删除） |
+| `net/` | 网络 | 已迁到模块 `Dglab.Net`：只剩 GMF 头集合 `DglabNetHeaders.hpp`（`DglabRelayServer/IpSelector` 头已删除） |
 | `plugin/` | 插件接口 | `IPlugin`、`PluginHost`、`PathFinder`、`PythonRunner`、`plugin_export.h`（宿主专用的 `PluginMeta.h` 已随 Module 层迁移删除，声明只在 `Dglab.Module:PluginMeta`） |
 | `ui/` | 界面层 | 桥接对象、`ThemeManager`、`QrImageProvider`、`UiConnector` |
 
@@ -78,8 +79,8 @@ include/
 | `ble/PawFrames.h` | 爪印 50 指令构造与 51/5A/5B/5C/D0/F1 解析纯函数，含 F1 阈值的 `/2` 展示换算 |
 | `ble/CivetBleController.h` | 灵猫边缘控制传感器 V1 输入侧蓝牙直连（50 指令 + D0 气压 + 0x1500 电量），**不实现 `IOutputDevice`**，驱动支持程度固定为实验性 |
 | `ble/CivetFrames.h` | 灵猫 50 / 66 指令构造与 D0 气压宽容解析（第 8、9 字节小端 ÷ 100 = kPa）纯函数，含电量 1 字节百分比 |
-| `device/DeviceValueBridge.h` | 设备数值桥：爪印通知 → `paw` 模块、灵猫气压 → `civet` 模块（`paw_values` / `civet_values` 定义表与钳制），并持有两个模块的内置事件声明 |
-| `net/DglabRelayServer.h` | 应用内 V3/V4 中转服务（含二维码载荷与展示文本接口） |
+| `device/DglabDeviceHeaders.hpp` | 模块 `Dglab.Device` 的 GMF 头集合；原 `DeviceValueBridge.h` 已删除（分区 `:DeviceValueBridge`） |
+| `net/DglabNetHeaders.hpp` | 模块 `Dglab.Net` 的 GMF 头集合；原 `DglabRelayServer.h` / `IpSelector.h` 已删除（分区 `:DglabRelayServer` / `:IpSelector`） |
 | `net/IpSelector.h` | 局域网地址选择器（候选网卡枚举、黑/白名单、手动选中地址，QML 侧经 `device.ipSelector` 读取） |
 
 ## 五、plugin/

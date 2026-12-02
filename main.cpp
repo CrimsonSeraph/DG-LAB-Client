@@ -1,6 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "device/DglabDeviceHeaders.hpp"
+
 #include "ble/DglabBleHeaders.hpp"
 
 #include "wave/DglabWaveHeaders.hpp"
@@ -15,7 +17,6 @@
 #include "event/DglabEventHeaders.hpp"
 #include "DebugLog.h"
 #include "DeviceController.h"
-#include "DeviceValueBridge.h"
 #include "EventBridge.h"
 #include "HomeBridge.h"
 #include "LogBridge.h"
@@ -52,6 +53,7 @@
 
 // Console 已迁到模块 Dglab.Core（原来的控制台头文件已删除）
 import Dglab.Core;
+import Dglab.Device;
 import Dglab.Ble;
 import Dglab.Wave;
 import Dglab.Rule;

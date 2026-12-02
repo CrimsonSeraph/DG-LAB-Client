@@ -1,21 +1,31 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "ble/DglabBleHeaders.hpp"
+// DeviceValueBridge 分区的实现单元（模块 Dglab.Device）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
 
-#include "DeviceValueBridge.h"
+module;
 
+#include "device/DglabDeviceHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
-#include "module/DglabModuleHeaders.hpp"
+// moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QObject>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+#include <memory>
 
-#include "event/DglabEventHeaders.hpp"
 
+module Dglab.Device:DeviceValueBridge;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import :DeviceValueBridge;
 import Dglab.Core;
 import Dglab.Ble;
-import Dglab.Module;
 import Dglab.Event;
-#include "DebugLog.h"
+import Dglab.Module;
 
 namespace {
 
@@ -277,3 +287,6 @@ void DeviceValueBridge::on_civet_battery(int percent) {
 void DeviceValueBridge::set_civet_value(const char* value_id, int value) {
     ModuleManager::instance().set_value(module_name_, value_id, value);
 }
+
+// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+#include "moc_DeviceValueBridge.inc"

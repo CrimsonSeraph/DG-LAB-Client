@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "net/DglabNetHeaders.hpp"
+import Dglab.Net;
 #include "ble/DglabBleHeaders.hpp"
 import Dglab.Ble;
 #include "EventMath.h"
@@ -17,8 +19,6 @@ import Dglab.Ble;
 #include <QVariantList>
 #include <QVariantMap>
 
-class DglabRelayServer;
-class IpSelector;
 class QrImageProvider;
 class QQuickImageProvider;
 class QTimer;

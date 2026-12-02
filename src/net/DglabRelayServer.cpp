@@ -1,12 +1,26 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "DglabRelayServer.h"
+// DglabRelayServer 分区的实现单元（模块 Dglab.Net）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
 
+module;
+
+#include "net/DglabNetHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
-import Dglab.Core;
-#include "DebugLog.h"
+// Qt WebSockets 只在实现单元用（声明里不暴露它的类型）
+#include <QtWebSockets/QWebSocket>
+#include <QtWebSockets/QWebSocketProtocol>
+#include <QtWebSockets/QWebSocketServer>
+
+// moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QObject>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+#include <memory>
 
 #include <QHostAddress>
 #include <QJsonArray>
@@ -16,12 +30,16 @@ import Dglab.Core;
 #include <QUrl>
 #include <QUrlQuery>
 #include <QUuid>
-
 #include <QtWebSockets/QWebSocket>
 #include <QtWebSockets/QWebSocketProtocol>
 #include <QtWebSockets/QWebSocketServer>
-
 #include <algorithm>
+
+module Dglab.Net:DglabRelayServer;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import :DglabRelayServer;
+import Dglab.Core;
 
 namespace {
 
@@ -656,3 +674,6 @@ void DglabRelayServer::stop_pulse(int channel) {
         pulse_timer_b_->stop();
     }
 }
+
+// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+#include "moc_DglabRelayServer.inc"

@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 
+#include "net/DglabNetHeaders.hpp"
+
 #include "ble/DglabBleHeaders.hpp"
 
 #include "event/DglabEventHeaders.hpp"
 import Dglab.Event;
+import Dglab.Net;
 import Dglab.Ble;
 #include "UiConnector.h"
 
@@ -13,7 +16,6 @@ import Dglab.Ble;
 #include "DebugLog.h"
 #include "DeviceController.h"
 #include "HomeBridge.h"
-#include "IpSelector.h"
 #include "LogBridge.h"
 #include "MarketBridge.h"
 #include "ModuleBridge.h"

@@ -1,6 +1,10 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "net/DglabNetHeaders.hpp"
+
+#include "device/DglabDeviceHeaders.hpp"
+
 #include "ble/DglabBleHeaders.hpp"
 
 #include "wave/DglabWaveHeaders.hpp"
@@ -14,14 +18,14 @@
 #include "event/DglabEventHeaders.hpp"
 
 import Dglab.Core;
+import Dglab.Net;
+import Dglab.Device;
 import Dglab.Ble;
 import Dglab.Wave;
 import Dglab.Rule;
 import Dglab.Event;
 #include "DebugLog.h"
-#include "DglabRelayServer.h"
 #include "IOutputDevice.h"
-#include "IpSelector.h"
 #include "QrImageProvider.h"
 #include "RuleGraph.h"
 #include "WaveLibrary.h"

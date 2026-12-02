@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "phase-8-ble",
+  "status": "phase-9-device-net",
   "conventions": {
     "naming": "一个层一个模块，命名 Dglab.<Layer>；接口单元在 modules/<layer>/，实现单元在 src/<layer>/",
     "interfaceUnit": "modules/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
@@ -663,7 +663,9 @@
             "include/device/DeviceValueBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 9,
+          "note": "Q_OBJECT 分区：moc -i 生成 moc_DeviceValueBridge.inc，实现单元末尾 include"
         }
       ]
     },
@@ -681,7 +683,9 @@
             "include/net/DglabRelayServer.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 9,
+          "note": "Q_OBJECT 分区：moc -i 生成 moc_DglabRelayServer.inc，实现单元末尾 include"
         },
         {
           "name": "IpSelector",
@@ -691,7 +695,9 @@
             "include/net/IpSelector.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 9,
+          "note": "Q_OBJECT 分区：moc -i 生成 moc_IpSelector.inc，实现单元末尾 include"
         }
       ]
     },
@@ -930,6 +936,7 @@
     "阶段 5：Module 层 4 个分区迁入 Dglab.Module（Module / PluginMeta / DataListener / ModuleManager，后两个是 Q_OBJECT，用 dglab_add_module_moc），ModuleValue 标 permanentBridge 不迁。同时把事件 schema 抽成第 10 个模块 Dglab.EventModel：Dglab.Module:PluginMeta 与 Dglab.Event 各分区都 import 它，Dglab.Module 的实现单元与 Dglab.Event 的实现单元分别 import 对方，接口层只有 EventModel 被两边依赖这一条方向，因此无环（Dglab.Event 的接口单元不 import Dglab.Module，只有实现单元 import，实现单元不产出 BMI）。GMF 头集合新增 include/event/DglabEventModelHeaders.hpp 与 include/module/DglabModuleHeaders.hpp；dglab_modules 过渡包含路径新增 third_party/miniz",
     "阶段 6：Rule 层 3 个分区迁入 Dglab.Rule（Rule / RuleGraph / RuleManager，RuleManager 为 Q_OBJECT）。接口级依赖只有 Dglab.Rule → Dglab.Core（std::shared_ptr<ConfigManager>），Dglab.Rule → Dglab.Module 只出现在实现单元；EventRuleBridge 两文件删除，EventRuntime.cpp 直接 import Dglab.Rule；dglab_modules 过渡包含路径删掉 include/rule。新发现：<QJSEngine> 进模块单元 GMF 会让 MSVC 19.52 在 IFC 收尾崩 error C1001，规则表达式求值抽到常规 TU src/rule/RuleExpression.cpp",
     "阶段 7：Wave 层 5 个分区迁入 Dglab.Wave（Wave / TagCatalog / TagRule / WaveImportExport / WaveLibrary，WaveLibrary 为 Q_OBJECT）。接口级零外部模块依赖，只有实现单元 WaveLibrary.cpp import Dglab.Core；miniz 只在 WaveImportExport.cpp 的 GMF。include/wave 只剩 GMF 头集合 + 两个门面头（Wave.h / WaveLibrary.h），TagCatalog/TagRule/WaveImportExport 三个头删除。dglab_modules 过渡包含路径删掉 include/wave。迁移遗留清单新增分类台账：ModuleValue 与 RuleExpression 标 permanent（阶段 11 不得清）",
-    "阶段 8：Ble 层 9 个分区迁入 Dglab.Ble，其中 6 个 Q_OBJECT（IOutputDevice/Coyote/Opossum/PawPrints/Civet/BleDeviceManager），6 次 dglab_add_module_moc；Qt Bluetooth 出现在声明里，dglab_modules 的 Qt::Bluetooth 提为 PUBLIC，另新增 PRIVATE Qt::Gui（CoyoteBleController.cpp 用 QGuiApplication）。接口级零外部模块依赖。为断环把 BleDeviceManager 的两个私有 connect 辅助按调用点内联（类成员与信号签名未变），并把 Coyote/PawPrints/Civet 的 import 从 BleDeviceManager 接口移到实现单元。三个 Frames 分区是纯头（无实现单元），IOutputDevice 新增了一个只承载元对象的实现单元。include/ble 只剩 GMF 头集合 + IOutputDevice.h 门面"
+    "阶段 8：Ble 层 9 个分区迁入 Dglab.Ble，其中 6 个 Q_OBJECT（IOutputDevice/Coyote/Opossum/PawPrints/Civet/BleDeviceManager），6 次 dglab_add_module_moc；Qt Bluetooth 出现在声明里，dglab_modules 的 Qt::Bluetooth 提为 PUBLIC，另新增 PRIVATE Qt::Gui（CoyoteBleController.cpp 用 QGuiApplication）。接口级零外部模块依赖。为断环把 BleDeviceManager 的两个私有 connect 辅助按调用点内联（类成员与信号签名未变），并把 Coyote/PawPrints/Civet 的 import 从 BleDeviceManager 接口移到实现单元。三个 Frames 分区是纯头（无实现单元），IOutputDevice 新增了一个只承载元对象的实现单元。include/ble 只剩 GMF 头集合 + IOutputDevice.h 门面",
+    "阶段 9：Device（DeviceValueBridge）与 Net（DglabRelayServer / IpSelector）3 个 Q_OBJECT 分区迁入 Dglab.Device / Dglab.Net，3 次 dglab_add_module_moc。Device 接口 import Dglab.Ble + Dglab.Event（声明里有 PawPrintsBleController* / EventRuntime* / EventDefinition / ModuleValue）；Net 的声明里有 QWebSocket*/QWebSocketServer*，Qt WebSockets 头进入 Net 的 GMF 头集合且 dglab_modules 的 Qt::WebSockets 提为 PUBLIC。三个旧头的包含者全是 .cpp/测试 → 直接删除，未留门面；并清掉未迁移头里的 3 条前向声明。迁移台账新增第 7 条 debt（阶段 8 内联的两个 watch_* 私有辅助）"
   ]
 }

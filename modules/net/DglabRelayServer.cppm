@@ -1,24 +1,17 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/net/DglabRelayServer.h 迁入模块；该头已删除。
 
-#include <QJsonObject>
-#include <QObject>
-#include <QString>
-#include <QStringList>
-#include <QVariantList>
+module;
 
-#include <map>
-#include <memory>
+#include "net/DglabNetHeaders.hpp"
 
-class QWebSocket;
-class QWebSocketServer;
-class QTimer;
+export module Dglab.Net:DglabRelayServer;
 
 // DglabRelayServer - 应用内 DG-LAB WebSocket 中转服务（V3 / V4）
 // 端口、配对模型与消息集合见 include/README.md 的「关键协议与约定」
-class DglabRelayServer : public QObject {
+export class DglabRelayServer : public QObject {
     Q_OBJECT
 
 public:

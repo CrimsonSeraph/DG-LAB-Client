@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "net/DglabNetHeaders.hpp"
+import Dglab.Net;
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -19,7 +21,6 @@ class AppBridge;
 class QColor;
 class DeviceController;
 class HomeBridge;
-class IpSelector;
 class LogBridge;
 class MarketBridge;
 class NoticeBridge;

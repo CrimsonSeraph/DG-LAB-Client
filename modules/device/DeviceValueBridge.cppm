@@ -1,27 +1,20 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/device/DeviceValueBridge.h 迁入模块；该头已删除。
 
-#include "ble/DglabBleHeaders.hpp"
+module;
+
+#include "device/DglabDeviceHeaders.hpp"
+
+export module Dglab.Device:DeviceValueBridge;
+
+// 分区单元对其它分区/模块没有隐式可见性，用到的要显式 import
 import Dglab.Ble;
-#include "event/DglabEventModelHeaders.hpp"
-#include "module/ModuleValue.h"
-
-#include <QObject>
-
-#include <string>
-#include <vector>
-
-// EventRuntime 已迁到模块 Dglab.Event：前置声明会与模块实体冲突（C7756）并在消费方遮蔽定义，
-// 这里改成门面式包含（GMF 头集合 + import Dglab.Event）；本头不进入任何模块单元的 GMF。
-#include "event/DglabEventHeaders.hpp"
-
 import Dglab.Event;
 
-
 // paw_values - 爪印在数值模块 `paw` 下的数值定义（驱动、桥接与单元测试共用）
-namespace paw_values {
+export namespace paw_values {
 
     /// @brief 单个数值的定义（id / 展示名 / 钳制范围）
     struct ValueSpec {
@@ -89,7 +82,7 @@ namespace paw_values {
 } // namespace paw_values
 
 // civet_values - 灵猫在数值模块 `civet` 下的数值定义（驱动、桥接与单元测试共用）
-namespace civet_values {
+export namespace civet_values {
 
     /// @brief 单个数值的定义（id / 展示名 / 钳制范围）
     struct ValueSpec {
@@ -173,7 +166,7 @@ namespace civet_values {
 // 只有配置 app.devices.paw.d0_values 为 true 时才落值；
 // 灵猫气压每 100ms 上报一次，只在变化达到 app.devices.civet.pressure_epsilon（单位 0.01 kPa）
 // 时才写 pressure / raw，其余上报丢弃并计数，避免 10Hz 触发规则求值
-class DeviceValueBridge : public QObject {
+export class DeviceValueBridge : public QObject {
     Q_OBJECT
 
 public:
