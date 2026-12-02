@@ -1,27 +1,15 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
-// 输入设备多实例测试：实例模块名生成（MAC 后四位）与同后四位消歧，
-// 以及「注册 → 事件声明出现 → 断开注销 → 事件声明消失 → 再注册重新出现」的全链路。
+// 输入设备多实例测试：实例模块名生成（MAC 后四位）与同后四位消歧
+// 覆盖「注册 → 事件声明出现 → 断开注销 → 事件声明消失 → 再注册重新出现」全链路
 // 配置在临时目录内构造，不读写仓库里的 config/
 
-#include "device/DglabDeviceHeaders.hpp"
-
 #include "ble/DglabBleHeaders.hpp"
-
 #include "core/DglabCoreHeaders.hpp"
-
-#include "module/DglabModuleHeaders.hpp"
-
+#include "device/DglabDeviceHeaders.hpp"
 #include "event/DglabEventHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Device;
-import Dglab.Ble;
-import Dglab.Module;
-import Dglab.Event;
+#include "module/DglabModuleHeaders.hpp"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -32,6 +20,12 @@ import Dglab.Event;
 #include <filesystem>
 #include <set>
 #include <string>
+
+import Dglab.Ble;
+import Dglab.Core;
+import Dglab.Device;
+import Dglab.Event;
+import Dglab.Module;
 
 namespace {
 

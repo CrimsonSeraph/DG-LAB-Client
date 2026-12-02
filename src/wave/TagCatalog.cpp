@@ -1,9 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// TagCatalog 分区的实现单元（模块 Dglab.Wave）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// TagCatalog 分区的实现单元（模块 Dglab.Wave）
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/device/DeviceValueBridge.h 迁入模块；该头已删除。
+// DeviceValueBridge 分区的接口单元，只放声明；实现单元见 src/device/DeviceValueBridge.cpp
 
 module;
 
@@ -246,9 +246,9 @@ public:
         return {rise, drop};
     }
 
-    static constexpr const char* kModuleName = "paw";      ///< 爪印的旧模块标识（单实例时代的模块名，仅用于旧配置迁移与声明核对）
+    static constexpr const char* kModuleName = "paw";        ///< 爪印的旧模块标识（单实例时代的模块名，仅用于旧配置迁移与声明核对）
     static constexpr const char* kCivetModuleName = "civet"; ///< 灵猫的旧模块标识（同上）
-    static constexpr int kCivetDefaultEpsilon = 10;        ///< 气压落值阈值缺省值（10 个 0.01 kPa，即 0.1 kPa）
+    static constexpr int kCivetDefaultEpsilon = 10;          ///< 气压落值阈值缺省值（10 个 0.01 kPa，即 0.1 kPa）
 
     /// @brief D0 物理数据是否写入数值（配置 app.devices.paw.d0_values，缺省 false）
     bool d0_values_enabled() const { return d0_values_; }
@@ -276,16 +276,16 @@ private:
     void on_civet_battery(int percent);
     void set_civet_value(const char* value_id, int value);
 
-    DeviceKind kind_ = DeviceKind::PawPrints; ///< 设备种类
-    std::string module_name_;                ///< 实例数值模块名（paw_430C 之类）
-    std::string display_name_;               ///< 实例显示名（爪印 430C 之类）
-    QObject* driver_ = nullptr;              ///< 驱动实例（可为空）
-    EventRuntime* event_runtime_ = nullptr;  ///< 事件运行时（可为空：为空时不动内置声明）
-    bool shut_down_ = false;                 ///< 是否已注销
-    bool d0_values_ = false;                 ///< D0 物理数据是否落值
-    bool d0_skipped_logged_ = false;         ///< D0 未落值是否已记录一次
+    DeviceKind kind_ = DeviceKind::PawPrints;  ///< 设备种类
+    std::string module_name_;                  ///< 实例数值模块名（paw_430C 之类）
+    std::string display_name_;                 ///< 实例显示名（爪印 430C 之类）
+    QObject* driver_ = nullptr;                ///< 驱动实例（可为空）
+    EventRuntime* event_runtime_ = nullptr;    ///< 事件运行时（可为空：为空时不动内置声明）
+    bool shut_down_ = false;                   ///< 是否已注销
+    bool d0_values_ = false;                   ///< D0 物理数据是否落值
+    bool d0_skipped_logged_ = false;           ///< D0 未落值是否已记录一次
     int civet_epsilon_ = kCivetDefaultEpsilon; ///< 气压落值阈值（0.01 kPa）
-    int civet_last_pressure_ = 0;           ///< 上一次落值的气压原始值
-    int civet_suppressed_ = 0;              ///< 未达阈值被丢弃的气压上报数
-    bool civet_suppressed_logged_ = false;  ///< 阈值丢帧是否已记录一次
+    int civet_last_pressure_ = 0;              ///< 上一次落值的气压原始值
+    int civet_suppressed_ = 0;                 ///< 未达阈值被丢弃的气压上报数
+    bool civet_suppressed_logged_ = false;     ///< 阈值丢帧是否已记录一次
 };

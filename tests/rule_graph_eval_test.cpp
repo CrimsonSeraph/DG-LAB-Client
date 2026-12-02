@@ -1,34 +1,24 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
-// 规则图求值链路与启用级联的回归测试：
-//   1) 插件图默认输出的上游子图求值 → 总图插件输出节点 → 通道节点；
-//   2) 启动/停止通道、启用/停用图输出时，依赖集合（子规则与事件）的级联启用；
-//   3) 事件侧运行期启用集合对映射 enabled 的覆盖。
-// 全部用例在临时目录内构造规则图与配置，不读写仓库里的 config/。
-
-#include "rule/DglabRuleHeaders.hpp"
+// 规则图求值链路与启用级联的回归测试
+// 覆盖上游子图求值 → 总图插件输出节点 → 通道节点，启停通道与图输出时依赖集合的级联启用
+// 覆盖事件侧运行期启用集合对映射 enabled 的覆盖
+// 全部用例在临时目录内构造规则图与配置，不读写仓库里的 config/
 
 #include "core/DglabCoreHeaders.hpp"
-
-#include "module/DglabModuleHeaders.hpp"
-
 #include "event/DglabEventHeaders.hpp"
+#include "module/DglabModuleHeaders.hpp"
+#include "rule/DglabRuleHeaders.hpp"
 
-import Dglab.Core;
-import Dglab.Rule;
-import Dglab.Module;
-import Dglab.Event;
 #include "RuleGraph.h"
+
+#include <nlohmann/json.hpp>
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QJsonObject>
 #include <QTemporaryDir>
-
-#include <nlohmann/json.hpp>
 
 #include <cstdio>
 #include <filesystem>
@@ -38,6 +28,11 @@ import Dglab.Event;
 #include <set>
 #include <string>
 #include <vector>
+
+import Dglab.Core;
+import Dglab.Event;
+import Dglab.Module;
+import Dglab.Rule;
 
 namespace {
 
@@ -73,8 +68,7 @@ namespace {
         if (expected == actual) {
             return;
         }
-        const std::string detail = std::string(expr) + " expected \"" + expected + "\" actual \""
-            + actual + "\"";
+        const std::string detail = std::string(expr) + " expected \"" + expected + "\" actual \"" + actual + "\"";
         fail(case_name, detail.c_str(), line);
     }
 
@@ -177,8 +171,7 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(rules_dir);
 
     // 样例规则图：总图（插件输出 → 通道 A）与插件图（hp + damage → 默认输出）
-    if (!write_text(rules_dir + "/rules.json", TOP_GRAPH_JSON)
-        || !write_text(rules_dir + "/plugin_probe.json", PLUGIN_GRAPH_JSON)) {
+    if (!write_text(rules_dir + "/rules.json", TOP_GRAPH_JSON) || !write_text(rules_dir + "/plugin_probe.json", PLUGIN_GRAPH_JSON)) {
         std::fprintf(stderr, "FAIL: 样例文件写入失败\n");
         return 2;
     }
@@ -199,9 +192,9 @@ int main(int argc, char** argv) {
     std::vector<ModuleValue> values;
     values.emplace_back("hp", "生命值", QueryPeriod::SECOND, "hp");
     values.emplace_back("damage", "本回合伤害", QueryPeriod::SECOND, "damage");
-    CHECK_TRUE("module-register", ModuleManager::instance().register_module_values("probe", values, { "A" }));
+    CHECK_TRUE("module-register", ModuleManager::instance().register_module_values("probe", values, {"A"}));
 
-    // 1) 依赖集合：总图查询并入插件图一层
+    // 依赖集合：总图查询并入插件图一层
     RuleGraph top_graph;
     top_graph.load(QStringLiteral("rules.json"));
     CHECK_TRUE("top-graph-loaded", !top_graph.nodes().empty());
@@ -214,15 +207,15 @@ int main(int argc, char** argv) {
 
     // 1b) 事件侧：插件声明的事件进入依赖集合（纯数据结构，不依赖插件加载）
     GraphDependency event_dependency;
-    event_dependency.plugins = { "probe" };
+    event_dependency.plugins = {"probe"};
     std::map<std::string, std::vector<std::string>> plugin_events;
-    plugin_events["probe"] = { "hit", "threshold" };
+    plugin_events["probe"] = {"hit", "threshold"};
     RuleManager::fill_dependency_events(plugin_events, event_dependency);
     CHECK_INT("dependency-event-count", 2, static_cast<int>(event_dependency.events.size()));
     CHECK_STRING("dependency-event-first", "probe/hit", event_dependency.events[0]);
     CHECK_STRING("dependency-event-second", "probe/threshold", event_dependency.events[1]);
 
-    // 2) 启动通道 A：依赖集合中的子规则视为启用
+    // 启动通道 A：依赖集合中的子规则视为启用
     int command_count = 0;
     QJsonObject last_command;
     QObject::connect(&RuleManager::instance(), &RuleManager::rule_command_ready,
@@ -239,7 +232,7 @@ int main(int argc, char** argv) {
     CHECK_INT("cascade-event-empty", 0,
         static_cast<int>(RuleManager::instance().get_cascade_enabled_events().size()));
 
-    // 3) 多图求值：模块数值变化 → 插件图 40+7 → 总图插件输出 → 通道 A
+    // 多图求值：模块数值变化 → 插件图 40+7 → 总图插件输出 → 通道 A
     ModuleManager::instance().set_value("probe", "hp", 40);
     CHECK_TRUE("no-output-when-incomplete", !RuleManager::instance().get_plugin_graph_output("probe").has_value());
     ModuleManager::instance().set_value("probe", "damage", 7);
@@ -257,7 +250,7 @@ int main(int argc, char** argv) {
         last_command.value(QStringLiteral("channel")).toString().toStdString());
     CHECK_INT("channel-command-value", 47, last_command.value(QStringLiteral("value")).toInt());
 
-    // 4) 停止通道 A：级联解除，求值继续但不再下发
+    // 停止通道 A：级联解除，求值继续但不再下发
     RuleManager::instance().set_channel_enabled("A", false);
     CHECK_INT("cascade-cleared", 0,
         static_cast<int>(RuleManager::instance().get_cascade_enabled_rules().size()));
@@ -269,7 +262,7 @@ int main(int argc, char** argv) {
     CHECK_TRUE("channel-output-after-stop-has-value", stopped_output.has_value());
     CHECK_INT("channel-output-after-stop", 57, stopped_output.value_or(-1));
 
-    // 5) 规则图输出的启停（同样带级联）
+    // 规则图输出的启停（同样带级联）
     CHECK_TRUE("graph-output-disabled-default", !RuleManager::instance().is_graph_output_enabled("plugin:probe"));
     CHECK_TRUE("graph-output-enable", RuleManager::instance().set_graph_output_enabled("plugin:probe", true));
     CHECK_TRUE("graph-output-enabled", RuleManager::instance().is_graph_output_enabled("plugin:probe"));
@@ -281,7 +274,7 @@ int main(int argc, char** argv) {
         static_cast<int>(RuleManager::instance().get_cascade_enabled_rules().size()));
     CHECK_TRUE("graph-output-unknown-ref", !RuleManager::instance().set_graph_output_enabled("", true));
 
-    // 6) 事件侧：运行期启用集合覆盖映射的 enabled，且不写回配置
+    // 事件侧：运行期启用集合覆盖映射的 enabled，且不写回配置
     std::map<std::string, EventConfig> configs;
     EventConfig hit_config;
     hit_config.enabled = false;
@@ -289,7 +282,7 @@ int main(int argc, char** argv) {
     EventConfig quiet_config;
     quiet_config.enabled = false;
     configs["quiet"] = quiet_config;
-    const std::set<std::string> whitelist = { "probe/hit" };
+    const std::set<std::string> whitelist = {"probe/hit"};
     apply_cascade_enabled("probe", whitelist, configs);
     CHECK_TRUE("event-mapping-override", configs["hit"].enabled);
     CHECK_TRUE("event-mapping-untouched", !configs["quiet"].enabled);
@@ -302,7 +295,7 @@ int main(int argc, char** argv) {
     runtime.set_cascade_events({});
     CHECK_INT("event-runtime-cleared", 0, static_cast<int>(runtime.cascade_events().size()));
 
-    // 7) 全局通道上限：键为 app.channels.<通道>，与插件无关
+    // 全局通道上限：键为 app.channels.<通道>，与插件无关
     EventChannelConfig channel_a;
     channel_a.limit = 240;
     channel_a.safety = 180;
@@ -317,7 +310,7 @@ int main(int argc, char** argv) {
 
     // 7b) 旧键迁移：全局键缺失时取 app.plugins.<模块>.channels.<通道> 的首个存在值并写回全局键
     AppConfig::instance().set_value<nlohmann::json>("app.plugins.legacy.channels.B",
-        nlohmann::json{ { "limit", 111 }, { "safety", 99 } });
+        nlohmann::json{{"limit", 111}, {"safety", 99}});
     const EventChannelConfig migrated = read_channel_config("B");
     CHECK_INT("channel-migrate-limit", 111, migrated.limit);
     CHECK_INT("channel-migrate-safety", 99, migrated.safety);
@@ -325,11 +318,11 @@ int main(int argc, char** argv) {
 
     // 7c) 迁移只发生一次：全局键已存在后不再读旧键
     AppConfig::instance().set_value<nlohmann::json>("app.plugins.legacy.channels.B",
-        nlohmann::json{ { "limit", 222 }, { "safety", 222 } });
+        nlohmann::json{{"limit", 222}, {"safety", 222}});
     CHECK_INT("channel-migrate-once", 111, read_channel_config("B").limit);
     CHECK_INT("channel-migrate-once-safety", 99, read_channel_config("B").safety);
 
-    // 8) 事件输出数据类型：三个取值可读写，非法与缺失回落 strength
+    // 事件输出数据类型：三个取值可读写，非法与缺失回落 strength
     EventDefinition typed_definition;
     typed_definition.id = "typed";
     EventConfig typed_config;
@@ -359,13 +352,13 @@ int main(int argc, char** argv) {
     CHECK_STRING("data-type-missing-default", "strength",
         event_data_type_to_string(read_event_config("probe", missing_definition).dataType));
 
-    // 9) 事件启用不落盘：写事件配置不产生 enabled 字段
+    // 事件启用不落盘：写事件配置不产生 enabled 字段
     const nlohmann::json typed_raw = raw_subtree("app.plugins.probe.events.typed");
     CHECK_TRUE("event-enabled-not-persisted", typed_raw.find("enabled") == typed_raw.end());
 
     // 10) 通道节点改造：目标设备解析（跟随默认 / 指定 MAC / 离线 MAC）
-    const QStringList online = { QStringLiteral("D3:3B:5A:FA:43:0C"),
-        QStringLiteral("AA:BB:CC:DD:EE:01") };
+    const QStringList online = {QStringLiteral("D3:3B:5A:FA:43:0C"),
+        QStringLiteral("AA:BB:CC:DD:EE:01")};
     const QString default_device = QStringLiteral("d3:3b:5a:fa:43:0c");
 
     // 跟随默认设备：解析到当前默认设备（大小写不敏感）
@@ -525,8 +518,7 @@ int main(int argc, char** argv) {
     // 引用列表在批量保存末尾统一重建：插件图默认输出节点重新指向总规则图
     const int reloaded_output_id = reloaded_plugin.default_output_node();
     const GraphNode* reloaded_output = reloaded_plugin.find_node(reloaded_output_id);
-    CHECK_TRUE("batch-save-references-synced", reloaded_output != nullptr
-        && reloaded_output->references.contains(rule_graph_top_ref()));
+    CHECK_TRUE("batch-save-references-synced", reloaded_output != nullptr && reloaded_output->references.contains(rule_graph_top_ref()));
 
     // 13b) 总图没有可写入的规则文件：记一条失败（空标识），插件图仍然写盘
     RuleGraph extra_plugin;

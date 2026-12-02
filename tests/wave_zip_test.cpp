@@ -1,29 +1,24 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
-// 波形 zip 批量互操作回归测试：多波形导出 zip 后重新导入（冲突策略跳过）、
-// 归档内混入非 .pulse 条目与损坏条目、路径穿越条目名被拒绝、单文件与总量解压上限，
-// 以及 store 与 deflate 两种压缩方式的读取。
+// 波形 zip 批量互操作回归测试：多波形导出 zip 后重新导入（冲突策略跳过）
+// 覆盖归档内混入非 .pulse 条目与损坏条目、路径穿越条目名被拒绝、单文件与总量解压上限
+// 覆盖 store 与 deflate 两种压缩方式的读取
 // 全部用例在临时目录内构造，不触碰仓库 config/
 
+#include "core/DglabCoreHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
 
-#include "core/DglabCoreHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Wave;
 #include "Wave.h"
 #include "WaveLibrary.h"
+
+#include <miniz.h>
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QStringList>
 #include <QTemporaryDir>
-
-#include <miniz.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -33,6 +28,9 @@ import Dglab.Wave;
 #include <string>
 #include <utility>
 #include <vector>
+
+import Dglab.Core;
+import Dglab.Wave;
 
 #define CHECK_INT(case_name, expected, actual) check_int((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_TRUE(case_name, expr) check_true((case_name), (expr), #expr, __LINE__)
@@ -123,7 +121,7 @@ namespace {
     bool reset_library(WaveLibrary& library, const std::string& waves_dir) {
         nlohmann::json json;
         json["version"] = "1.1";
-        json["current"] = { { "A", "" }, { "B", "" } };
+        json["current"] = {{"A", ""}, {"B", ""}};
         json["waves"] = nlohmann::json::object();
         std::ofstream output(waves_dir + "/waves.json", std::ios::trunc);
         if (!output.is_open()) {
@@ -186,7 +184,7 @@ namespace {
         const QString path = temp_dir + QStringLiteral("/wave_bundle.zip");
         QString error;
         QStringList notes;
-        const std::vector<std::string> exported = { "测试甲", "快/速", "快\\速" };
+        const std::vector<std::string> exported = {"测试甲", "快/速", "快\\速"};
         CHECK_TRUE(name, library.export_zip(path, exported, error, notes));
         CHECK_TRUE(name, error.isEmpty());
         CHECK_TRUE(name, notes.isEmpty());
@@ -248,11 +246,11 @@ namespace {
         const char* name = "zip/non_pulse";
         CHECK_TRUE(name, reset_library(library, waves_dir));
         QByteArray archive;
-        CHECK_TRUE(name, make_zip({ { QStringLiteral("好波形.pulse"), QByteArray(PULSE_A) },
-                                      { QStringLiteral("说明.txt"), QByteArray("hello") },
-                                      { QStringLiteral("waves/子目录波形.pulse"), QByteArray(PULSE_A) },
-                                      { QStringLiteral("index.json"), QByteArray("{ 不是合法 JSON") } },
-                         6, archive));
+        CHECK_TRUE(name, make_zip({{QStringLiteral("好波形.pulse"), QByteArray(PULSE_A)},
+                                      {QStringLiteral("说明.txt"), QByteArray("hello")},
+                                      {QStringLiteral("waves/子目录波形.pulse"), QByteArray(PULSE_A)},
+                                      {QStringLiteral("index.json"), QByteArray("{ 不是合法 JSON")}},
+                             6, archive));
         const QString path = temp_dir + QStringLiteral("/mixed.zip");
         CHECK_TRUE(name, write_file_bytes(path, archive));
 
@@ -281,9 +279,9 @@ namespace {
         const char* name = "zip/corrupt_entry";
         CHECK_TRUE(name, reset_library(library, waves_dir));
         QByteArray archive;
-        CHECK_TRUE(name, make_zip({ { QStringLiteral("损坏.pulse"), QByteArray("这不是脉冲文本") },
-                                      { QStringLiteral("正常.pulse"), QByteArray(PULSE_A) } },
-                         6, archive));
+        CHECK_TRUE(name, make_zip({{QStringLiteral("损坏.pulse"), QByteArray("这不是脉冲文本")},
+                                      {QStringLiteral("正常.pulse"), QByteArray(PULSE_A)}},
+                             6, archive));
         const QString path = temp_dir + QStringLiteral("/corrupt.zip");
         CHECK_TRUE(name, write_file_bytes(path, archive));
 
@@ -306,17 +304,17 @@ namespace {
         CHECK_TRUE(name, reset_library(library, waves_dir));
 
         // miniz 写入侧会拒绝非法条目名：先写等长占位名，再把条目名替换成穿越名（只测读取侧）
-        const QString placeholder_up = QStringLiteral("AAAAAAAAAAAAA");     // 13 字节
-        const QString placeholder_abs = QStringLiteral("BBBBBBBBBB");      // 10 字节
+        const QString placeholder_up = QStringLiteral("AAAAAAAAAAAAA");         // 13 字节
+        const QString placeholder_abs = QStringLiteral("BBBBBBBBBB");           // 10 字节
         const QString placeholder_nested = QStringLiteral("CCCCCCCCCCCCCCCCC"); // 17 字节
-        const QString placeholder_drive = QStringLiteral("DDDDDDDDDDDDDD"); // 14 字节
+        const QString placeholder_drive = QStringLiteral("DDDDDDDDDDDDDD");     // 14 字节
         QByteArray archive;
-        CHECK_TRUE(name, make_zip({ { placeholder_up, QByteArray(PULSE_A) },
-                                      { placeholder_abs, QByteArray(PULSE_A) },
-                                      { placeholder_nested, QByteArray(PULSE_A) },
-                                      { placeholder_drive, QByteArray(PULSE_A) },
-                                      { QStringLiteral("正常.pulse"), QByteArray(PULSE_A) } },
-                         6, archive));
+        CHECK_TRUE(name, make_zip({{placeholder_up, QByteArray(PULSE_A)},
+                                      {placeholder_abs, QByteArray(PULSE_A)},
+                                      {placeholder_nested, QByteArray(PULSE_A)},
+                                      {placeholder_drive, QByteArray(PULSE_A)},
+                                      {QStringLiteral("正常.pulse"), QByteArray(PULSE_A)}},
+                             6, archive));
         archive.replace(placeholder_up.toUtf8(), QByteArray("../evil.pulse"));
         archive.replace(placeholder_abs.toUtf8(), QByteArray("/abs.pulse"));
         archive.replace(placeholder_nested.toUtf8(), QByteArray("sub/../../x.pulse"));
@@ -349,7 +347,7 @@ namespace {
         // 单文件超限：5 MiB（deflate 后归档很小，用来验证压缩炸弹拦截）
         QByteArray archive;
         CHECK_TRUE(name,
-            make_zip({ { QStringLiteral("巨无霸.pulse"), QByteArray(5 * 1024 * 1024, 'A') } }, 6, archive));
+            make_zip({{QStringLiteral("巨无霸.pulse"), QByteArray(5 * 1024 * 1024, 'A')}}, 6, archive));
         const QString big_path = temp_dir + QStringLiteral("/big_entry.zip");
         CHECK_TRUE(name, write_file_bytes(big_path, archive));
         CHECK_TRUE(name, archive.size() < 1024 * 1024);
@@ -365,7 +363,7 @@ namespace {
         QByteArray total_archive;
         std::vector<std::pair<QString, QByteArray>> items;
         for (int index = 0; index < 9; ++index) {
-            items.push_back({ QStringLiteral("块%1.pulse").arg(index), QByteArray(4 * 1024 * 1024, 'B') });
+            items.push_back({QStringLiteral("块%1.pulse").arg(index), QByteArray(4 * 1024 * 1024, 'B')});
         }
         CHECK_TRUE(name, make_zip(items, 6, total_archive));
         const QString total_path = temp_dir + QStringLiteral("/big_total.zip");
@@ -386,8 +384,7 @@ namespace {
         // 导出侧：deflate（本地头压缩方式 = 8），读回内容一致
         QByteArray deflate_archive;
         QString build_error;
-        const std::vector<wave_io::ZipEntry> written
-            = { { QStringLiteral("压缩.pulse"), QByteArray(PULSE_A) } };
+        const std::vector<wave_io::ZipEntry> written = {{QStringLiteral("压缩.pulse"), QByteArray(PULSE_A)}};
         CHECK_TRUE(name, wave_io::build_zip(written, deflate_archive, build_error));
         CHECK_TRUE(name, build_error.isEmpty());
         CHECK_INT(name, 8, first_entry_method(deflate_archive));
@@ -403,7 +400,7 @@ namespace {
         // 读取侧：store（压缩方式 = 0）的归档照常导入
         QByteArray store_archive;
         CHECK_TRUE(name,
-            make_zip({ { QStringLiteral("不压缩.pulse"), QByteArray(PULSE_A) } }, 0, store_archive));
+            make_zip({{QStringLiteral("不压缩.pulse"), QByteArray(PULSE_A)}}, 0, store_archive));
         CHECK_INT(name, 0, first_entry_method(store_archive));
         const QString store_path = temp_dir + QStringLiteral("/store.zip");
         CHECK_TRUE(name, write_file_bytes(store_path, store_archive));

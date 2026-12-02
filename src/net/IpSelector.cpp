@@ -1,23 +1,24 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// IpSelector 分区的实现单元（模块 Dglab.Net）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
+// IpSelector 分区的实现单元（模块 Dglab.Net）
+// 模块声明之后不再出现 #include，末尾的 metaobject .inc 除外
 
 module;
 
-#include "net/DglabNetHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "net/DglabNetHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QHostAddress>
 #include <QObject>
 #include <QtCore/qmetatype.h>
 #include <QtCore/qtmochelpers.h>
 #include <QtCore/qxptype_traits.h>
-#include <memory>
 
-#include <QHostAddress>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -29,10 +30,10 @@ import Dglab.Core;
 
 namespace {
 
-    constexpr char CONFIG_BLACKLIST[] = "app.network.ip_blacklist"; // 黑名单配置键
-    constexpr char CONFIG_WHITELIST[] = "app.network.ip_whitelist"; // 白名单配置键
+    constexpr char CONFIG_BLACKLIST[] = "app.network.ip_blacklist";  // 黑名单配置键
+    constexpr char CONFIG_WHITELIST[] = "app.network.ip_whitelist";  // 白名单配置键
     constexpr char CONFIG_SELECTED_IP[] = "app.network.selected_ip"; // 手动选中地址配置键
-    constexpr char FALLBACK_IP[] = "127.0.0.1";                     // 无有效网卡时的回退地址
+    constexpr char FALLBACK_IP[] = "127.0.0.1";                      // 无有效网卡时的回退地址
 
     // 默认黑名单：虚拟网卡、VPN 与蓝牙网络（覆盖 Hyper-V / VMware / WSL / Radmin / TAP）
     std::vector<std::string> default_blacklist() {
@@ -189,8 +190,7 @@ void IpSelector::set_selected_ip(const QString& ip) {
 
 bool IpSelector::is_interface_usable(const QNetworkInterface& interface) {
     const auto flags = interface.flags();
-    return flags.testFlag(QNetworkInterface::IsUp) && flags.testFlag(QNetworkInterface::IsRunning)
-        && !flags.testFlag(QNetworkInterface::IsLoopBack);
+    return flags.testFlag(QNetworkInterface::IsUp) && flags.testFlag(QNetworkInterface::IsRunning) && !flags.testFlag(QNetworkInterface::IsLoopBack);
 }
 
 QString IpSelector::describe_interface(const QNetworkInterface& interface) {
@@ -199,8 +199,7 @@ QString IpSelector::describe_interface(const QNetworkInterface& interface) {
 }
 
 bool IpSelector::is_interface_excluded(const QNetworkInterface& interface) const {
-    return contains_any_keyword(interface.name(), blacklist_)
-        || contains_any_keyword(interface.humanReadableName(), blacklist_);
+    return contains_any_keyword(interface.name(), blacklist_) || contains_any_keyword(interface.humanReadableName(), blacklist_);
 }
 
 QString IpSelector::ipv4_of_interface(const QNetworkInterface& interface) const {

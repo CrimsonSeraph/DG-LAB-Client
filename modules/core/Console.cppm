@@ -1,9 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Console 分区接口单元：只放声明。
-// <windows.h> 只在实现单元的 GMF 里 include——它的宏与类型会污染 BMI，
-// 而接口单元只需要 #ifdef _WIN32 保持一致的条件成员声明。
+// Console 分区的接口单元，只放声明；实现单元见 src/core/Console.cpp
+// <windows.h> 只在实现单元的 GMF 里 include，接口单元只留 #ifdef _WIN32 的条件成员声明
 module;
 
 #include "core/DglabCoreHeaders.hpp"

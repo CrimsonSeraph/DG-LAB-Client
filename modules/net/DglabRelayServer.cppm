@@ -1,7 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/net/DglabRelayServer.h 迁入模块；该头已删除。
+// DglabRelayServer 分区的接口单元，只放声明；实现单元见 src/net/DglabRelayServer.cpp
 
 module;
 

@@ -1,19 +1,18 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 // 型号识别测试：名称命中型号表、名称未命中时按 MAC 记忆补齐、首帧反推（含 0xD0 歧义返回未知）
 // 全部用例只调纯函数（CoyoteBleController::identify / model_from_frame_head），不连接设备
 
 
 #include "ble/DglabBleHeaders.hpp"
-import Dglab.Ble;
 
 #include <QString>
 
 #include <cstdio>
 #include <cstdlib>
+
+import Dglab.Ble;
 
 namespace {
 
@@ -32,8 +31,7 @@ namespace {
         }
         const QByteArray a = actual.toUtf8();
         const QByteArray e = expected.toUtf8();
-        const std::string detail = std::string("expected \"") + e.constData() + "\" but got \""
-            + a.constData() + "\"";
+        const std::string detail = std::string("expected \"") + e.constData() + "\" but got \"" + a.constData() + "\"";
         fail(case_name, detail.c_str(), line);
     }
 
@@ -42,8 +40,7 @@ namespace {
         if (actual == expected) {
             return;
         }
-        const std::string detail = "expected " + std::to_string(expected) + " but got "
-            + std::to_string(actual);
+        const std::string detail = "expected " + std::to_string(expected) + " but got " + std::to_string(actual);
         fail(case_name, detail.c_str(), line);
     }
 

@@ -3,19 +3,21 @@
 
 #pragma once
 
+#include "ble/DglabBleHeaders.hpp"
 #include "net/DglabNetHeaders.hpp"
-import Dglab.Net;
+
 #include <QList>
 #include <QObject>
 #include <QPointer>
 #include <QQuickWindow>
 #include <QSet>
 #include <QString>
-#include "ble/DglabBleHeaders.hpp"
-import Dglab.Ble;
 #include <QTimer>
 
 #include <functional>
+
+import Dglab.Ble;
+import Dglab.Net;
 
 class AppBridge;
 class QColor;

@@ -1,22 +1,17 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// UpdateManager 分区的实现单元。模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// UpdateManager 分区的实现单元
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
 #include "core/DglabCoreHeaders.hpp"
-#include "core/DebugLog_macros.hpp"
 
 #include "AppVersion.h"
+#include "core/DebugLog_macros.hpp"
 
 // moc 生成的 metaobject 代码里会 #include 这几个头：GMF 先包含，模块 purview 里才会是空操作
-#include <QObject>
-#include <QtCore/qmetatype.h>
-#include <QtCore/qtmochelpers.h>
-#include <QtCore/qxptype_traits.h>
-#include <memory>
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -27,12 +22,18 @@ module;
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QObject>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QTimer>
 #include <QVersionNumber>
 #include <QtConcurrent>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+
+#include <memory>
 #include <string>
 
 module Dglab.Core:UpdateManager;

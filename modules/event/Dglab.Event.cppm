@@ -1,8 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Dglab.Event 聚合单元：事件层的 5 个分区（纯函数、映射与互斥、引擎、运行期宿主）。
-// 消费方按硬规则先 include "event/DglabEventHeaders.hpp" 再 import Dglab.Event。
+// Dglab.Event 的聚合单元：事件层 5 个分区（纯函数、映射与互斥、引擎、运行期宿主）
+// 消费方先 include "event/DglabEventHeaders.hpp" 再 import Dglab.Event
 
 module;
 

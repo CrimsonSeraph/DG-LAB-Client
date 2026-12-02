@@ -1,18 +1,18 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "TrayController.h"
-
 #include "core/DglabCoreHeaders.hpp"
 
-import Dglab.Core;
 #include "DebugLog.h"
+#include "TrayController.h"
 
 #include <QAction>
 #include <QCoreApplication>
 #include <QIcon>
 #include <QMenu>
 #include <QQuickWindow>
+
+import Dglab.Core;
 
 namespace {
 

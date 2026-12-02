@@ -7,19 +7,15 @@
 #include <QString>
 
 // NoticeBridge - 版本注意事项桥接
-//
-// 载体是随 Qt 资源打包的 assets/notices.json（运行期路径 :/notices/assets/notices.json）：
-//   { "schemaVersion": 1, "notices": [ { "id", "level", "title", "body": [...] }, ... ] }
-// 结构只增不改：未知字段一律忽略；「没有内容」按关键字段判定（notices 为空数组，或条目缺
-// level / title / body 之一或为空），不是按文件大小。
-// 已读记忆写在 config/user.json 的 app.notice_acknowledged（值是已确认的 notice id）：
-// 换一个新 id 会再次提示；同一条只提示一次。
+// 载体是随 Qt 资源打包的 assets/notices.json（运行期 :/notices/assets/notices.json）
+// 已读记忆写在 config/user.json 的 app.notice_acknowledged，同一条只提示一次
+// 结构与健壮性口径见 docs/architecture.md 的 NoticeBridge 一段
 class NoticeBridge : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool has_notice READ has_notice NOTIFY notice_changed) // 是否有待提示的注意事项
-    Q_PROPERTY(QString title READ title NOTIFY notice_changed)        // 标题
-    Q_PROPERTY(QString body_text READ body_text NOTIFY notice_changed) // 正文（逐行拼成一段）
-    Q_PROPERTY(QString level READ level NOTIFY notice_changed)        // 等级（warn / info / error，未知值按 info 处理）
+    Q_PROPERTY(bool has_notice READ has_notice NOTIFY notice_changed)  ///< 是否有待提示的注意事项
+    Q_PROPERTY(QString title READ title NOTIFY notice_changed)         ///< 标题
+    Q_PROPERTY(QString body_text READ body_text NOTIFY notice_changed) ///< 正文（逐行拼成一段）
+    Q_PROPERTY(QString level READ level NOTIFY notice_changed)         ///< 等级（warn / info / error，未知值按 info 处理）
 
 public:
     /// @brief 构造并读取注意事项资源

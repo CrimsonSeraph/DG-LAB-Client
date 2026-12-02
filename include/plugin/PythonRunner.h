@@ -48,7 +48,7 @@ extern "C" {
 /// @param out_stderr_cap stderr 缓冲容量（含结尾 NUL 的位置）
 /// @return 0 成功 / 正数子进程退出码 / 负数见 DGLAB_PYTHON_ERROR_* 宏
 DGLAB_SDK_EXPORT int dglab_run_python(const char* interpreter, const char* script_path, const char* args,
-                                      int timeout_ms, char* out_stdout, std::size_t out_stdout_cap,
-                                      char* out_stderr, std::size_t out_stderr_cap);
+    int timeout_ms, char* out_stdout, std::size_t out_stdout_cap,
+    char* out_stderr, std::size_t out_stderr_cap);
 
 } // extern "C"

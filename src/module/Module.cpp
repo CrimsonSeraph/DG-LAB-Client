@@ -1,14 +1,14 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Module 分区的实现单元（模块 Dglab.Module）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// Module 分区的实现单元（模块 Dglab.Module）
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
-#include "module/DglabModuleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "module/DglabModuleHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 #include <algorithm>
@@ -28,18 +28,18 @@ Module::Module(const std::string& name, const std::vector<std::string>& channels
 }
 
 namespace {
-// 本地通道规范化（"A"/"a" -> "A"，无效返回空）
-std::string normalize_channel_local(const std::string& channel) {
-    std::string result = channel;
-    size_t start = result.find_first_not_of(" \t");
-    if (start == std::string::npos) return "";
-    size_t end = result.find_last_not_of(" \t");
-    result = result.substr(start, end - start + 1);
-    std::transform(result.begin(), result.end(), result.begin(),
-        [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
-    if (result == "A" || result == "B") return result;
-    return "";
-}
+    // 本地通道规范化（"A"/"a" -> "A"，无效返回空）
+    std::string normalize_channel_local(const std::string& channel) {
+        std::string result = channel;
+        size_t start = result.find_first_not_of(" \t");
+        if (start == std::string::npos) return "";
+        size_t end = result.find_last_not_of(" \t");
+        result = result.substr(start, end - start + 1);
+        std::transform(result.begin(), result.end(), result.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+        if (result == "A" || result == "B") return result;
+        return "";
+    }
 } // namespace
 
 bool Module::is_mounted_on_channel(const std::string& channel) const {
@@ -94,4 +94,3 @@ void Module::set_all_values_period(QueryPeriod period) {
         value.set_query_period(period);
     }
 }
-

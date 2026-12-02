@@ -1,11 +1,12 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Console 分区的实现单元。模块声明之后不再出现任何 #include：
-// <windows.h> / <iostream> 全部留在 GMF，避免宏与类型泄漏进 BMI。
+// Console 分区的实现单元
+// 模块声明之后不再出现任何 #include，<windows.h> / <iostream> 全部留在 GMF
 module;
 
 #include "core/DglabCoreHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 #include <iostream>

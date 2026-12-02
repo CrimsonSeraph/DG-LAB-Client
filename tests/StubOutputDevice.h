@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 #pragma once
 
@@ -11,7 +9,7 @@
 #include <QStringList>
 
 // StubOutputDevice - 测试用合成输出设备（实现 IOutputDevice，不连接真实蓝牙）
-// 只记录被下发的指令与自身状态，用于验证链路登记表与默认设备评选的纯逻辑。
+// 只记录被下发的指令与自身状态，用于验证链路登记表与默认设备评选的纯逻辑
 class StubOutputDevice : public IOutputDevice {
     Q_OBJECT
 
@@ -145,8 +143,8 @@ private:
     int strength_b_ = 0;
     qsizetype frames_a_ = 0; ///< A 通道下发帧数（0 表示未下发）
     qsizetype frames_b_ = 0; ///< B 通道下发帧数
-    int frame_a_ = 0;  ///< A 通道当前帧
-    int frame_b_ = 0;  ///< B 通道当前帧
+    int frame_a_ = 0;        ///< A 通道当前帧
+    int frame_b_ = 0;        ///< B 通道当前帧
     int limit_a_ = 200;
     int limit_b_ = 200;
     int last_channel_ = 0;

@@ -3,24 +3,24 @@
 
 #pragma once
 
-#include <QObject>
-#include <QString>
-
 // UpdateManager 已迁到模块 Dglab.Core：前置声明会遮蔽 import 带来的类定义（use of undefined type），
 // 因此这里改成包含门面头（= GMF 头集合 + import Dglab.Core）
 #include "UpdateManager.h"
 
+#include <QObject>
+#include <QString>
+
 class UpdateBridge : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool checking READ checking NOTIFY state_changed)                 // 是否正在检查更新
-    Q_PROPERTY(bool downloading READ downloading NOTIFY state_changed)           // 是否正在下载
-    Q_PROPERTY(bool ready_to_install READ ready_to_install NOTIFY state_changed) // 是否已准备好安装
-    Q_PROPERTY(int progress READ progress NOTIFY progress_changed)               // 下载进度（0-100）
-    Q_PROPERTY(QString remote_version READ remote_version NOTIFY state_changed)  // 远程版本号
-    Q_PROPERTY(QString release_notes READ release_notes NOTIFY state_changed)    // 更新说明
-    Q_PROPERTY(QString error_message READ error_message NOTIFY state_changed)    // 当前错误信息
-    Q_PROPERTY(bool hasUpdate READ has_update NOTIFY state_changed)              // 是否存在可用更新
-    Q_PROPERTY(QString release_url READ release_url NOTIFY state_changed)        // 最新版本的下载地址
+    Q_PROPERTY(bool checking READ checking NOTIFY state_changed)                 ///< 是否正在检查更新
+    Q_PROPERTY(bool downloading READ downloading NOTIFY state_changed)           ///< 是否正在下载
+    Q_PROPERTY(bool ready_to_install READ ready_to_install NOTIFY state_changed) ///< 是否已准备好安装
+    Q_PROPERTY(int progress READ progress NOTIFY progress_changed)               ///< 下载进度（0-100）
+    Q_PROPERTY(QString remote_version READ remote_version NOTIFY state_changed)  ///< 远程版本号
+    Q_PROPERTY(QString release_notes READ release_notes NOTIFY state_changed)    ///< 更新说明
+    Q_PROPERTY(QString error_message READ error_message NOTIFY state_changed)    ///< 当前错误信息
+    Q_PROPERTY(bool hasUpdate READ has_update NOTIFY state_changed)              ///< 是否存在可用更新
+    Q_PROPERTY(QString release_url READ release_url NOTIFY state_changed)        ///< 最新版本的下载地址
 
 public:
     /// @brief 构造更新桥接对象
@@ -83,13 +83,13 @@ public slots:
     void on_apply_update_clicked();
 
 private:
-    UpdateManager* manager_; // 更新管理器
-    bool checking_;          // 是否正在检查更新
-    bool downloading_;       // 是否正在下载
-    bool silent_check_;      // 当前检查是否为启动静默检查（不弹失败提示）
-    bool ready_to_install_;  // 是否已准备好安装
-    int progress_;           // 下载进度（0-100）
-    QString error_message_;  // 当前错误信息
+    UpdateManager* manager_; ///< 更新管理器
+    bool checking_;          ///< 是否正在检查更新
+    bool downloading_;       ///< 是否正在下载
+    bool silent_check_;      ///< 当前检查是否为启动静默检查（不弹失败提示）
+    bool ready_to_install_;  ///< 是否已准备好安装
+    int progress_;           ///< 下载进度（0-100）
+    QString error_message_;  ///< 当前错误信息
 
 signals:
     /// @brief 状态变化（checking / downloading / ready_to_install 等）

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/ble/PawPrintsBleController.h 迁入模块。
+// PawPrintsBleController 分区的接口单元，只放声明；实现单元见 src/ble/PawPrintsBleController.cpp
 
 module;
 
@@ -93,12 +93,12 @@ private:
     QString device_label_;
     QString device_model_;
     QVariantList angle_thresholds_;
-    bool connected_ = false;          ///< 蓝牙链路已建立
-    bool ready_ = false;              ///< 特征已就绪，可写入 50 指令
+    bool connected_ = false;           ///< 蓝牙链路已建立
+    bool ready_ = false;               ///< 特征已就绪，可写入 50 指令
     bool config_acknowledged_ = false; ///< 50 指令是否已收到 51 回执
-    bool config_warned_ = false;      ///< 50 指令未确认是否已记录日志
-    int write_attempts_ = 0;          ///< 50 指令已写入次数
-    int battery_ = -1;                ///< 电量百分比（-1 未知）
-    int indicator_color_ = 0;         ///< 设备回传的主指示灯颜色
+    bool config_warned_ = false;       ///< 50 指令未确认是否已记录日志
+    int write_attempts_ = 0;           ///< 50 指令已写入次数
+    int battery_ = -1;                 ///< 电量百分比（-1 未知）
+    int indicator_color_ = 0;          ///< 设备回传的主指示灯颜色
     QString status_;
 };

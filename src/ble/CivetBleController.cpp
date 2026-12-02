@@ -1,28 +1,29 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// CivetBleController 分区的实现单元（模块 Dglab.Ble）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
+// CivetBleController 分区的实现单元（模块 Dglab.Ble）
+// 模块声明之后不再出现 #include，末尾的 metaobject .inc 除外
 
 module;
 
 #include "ble/DglabBleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
-#include <QObject>
-#include <QtCore/qmetatype.h>
-#include <QtCore/qtmochelpers.h>
-#include <QtCore/qxptype_traits.h>
-#include <memory>
-
 #include <QBluetoothDeviceInfo>
 #include <QLowEnergyController>
 #include <QLowEnergyDescriptor>
 #include <QLowEnergyService>
+#include <QObject>
 #include <QTimer>
 #include <QVariant>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+
+#include <memory>
 
 module Dglab.Ble:CivetBleController;
 
@@ -341,9 +342,9 @@ void CivetBleController::write_report_command() {
     ++report_attempts_;
     const QByteArray frame = civet_frames::build_report_start();
     const QLowEnergyService::WriteMode mode = write_characteristic_.properties()
-            .testFlag(QLowEnergyCharacteristic::Write)
-        ? QLowEnergyService::WriteWithResponse
-        : QLowEnergyService::WriteWithoutResponse;
+                                                      .testFlag(QLowEnergyCharacteristic::Write)
+                                                  ? QLowEnergyService::WriteWithResponse
+                                                  : QLowEnergyService::WriteWithoutResponse;
     LOG_MODULE("CivetBleController", "write_report_command", LOG_INFO,
         "写入 50 指令（第 " << report_attempts_ << " 次）: " << frame.toHex().toStdString());
     primary_service_->writeCharacteristic(write_characteristic_, frame, mode);
@@ -360,14 +361,14 @@ void CivetBleController::write_command66() {
     ++command66_attempts_;
     // 先按文档标称的 13 字节发送，失败回退 14 字节（与负鼠 B2 同策略）
     const QByteArray frame = command66_attempts_ == 1
-        ? civet_frames::build_command66(civet_frames::kScreenRotateKeep, civet_frames::kPressureResetWord)
-        : civet_frames::build_command66_wide(civet_frames::kScreenRotateKeep, civet_frames::kPressureResetWord);
+                                 ? civet_frames::build_command66(civet_frames::kScreenRotateKeep, civet_frames::kPressureResetWord)
+                                 : civet_frames::build_command66_wide(civet_frames::kScreenRotateKeep, civet_frames::kPressureResetWord);
     command66_size_ = static_cast<int>(frame.size());
     command66_pending_ = true;
     const QLowEnergyService::WriteMode mode = write_characteristic_.properties()
-            .testFlag(QLowEnergyCharacteristic::Write)
-        ? QLowEnergyService::WriteWithResponse
-        : QLowEnergyService::WriteWithoutResponse;
+                                                      .testFlag(QLowEnergyCharacteristic::Write)
+                                                  ? QLowEnergyService::WriteWithResponse
+                                                  : QLowEnergyService::WriteWithoutResponse;
     LOG_MODULE("CivetBleController", "write_command66", LOG_INFO,
         "写入 66 指令（第 " << command66_attempts_ << " 次，" << command66_size_ << " 字节）: "
                             << frame.toHex().toStdString());
@@ -383,7 +384,7 @@ void CivetBleController::handle_report(const QByteArray& data) {
             drop_warned_ = true;
             LOG_MODULE("CivetBleController", "handle_report", LOG_WARN,
                 "收到不可解析的气压帧（长度 " << data.size() << "，需 >= " << civet_frames::kMinReportSize
-                    << " 字节且以 0xD0 开头），丢弃该帧，后续同类帧只计数");
+                                              << " 字节且以 0xD0 开头），丢弃该帧，后续同类帧只计数");
         }
         return;
     }
@@ -395,7 +396,7 @@ void CivetBleController::handle_report(const QByteArray& data) {
         }
         LOG_MODULE("CivetBleController", "handle_report", LOG_INFO,
             "50 指令已生效（首帧 D0，长度 " << report.size << "，气压 " << report.pressure_raw
-                << " 即 " << civet_frames::pressure_kpa(report.pressure_raw) << " kPa）");
+                                            << " 即 " << civet_frames::pressure_kpa(report.pressure_raw) << " kPa）");
         set_status(QStringLiteral("灵猫已连接（实验性输入设备）"));
     }
     emit pressureReceived(report.pressure_raw);

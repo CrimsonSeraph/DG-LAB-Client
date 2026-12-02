@@ -1,8 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// DebugLog 分区的实现单元。Qt 头、标准库与 <windows.h> 全部留在 GMF，
-// 模块声明之后不再出现 #include。
+// DebugLog 分区的实现单元，Qt 头、标准库与 <windows.h> 全部留在 GMF
+// 模块声明之后不再出现 #include
 module;
 
 #include "core/DglabCoreHeaders.hpp"
@@ -24,27 +24,26 @@ module Dglab.Core:DebugLog;
 import :DebugLog;
 
 namespace {
-// 统一日志行格式：模块、方法、等级三段定宽对齐，后接消息
-std::string format_log_line(const std::string& module, const std::string& method, LogLevel level,
-    const std::string& message) {
-    const std::string tag1 = "[" + module + "]";
-    const std::string tag2 = "<" + method + ">";
-    const std::string tag3 = "(" + std::string(DebugLog::instance().level_to_string(level)) + ")";
+    // 统一日志行格式：模块、方法、等级三段定宽对齐，后接消息
+    std::string format_log_line(const std::string& module, const std::string& method, LogLevel level,
+        const std::string& message) {
+        const std::string tag1 = "[" + module + "]";
+        const std::string tag2 = "<" + method + ">";
+        const std::string tag3 = "(" + std::string(DebugLog::instance().level_to_string(level)) + ")";
 
-    const int TAG1_WIDTH = 30;
-    const int TAG2_WIDTH = 35;
-    const int TAG3_WIDTH = 10;
+        const int TAG1_WIDTH = 30;
+        const int TAG2_WIDTH = 35;
+        const int TAG3_WIDTH = 10;
 
-    auto pad_right = [](const std::string& text, int width) {
-        if (text.length() >= static_cast<std::size_t>(width)) {
-            return text.substr(0, static_cast<std::size_t>(width));
-        }
-        return text + std::string(static_cast<std::size_t>(width) - text.length(), ' ');
-    };
+        auto pad_right = [](const std::string& text, int width) {
+            if (text.length() >= static_cast<std::size_t>(width)) {
+                return text.substr(0, static_cast<std::size_t>(width));
+            }
+            return text + std::string(static_cast<std::size_t>(width) - text.length(), ' ');
+        };
 
-    return pad_right(tag1, TAG1_WIDTH) + " " + pad_right(tag2, TAG2_WIDTH) + " "
-        + pad_right(tag3, TAG3_WIDTH) + ": " + message;
-}
+        return pad_right(tag1, TAG1_WIDTH) + " " + pad_right(tag2, TAG2_WIDTH) + " " + pad_right(tag3, TAG3_WIDTH) + ": " + message;
+    }
 } // namespace
 
 // 单例（public）
@@ -190,9 +189,9 @@ bool DebugLog::enable_file_sink(const std::string& dir, LogLevel level, int max_
     LogSink fileSink;
     fileSink.min_level = sink_level;
     fileSink.callback = [this](const std::string& module,
-                               const std::string& method,
-                               LogLevel log_level,
-                               const std::string& message) {
+                            const std::string& method,
+                            LogLevel log_level,
+                            const std::string& message) {
         write_file_line(format_log_line(module, method, log_level, message));
     };
     register_log_sink("file", fileSink);

@@ -1,10 +1,8 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
-// DebugLogUtil 分区接口单元：原日志工具头文件的 inline 函数与 QString 流重载。
-// QJson* / QString 与标准库都放 GMF；导出声明用到它们，消费方需自行 include 同版本头文件。
+// DebugLogUtil 分区的接口单元：日志工具的 inline 函数与 QString 流重载
+// QJson* / QString 与标准库都放 GMF，消费方需自行 include 同版本头
 module;
 
 #include "core/DglabCoreHeaders.hpp"
@@ -59,8 +57,7 @@ export namespace DebugLogUtil {
     /// @param key 问题标识（如表达式文本、来源 + 类型）
     /// @return 首次出现返回 true
     /// @note 最多记录 kMaxKeys 个标识，达到上限后不再上报，避免标识无限增长
-    /// @note 线程局部去重表放在实现单元：MSVC 会把接口单元里的 thread_local 实例化进每个
-    ///       import 本模块的 TU，那些 TU 没拉入 __tlregdtor，链接期报 LNK2001
+    /// @note 线程局部去重表放在实现单元 src/core/DebugLogUtils.cpp，接口单元只留声明
     bool should_log_once(const std::string& key);
 
 } // namespace DebugLogUtil

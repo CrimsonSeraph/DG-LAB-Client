@@ -1,13 +1,10 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 // 多链路设备登记与默认设备评选（MAC 登记表增删、用户覆盖、同类型先连接者优先、
 // 断开一台不影响其它）：纯逻辑用例，用合成输出设备（StubOutputDevice）驱动，不连接真实蓝牙
 
 #include "ble/DglabBleHeaders.hpp"
-import Dglab.Ble;
 
 #include "StubOutputDevice.h"
 
@@ -17,6 +14,8 @@ import Dglab.Ble;
 
 #include <cstdio>
 #include <limits>
+
+import Dglab.Ble;
 
 #define CHECK_INT(case_name, expected, actual) check_int((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_TEXT(case_name, expected, actual) check_text((case_name), (expected), (actual), #actual, __LINE__)

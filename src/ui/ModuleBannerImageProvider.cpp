@@ -3,10 +3,9 @@
 
 
 #include "module/DglabModuleHeaders.hpp"
-import Dglab.Module;
-#include "ModuleBannerImageProvider.h"
 
 #include "DebugLog.h"
+#include "ModuleBannerImageProvider.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -15,9 +14,11 @@ import Dglab.Module;
 #include <atomic>
 #include <string>
 
+import Dglab.Module;
+
 namespace {
 
-    std::atomic<bool> g_illegal_id_logged{false}; // 非法 id 只记录一次，避免卡片重绘时刷屏
+    std::atomic<bool> g_illegal_id_logged{false};   // 非法 id 只记录一次，避免卡片重绘时刷屏
     std::atomic<bool> g_missing_file_logged{false}; // 文件不可读只记录一次
 
     // 检查 id 分段：非空、非当前目录、非上级目录、不含路径分隔符与盘符
@@ -25,8 +26,7 @@ namespace {
         if (component.isEmpty() || component == QStringLiteral(".") || component == QStringLiteral("..")) {
             return false;
         }
-        return !component.contains(QLatin1Char('/')) && !component.contains(QLatin1Char('\\'))
-            && !component.contains(QLatin1Char(':'));
+        return !component.contains(QLatin1Char('/')) && !component.contains(QLatin1Char('\\')) && !component.contains(QLatin1Char(':'));
     }
 
     // 单次写出失败原因，重复请求不重复记录

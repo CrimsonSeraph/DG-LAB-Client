@@ -3,13 +3,10 @@
 
 #pragma once
 
-// Dglab.Event 的 GMF 头集合（唯一来源）：模块单元的 global module fragment、
-// 门面头，以及任何 import Dglab.Event 的编译单元都只 include 这一份，
-// 顺序是「先它，再 import」——否则 Qt 类型会在 BMI 与头文件之间重复定义。
-//
-// 事件 schema 已单独成模块 Dglab.EventModel（见 include/event/DglabEventModelHeaders.hpp）：
-// Dglab.Event 的分区签名里用到这些类型，所以本头集合把 EventModel 的头集合一起带上，
-// 消费方需要「两份头集合都就位，再 import Dglab.Event」。
+// Dglab.Event 的 GMF 头集合唯一来源，只有 include 段
+// 分区签名里用到 Dglab.EventModel 的 schema 类型，所以带上 EventModel 的头集合
+// 消费方要两份头集合都就位，再 import Dglab.Event
+// 约定见 docs/architecture.md 的「模块与分区」
 #include "event/DglabEventModelHeaders.hpp"
 
 #include <QJsonObject>

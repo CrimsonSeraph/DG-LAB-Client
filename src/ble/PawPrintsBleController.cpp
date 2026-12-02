@@ -1,29 +1,30 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// PawPrintsBleController 分区的实现单元（模块 Dglab.Ble）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
+// PawPrintsBleController 分区的实现单元（模块 Dglab.Ble）
+// 模块声明之后不再出现 #include，末尾的 metaobject .inc 除外
 
 module;
 
 #include "ble/DglabBleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
-#include <QObject>
-#include <QtCore/qmetatype.h>
-#include <QtCore/qtmochelpers.h>
-#include <QtCore/qxptype_traits.h>
-#include <memory>
-
 #include <QBluetoothDeviceInfo>
 #include <QLowEnergyController>
 #include <QLowEnergyDescriptor>
 #include <QLowEnergyService>
+#include <QObject>
 #include <QTimer>
 #include <QVariant>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+
 #include <algorithm>
+#include <memory>
 
 module Dglab.Ble:PawPrintsBleController;
 
@@ -243,9 +244,9 @@ void PawPrintsBleController::write_config() {
         return;
     }
     const QLowEnergyService::WriteMode mode = write_characteristic_.properties()
-            .testFlag(QLowEnergyCharacteristic::Write)
-        ? QLowEnergyService::WriteWithResponse
-        : QLowEnergyService::WriteWithoutResponse;
+                                                      .testFlag(QLowEnergyCharacteristic::Write)
+                                                  ? QLowEnergyService::WriteWithResponse
+                                                  : QLowEnergyService::WriteWithoutResponse;
     LOG_MODULE("PawPrintsBleController", "write_config", LOG_INFO,
         "写入 50 指令（第 " << write_attempts_ << " 次）: " << frame.toHex().toStdString());
     primary_service_->writeCharacteristic(write_characteristic_, frame, mode);
@@ -294,8 +295,8 @@ void PawPrintsBleController::handle_message(const paw_frames::Message& message) 
         // 取整规则待上游确认：只做展示与数值上报，不做阈值判定
         LOG_MODULE("PawPrintsBleController", "handle_message", LOG_INFO,
             "爪印自检角度阈值（已 /2）: " << message.threshold_low[0] << "~" << message.threshold_high[0]
-                << " / " << message.threshold_low[1] << "~" << message.threshold_high[1]
-                << " / " << message.threshold_low[2] << "~" << message.threshold_high[2]);
+                                          << " / " << message.threshold_low[1] << "~" << message.threshold_high[1]
+                                          << " / " << message.threshold_low[2] << "~" << message.threshold_high[2]);
         emit angleThresholdsChanged();
         return;
     case paw_frames::MessageKind::Unknown:

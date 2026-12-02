@@ -1,13 +1,14 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// DeviceValueBridge 分区的实现单元（模块 Dglab.Device）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
+// DeviceValueBridge 分区的实现单元（模块 Dglab.Device）
+// 模块声明之后不再出现 #include，末尾的 metaobject .inc 除外
 
 module;
 
-#include "device/DglabDeviceHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "device/DglabDeviceHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
@@ -15,8 +16,8 @@ module;
 #include <QtCore/qmetatype.h>
 #include <QtCore/qtmochelpers.h>
 #include <QtCore/qxptype_traits.h>
-#include <memory>
 
+#include <memory>
 
 module Dglab.Device:DeviceValueBridge;
 
@@ -29,8 +30,8 @@ import Dglab.Module;
 
 namespace {
 
-    constexpr const char* kUserConfigName = "user"; // 写入的配置层（映射与迁移都落 user.json）
-    constexpr const char* kPluginsKeyPrefix = "app.plugins."; // 模块映射键前缀
+    constexpr const char* kUserConfigName = "user";               // 写入的配置层（映射与迁移都落 user.json）
+    constexpr const char* kPluginsKeyPrefix = "app.plugins.";     // 模块映射键前缀
     constexpr const char* kMigratedMarker = "module_migrated_to"; // 旧映射迁移标记（写在旧模块名下）
 
     // 读取配置子树（缺失或非对象返回空对象）
@@ -118,7 +119,7 @@ void DeviceValueBridge::initialize_paw() {
     connect(paw, &PawPrintsBleController::physicalDataReceived, this, &DeviceValueBridge::on_physical_data);
     LOG_MODULE("DeviceValueBridge", "initialize_paw", LOG_INFO,
         "爪印数值桥接完成: " << module_name_ << "（" << display_name_ << "）数值 " << paw_values::kValueCount
-                            << " 个，D0 物理数据落值 " << (d0_values_ ? "开启" : "关闭"));
+                             << " 个，D0 物理数据落值 " << (d0_values_ ? "开启" : "关闭"));
 }
 
 void DeviceValueBridge::initialize_civet() {
@@ -142,8 +143,8 @@ void DeviceValueBridge::initialize_civet() {
     connect(civet, &CivetBleController::batteryReceived, this, &DeviceValueBridge::on_civet_battery);
     LOG_MODULE("DeviceValueBridge", "initialize_civet", LOG_INFO,
         "灵猫数值桥接完成: " << module_name_ << "（" << display_name_ << "）数值 " << civet_values::kValueCount
-                            << " 个，气压落值阈值 " << civet_epsilon_
-                            << "（0.01 kPa），每次上报推进 pressure / raw");
+                             << " 个，气压落值阈值 " << civet_epsilon_
+                             << "（0.01 kPa），每次上报推进 pressure / raw");
 }
 
 void DeviceValueBridge::register_builtin_events() {
@@ -194,7 +195,7 @@ void DeviceValueBridge::migrate_legacy_mapping() {
     AppConfig::instance().save_all();
     LOG_MODULE("DeviceValueBridge", "migrate_legacy_mapping", LOG_INFO,
         "旧模块映射已迁移: " << legacy_key << " → " << instance_key
-                            << "（旧键保留并在 " << kMigratedMarker << " 标记去向，可手工删除）");
+                             << "（旧键保留并在 " << kMigratedMarker << " 标记去向，可手工删除）");
 }
 
 PawPrintsBleController* DeviceValueBridge::paw_driver() const {
@@ -211,7 +212,7 @@ void DeviceValueBridge::on_device_info(int indicator_color, int device_type, int
     }
     LOG_MODULE("DeviceValueBridge", "on_device_info", LOG_DEBUG,
         "爪印设备信息: 模块 " << module_name_ << " 指示灯 " << indicator_color << " 类型 " << device_type
-                            << " 电量 " << battery);
+                              << " 电量 " << battery);
 }
 
 void DeviceValueBridge::on_trigger_started(int event_id, int param) {

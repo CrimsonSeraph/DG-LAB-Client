@@ -1,12 +1,10 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "NoticeBridge.h"
-
 #include "core/DglabCoreHeaders.hpp"
 
-import Dglab.Core;
 #include "DebugLog.h"
+#include "NoticeBridge.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -14,6 +12,8 @@ import Dglab.Core;
 #include <QJsonObject>
 #include <QStringList>
 #include <QTimer>
+
+import Dglab.Core;
 
 namespace {
 
@@ -137,9 +137,7 @@ void NoticeBridge::load() {
         QString entry_title;
         QString entry_level;
         // 关键字段全都要有且非空，缺一个就整条跳过（不是报错）
-        if (!read_non_empty_string(entry, "id", id)
-            || !read_non_empty_string(entry, "level", entry_level)
-            || !read_non_empty_string(entry, "title", entry_title)) {
+        if (!read_non_empty_string(entry, "id", id) || !read_non_empty_string(entry, "level", entry_level) || !read_non_empty_string(entry, "title", entry_title)) {
             continue;
         }
         const QJsonValue body_value = entry.value(QStringLiteral("body"));

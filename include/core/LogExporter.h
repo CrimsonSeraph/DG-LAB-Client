@@ -3,9 +3,8 @@
 
 #pragma once
 
-// 门面头：LogExporter 已迁到模块 Dglab.Core，但未迁移的头文件 include/ui/LogBridge.h 仍然
-// #include "LogExporter.h" 取它的类型；按硬规则先让 GMF 头集合就位，再 import 模块。
-// 注意：本头文件永远不能被任何模块的 GMF include——GMF 里不允许出现 import。
+// 门面头：LogExporter 在模块 Dglab.Core，未迁移头 include/ui/LogBridge.h 仍 include 本头取类型
+// 先让 GMF 头集合就位再 import；本头不可被模块的 GMF include
 #include "DglabCoreHeaders.hpp"
 
 import Dglab.Core;

@@ -1,17 +1,18 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// EventEngine 分区的实现单元。模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// EventEngine 分区的实现单元
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
 #include "event/DglabEventHeaders.hpp"
-
 #include "module/DglabModuleHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
+
 #include <QString>
 #include <QStringList>
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -253,8 +254,7 @@ void EventEngine::on_value_changed(const std::string& module_name, const std::st
             const int count = option_channels(option, module, indices);
             for (int position = 0; position < count; ++position) {
                 const RuntimeOption*& chosen = set_choices[indices[position]];
-                if (chosen == nullptr || option.output.edited_at > chosen->output.edited_at
-                    || (option.output.edited_at == chosen->output.edited_at && option.id < chosen->id)) {
+                if (chosen == nullptr || option.output.edited_at > chosen->output.edited_at || (option.output.edited_at == chosen->output.edited_at && option.id < chosen->id)) {
                     chosen = &option;
                 }
             }

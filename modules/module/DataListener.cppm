@@ -1,8 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/module/DataListener.h 迁入模块；同名头文件已删除。
-// 接口单元只放声明，实现单元在 src/module/DataListener.cpp。
+// DataListener 分区的接口单元，只放声明；实现单元见 src/module/DataListener.cpp
 
 module;
 
@@ -10,7 +9,6 @@ module;
 
 export module Dglab.Module:DataListener;
 
-// 原头里的前向声明 class QUdpSocket; 已删：GMF 头集合已 include <QUdpSocket>。
 
 // IDataParser - 数据解析器抽象接口
 // 将收到的原始字节解析为 JSON 对象（传输协议与 JSON 解析解耦点）

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/core/LogExporter.h 迁入模块；同名头文件已删除，模块单元只在这里出现。
+// LogExporter 分区的接口单元，只放声明；实现单元见 src/core/LogExporter.cpp
 
 module;
 
@@ -30,10 +30,10 @@ public:
     // 手动日志设置结构
     /// @brief 手动日志设置（持久化到 user.json 的 app.log.manual 下）
     struct ManualSettings {
-        int level = 0;                     ///< 导出日志级别（LOG_DEBUG=0/INFO=1/WARN=2/ERROR=3）
-        bool only_level = false;           ///< 是否只导出指定级别
-        bool level_above = true;           ///< 指定级别及以上(true)/以下(false)
-        std::string dir = "./log/handle";  ///< 手动日志目录（相对程序目录）
+        int level = 0;                    ///< 导出日志级别（LOG_DEBUG=0/INFO=1/WARN=2/ERROR=3）
+        bool only_level = false;          ///< 是否只导出指定级别
+        bool level_above = true;          ///< 指定级别及以上(true)/以下(false)
+        std::string dir = "./log/handle"; ///< 手动日志目录（相对程序目录）
     };
 
     // 构造/析构
@@ -94,8 +94,8 @@ public:
 
 private:
     // 成员变量
-    AutoSettings auto_settings_;   ///< 自动日志设置
-    ManualSettings manual_settings_; ///< 手动日志设置
+    AutoSettings auto_settings_;         ///< 自动日志设置
+    ManualSettings manual_settings_;     ///< 手动日志设置
     mutable std::recursive_mutex mutex_; ///< 保护自动日志文件写入（持锁内 LOG_MODULE 递归进入 sink 需可重入）
 
     QFile auto_log_file_;          ///< 自动日志当前文件

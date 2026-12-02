@@ -1,8 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/wave/WaveLibrary.h 迁入模块。
-// 接口单元只放声明，实现单元在 src/wave/WaveLibrary.cpp。
+// WaveLibrary 分区的接口单元，只放声明；实现单元见 src/wave/WaveLibrary.cpp
 
 module;
 

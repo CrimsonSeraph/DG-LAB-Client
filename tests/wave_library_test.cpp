@@ -1,17 +1,12 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 // 波形库回归测试：官方内置波形加载、V2/V3 双版本帧、存储 round-trip、旧格式兼容与非法帧拒绝
 // 全部用例在临时目录内构造，不触碰仓库 config/
 
+#include "core/DglabCoreHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
 
-#include "core/DglabCoreHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Wave;
 #include "Wave.h"
 #include "WaveLibrary.h"
 
@@ -26,6 +21,9 @@ import Dglab.Wave;
 #include <fstream>
 #include <map>
 #include <string>
+
+import Dglab.Core;
+import Dglab.Wave;
 
 #define CHECK_INT(case_name, expected, actual) check_int((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_TRUE(case_name, expr) check_true((case_name), (expr), #expr, __LINE__)
@@ -308,7 +306,7 @@ namespace {
     const int OFFICIAL_NAMES_COUNT = static_cast<int>(sizeof(OFFICIAL_NAMES) / sizeof(OFFICIAL_NAMES[0]));
 
     /// @brief 旧格式条目里的 V3 帧（旧版本的 frames 字段）
-    const char* const LEGACY_FRAMES[] = { "0A0A0A0A14141414", "0A0A0A0A28282828" };
+    const char* const LEGACY_FRAMES[] = {"0A0A0A0A14141414", "0A0A0A0A28282828"};
 
     // 记录一次断言失败
     void fail(const char* case_name, const char* detail, int line) {
@@ -355,9 +353,7 @@ namespace {
         if (expected == actual) {
             return;
         }
-        fail(case_name, QStringLiteral("%1 expected %2 actual %3").arg(expr, expected, actual)
-                            .toStdString()
-                            .c_str(),
+        fail(case_name, QStringLiteral("%1 expected %2 actual %3").arg(expr, expected, actual).toStdString().c_str(),
             line);
     }
 
@@ -400,7 +396,7 @@ namespace {
     bool write_library(const std::string& dir, const nlohmann::json& waves) {
         nlohmann::json json;
         json["version"] = "1.0";
-        json["current"] = { { "A", "" }, { "B", "" } };
+        json["current"] = {{"A", ""}, {"B", ""}};
         json["waves"] = waves;
         std::ofstream output(dir + "/waves.json", std::ios::trunc);
         if (!output.is_open()) {
@@ -457,7 +453,7 @@ namespace {
         const char* name = "official/readonly";
         Wave overwrite;
         overwrite.name = "呼吸";
-        overwrite.frames_v3 = { QStringLiteral("0A0A0A0A00000000") };
+        overwrite.frames_v3 = {QStringLiteral("0A0A0A0A00000000")};
         CHECK_TRUE(name, !library.save(overwrite));
         CHECK_TRUE(name, !library.remove("呼吸"));
         const Wave* breath = library.get("呼吸");
@@ -513,9 +509,9 @@ namespace {
     void test_legacy_frames(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "storage/legacy_frames";
         nlohmann::json waves = nlohmann::json::object();
-        waves["旧波形"] = { { "name", "旧波形" },
-            { "sections", nlohmann::json::array() },
-            { "frames", { "0A0A0A0A14141414", "0A0A0A0A28282828" } } };
+        waves["旧波形"] = {{"name", "旧波形"},
+            {"sections", nlohmann::json::array()},
+            {"frames", {"0A0A0A0A14141414", "0A0A0A0A28282828"}}};
         CHECK_TRUE(name, write_library(waves_dir, waves));
         library.reload();
 
@@ -547,9 +543,9 @@ namespace {
         CHECK_STRING(name, QString(), Wave::normalize_hex_frame(QString(), 0));
 
         nlohmann::json waves = nlohmann::json::object();
-        waves["部分坏帧"] = { { "name", "部分坏帧" },
-            { "frames", { "0A0A0A0A0000000", "ZZZZ", "0A0A0A0A00000000" } } };
-        waves["全是坏帧"] = { { "name", "全是坏帧" }, { "frames", { "0A0A0A0A00000000AA" } } };
+        waves["部分坏帧"] = {{"name", "部分坏帧"},
+            {"frames", {"0A0A0A0A0000000", "ZZZZ", "0A0A0A0A00000000"}}};
+        waves["全是坏帧"] = {{"name", "全是坏帧"}, {"frames", {"0A0A0A0A00000000AA"}}};
         CHECK_TRUE(name, write_library(waves_dir, waves));
         library.reload();
 
@@ -557,7 +553,7 @@ namespace {
         CHECK_TRUE(name, library.has("部分坏帧"));
         const Wave* partial = library.get("部分坏帧");
         if (partial != nullptr) {
-            CHECK_FRAMES(name, QStringList { QStringLiteral("0A0A0A0A00000000") }, partial->frames_v3);
+            CHECK_FRAMES(name, QStringList{QStringLiteral("0A0A0A0A00000000")}, partial->frames_v3);
         }
         // 条目没有任何合规帧时整条丢弃
         CHECK_TRUE(name, !library.has("全是坏帧"));
@@ -568,9 +564,9 @@ namespace {
     void test_placeholder_removed(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "official/placeholder_removed";
         nlohmann::json waves = nlohmann::json::object();
-        waves["渐强脉冲"] = { { "name", "渐强脉冲" }, { "frames", { "0A0A0A0A00000000" } } };
-        waves["低频涌动"] = { { "name", "低频涌动" }, { "frames", { "0A0A0A0A00000000" } } };
-        waves["雨水冲刷"] = { { "name", "雨水冲刷" }, { "frames", { "0A0A0A0A00000000" } } };
+        waves["渐强脉冲"] = {{"name", "渐强脉冲"}, {"frames", {"0A0A0A0A00000000"}}};
+        waves["低频涌动"] = {{"name", "低频涌动"}, {"frames", {"0A0A0A0A00000000"}}};
+        waves["雨水冲刷"] = {{"name", "雨水冲刷"}, {"frames", {"0A0A0A0A00000000"}}};
         CHECK_TRUE(name, write_library(waves_dir, waves));
         library.reload();
 
@@ -604,7 +600,7 @@ namespace {
         CHECK_TRUE(name, library.frames_of("不存在", "v2").isEmpty());
         Wave v3_only;
         v3_only.name = "仅V3";
-        v3_only.frames_v3 = { QStringLiteral("0A0A0A0A64646464") };
+        v3_only.frames_v3 = {QStringLiteral("0A0A0A0A64646464")};
         CHECK_TRUE(name, library.save(v3_only));
         CHECK_TRUE(name, library.frames_of("仅V3", "v2").isEmpty());
         CHECK_TRUE(name, !library.frames_of("仅V3", "v3").isEmpty());

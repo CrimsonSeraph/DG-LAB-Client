@@ -1,29 +1,29 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// WaveLibrary 分区的实现单元（模块 Dglab.Wave）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// WaveLibrary 分区的实现单元（模块 Dglab.Wave）
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
-#include "wave/DglabWaveHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "wave/DglabWaveHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
-#include <QObject>
-#include <QtCore/qmetatype.h>
-#include <QtCore/qtmochelpers.h>
-#include <QtCore/qxptype_traits.h>
-#include <memory>
-
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QObject>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+
 #include <exception>
 #include <fstream>
+#include <memory>
 
 module Dglab.Wave:WaveLibrary;
 
@@ -154,7 +154,7 @@ namespace {
         return stem;
     }
 
-    // 生成归档内不重复的文件名主干（重复时追加 (2)、(3)…，比较忽略大小写）
+    // 生成归档内不重复的文件名主干，重复时在名称后追加带括号的递增数字，比较忽略大小写
     QString unique_file_stem(const QString& stem, QStringList& used) {
         QString candidate = stem;
         int index = 2;

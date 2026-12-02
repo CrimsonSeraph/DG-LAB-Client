@@ -1,9 +1,9 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// DebugLog 分区接口单元：日志等级、Sink 与单例类。
-// QFile（含 QString）与标准库都在 GMF 里 include；导出声明用到它们，消费方需自行
-// include 同版本头文件（Qt / STL 不是模块单元）。
+// DebugLog 分区的接口单元：日志等级、Sink 与单例类，只放声明
+// 实现单元见 src/core/DebugLog.cpp
+// QFile（含 QString）与标准库在 GMF 里 include，消费方需自行 include 同版本头
 module;
 
 #include "core/DglabCoreHeaders.hpp"

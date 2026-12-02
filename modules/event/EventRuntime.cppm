@@ -1,8 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/event/EventRuntime.h 迁入模块；该头文件已删除（或降级为门面头）。
-// 接口单元只放声明，实现单元在 src/event/EventRuntime.cpp。
+// EventRuntime 分区的接口单元，只放声明；实现单元见 src/event/EventRuntime.cpp
 
 module;
 
@@ -83,9 +82,9 @@ signals:
     void reloaded();
 
 private:
-    EventEngine engine_; ///< 事件引擎
-    QTimer* frame_timer_ = nullptr; ///< 帧定时器（initialize 前为空）
-    std::set<std::string> cascade_events_; ///< 运行期启用集合（键为 "<模块标识>/<事件 ID>"）
+    EventEngine engine_;                                                 ///< 事件引擎
+    QTimer* frame_timer_ = nullptr;                                      ///< 帧定时器（initialize 前为空）
+    std::set<std::string> cascade_events_;                               ///< 运行期启用集合（键为 "<模块标识>/<事件 ID>"）
     std::map<std::string, std::vector<EventDefinition>> builtin_events_; ///< 内置事件声明（键为模块标识）
 
     /// @brief 载入单个模块的事件声明与映射（声明来源无关，插件与内置共用）

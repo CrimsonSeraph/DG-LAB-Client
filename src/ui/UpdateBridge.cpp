@@ -1,12 +1,10 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "UpdateBridge.h"
-
 #include "core/DglabCoreHeaders.hpp"
 
-import Dglab.Core;
 #include "DebugLog.h"
+#include "UpdateBridge.h"
 #include "UpdateManager.h"
 
 #include <QDateTime>
@@ -14,14 +12,16 @@ import Dglab.Core;
 #include <QTimer>
 #include <QUrl>
 
+import Dglab.Core;
+
 namespace {
 
-// 启动静默检查的延迟，避开启动高峰
-constexpr int kStartupCheckDelayMs = 60'000;
-// 静默检查的最小间隔（秒），一天最多打扰一次
-constexpr qint64 kStartupCheckIntervalSecs = 24 * 60 * 60;
-// 上次自动检查时间的配置键（Unix 秒，写在 user 层）
-const char* const kLastCheckKey = "app.update.last_check";
+    // 启动静默检查的延迟，避开启动高峰
+    constexpr int kStartupCheckDelayMs = 60'000;
+    // 静默检查的最小间隔（秒），一天最多打扰一次
+    constexpr qint64 kStartupCheckIntervalSecs = 24 * 60 * 60;
+    // 上次自动检查时间的配置键（Unix 秒，写在 user 层）
+    const char* const kLastCheckKey = "app.update.last_check";
 
 } // namespace
 

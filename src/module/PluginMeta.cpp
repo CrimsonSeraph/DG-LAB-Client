@@ -1,14 +1,14 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// PluginMeta 分区的实现单元（模块 Dglab.Module）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// PluginMeta 分区的实现单元（模块 Dglab.Module）
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
-#include "module/DglabModuleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "module/DglabModuleHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 #include <QDir>
@@ -18,6 +18,7 @@ module;
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QString>
+
 #include <string>
 #include <vector>
 
@@ -90,4 +91,3 @@ PluginMeta read_plugin_meta(const std::string& plugin_dir, const std::string& st
     meta.found = true;
     return meta;
 }
-

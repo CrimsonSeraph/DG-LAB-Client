@@ -44,7 +44,7 @@ include/
 | `LogExporter.h` | 门面头：`LogExporter` 已迁到模块 `Dglab.Core`，这里只留 `import Dglab.Core;`（被未迁移的 `include/ui/LogBridge.h` 包含） |
 | `UpdateManager.h` | 门面头：`UpdateManager` 已迁到模块 `Dglab.Core`（首个 Q_OBJECT 分区，元对象由构建期 moc 生成为 `.inc`），这里只留 `#include "DglabCoreHeaders.hpp"` + `import Dglab.Core;` |
 
-> 其余 core 头（AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / Console / ProcessChecker / DebugLog_utils）已随迁移删除，声明与模板实现都在模块 `modules/core/*.cppm` 里，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」。
+> 其余 core 头（AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / Console / ProcessChecker / DebugLog_utils）已随迁移删除，声明与模板实现都在 `modules/core/` 下的 `.cppm` 里，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」。
 
 ## 二、rule/
 

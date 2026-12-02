@@ -1,12 +1,13 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// LogExporter 分区的实现单元。模块声明之后不再出现 #include：
-// 项目头与 Qt / 标准库头全部留在 GMF。
+// LogExporter 分区的实现单元
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF
 
 module;
 
 #include "core/DglabCoreHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 #include <QCoreApplication>
@@ -14,6 +15,7 @@ module;
 #include <QDir>
 #include <QMap>
 #include <QRegularExpression>
+
 #include <algorithm>
 
 module Dglab.Core:LogExporter;
@@ -26,25 +28,25 @@ import :ConfigStructs;
 import :DebugLog;
 
 namespace {
-// 解析日志行中的级别标签并按过滤条件判断是否导出（手动导出逐行过滤用）
-bool should_export_line(const QString& line, int filter_level, bool only_level, bool level_above) {
-    static const QRegularExpression level_re("\\((DEBUG|INFO|WARN|ERROR|NONE)\\)");
-    QRegularExpressionMatch match = level_re.match(line);
-    if (!match.hasMatch()) {
-        // 无级别标签的行（空行/标题等）默认保留
-        return true;
+    // 解析日志行中的级别标签并按过滤条件判断是否导出（手动导出逐行过滤用）
+    bool should_export_line(const QString& line, int filter_level, bool only_level, bool level_above) {
+        static const QRegularExpression level_re("\\((DEBUG|INFO|WARN|ERROR|NONE)\\)");
+        QRegularExpressionMatch match = level_re.match(line);
+        if (!match.hasMatch()) {
+            // 无级别标签的行（空行/标题等）默认保留
+            return true;
+        }
+        QString level = match.captured(1);
+        int value = (level == "DEBUG")   ? 0
+                    : (level == "INFO")  ? 1
+                    : (level == "WARN")  ? 2
+                    : (level == "ERROR") ? 3
+                                         : 4;
+        if (only_level) {
+            return value == filter_level;
+        }
+        return level_above ? (value >= filter_level) : (value <= filter_level);
     }
-    QString level = match.captured(1);
-    int value = (level == "DEBUG") ? 0
-        : (level == "INFO") ? 1
-        : (level == "WARN") ? 2
-        : (level == "ERROR") ? 3
-        : 4;
-    if (only_level) {
-        return value == filter_level;
-    }
-    return level_above ? (value >= filter_level) : (value <= filter_level);
-}
 } // namespace
 
 // 构造/析构（public）
@@ -83,15 +85,15 @@ void LogExporter::load_settings() {
     manual_settings_.dir = config.get_value<std::string>("app.log.manual.export_dir", "./log/handle");
     LOG_MODULE("LogExporter", "load_settings", LOG_DEBUG,
         "日志设置加载完成: auto[level=" << auto_settings_.level
-        << ", only=" << auto_settings_.only_level
-        << ", above=" << auto_settings_.level_above
-        << ", dir=" << auto_settings_.dir
-        << ", retain=" << auto_settings_.retain_count
-        << ", max=" << auto_settings_.max_size
-        << "] manual[level=" << manual_settings_.level
-        << ", only=" << manual_settings_.only_level
-        << ", above=" << manual_settings_.level_above
-        << ", dir=" << manual_settings_.dir << "]");
+                                        << ", only=" << auto_settings_.only_level
+                                        << ", above=" << auto_settings_.level_above
+                                        << ", dir=" << auto_settings_.dir
+                                        << ", retain=" << auto_settings_.retain_count
+                                        << ", max=" << auto_settings_.max_size
+                                        << "] manual[level=" << manual_settings_.level
+                                        << ", only=" << manual_settings_.only_level
+                                        << ", above=" << manual_settings_.level_above
+                                        << ", dir=" << manual_settings_.dir << "]");
 }
 
 void LogExporter::save_settings() const {
@@ -138,7 +140,7 @@ void LogExporter::start_auto_log() {
     LogSink sink;
     sink.min_level = LOG_DEBUG;
     sink.callback = [this](const std::string& module, const std::string& method,
-        LogLevel level, const std::string& message) {
+                        LogLevel level, const std::string& message) {
         append_auto_log(module, method, level, message);
     };
     DebugLog::instance().register_log_sink("log_auto_file", sink);
@@ -277,10 +279,10 @@ void LogExporter::append_auto_log(const std::string& module, const std::string& 
         return;
     }
     QString line = QString("[%1] <%2> (%3): %4\n")
-            .arg(QString::fromStdString(module))
-            .arg(QString::fromStdString(method))
-            .arg(QString::fromUtf8(DebugLog::instance().level_to_string(level)))
-            .arg(QString::fromStdString(message));
+                       .arg(QString::fromStdString(module))
+                       .arg(QString::fromStdString(method))
+                       .arg(QString::fromUtf8(DebugLog::instance().level_to_string(level)))
+                       .arg(QString::fromStdString(message));
     QByteArray line_bytes = line.toUtf8();
     // 超过单个文件大小上限则轮转分片（按字节计算）
     if (auto_log_size_ + line_bytes.size() > auto_settings_.max_size && auto_log_size_ > 0) {
@@ -315,7 +317,7 @@ bool LogExporter::ensure_dir(const QString& dir) {
 
 QString LogExporter::log_file_path(const QString& dir, const QString& timestamp, int part_index) {
     QString filename = (part_index <= 1)
-        ? QString("log_%1.txt").arg(timestamp)
-        : QString("log_%1_%2.txt").arg(timestamp).arg(part_index);
+                           ? QString("log_%1.txt").arg(timestamp)
+                           : QString("log_%1_%2.txt").arg(timestamp).arg(part_index);
     return QDir(dir).filePath(filename);
 }

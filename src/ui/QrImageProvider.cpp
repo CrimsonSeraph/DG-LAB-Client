@@ -33,8 +33,7 @@ QImage QrImageProvider::requestImage(const QString& id, QSize* size, const QSize
         return empty;
     }
 
-    const qrcodegen::QrCode qr
-        = qrcodegen::QrCode::encodeText(text_.toUtf8().constData(), qrcodegen::QrCode::Ecc::MEDIUM);
+    const qrcodegen::QrCode qr = qrcodegen::QrCode::encodeText(text_.toUtf8().constData(), qrcodegen::QrCode::Ecc::MEDIUM);
 
     const int modules = qr.getSize();
     const int border = 4;

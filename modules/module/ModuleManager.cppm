@@ -1,8 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/module/ModuleManager.h 迁入模块；同名头文件已删除。
-// 接口单元只放声明，实现单元在 src/module/ModuleManager.cpp。
+// ModuleManager 分区的接口单元，只放声明；实现单元见 src/module/ModuleManager.cpp
 
 module;
 
@@ -15,13 +14,8 @@ import :Module;
 import :PluginMeta;
 import :DataListener;
 
-// 插件元数据归 plugin/（插件契约侧）；写成路径限定形式，不依赖 include/module 与
-// include/plugin 同时挂在包含路径上这种脆弱约定
+// 插件元数据头归 plugin/，这里写成路径限定形式
 
-
-
-// 原头里的前向声明（QFile / QLibrary / QNetworkAccessManager / QNetworkReply / IPlugin / DataListener）
-// 已删：它们都由 GMF 头集合或兄弟分区提供，模块 purview 里再声明会与全局模块/模块实体冲突。
 
 // ModuleManager - 数值模块管理器（单例）
 // 负责模块注册、周期设置、以最短周期为基准的调度查询与数值变化推送；
@@ -285,9 +279,9 @@ private:
 
     /// @brief 后台安装任务的结果（校验、解压、依赖校验与替换都在后台线程完成）
     struct InstallOutcome {
-        bool ok = false;  ///< 安装是否成功
-        QString error;    ///< 失败原因（成功为空）
-        QString target;   ///< 安装目标目录名（zip 顶层目录）
+        bool ok = false; ///< 安装是否成功
+        QString error;   ///< 失败原因（成功为空）
+        QString target;  ///< 安装目标目录名（zip 顶层目录）
     };
 
     // 构造/析构（单例私有）
@@ -308,7 +302,7 @@ private:
     /// @brief 解析插件扫描目录（相对路径相对于程序目录解析）
     /// @return 插件目录绝对路径
     std::string resolve_plugin_dir() const;
-    /// @brief 扫描插件目录（*.dll/*.so/*.dylib），重建插件候选列表
+    /// @brief 扫描插件目录（*.dll / *.so / *.dylib），重建插件候选列表
     void scan_plugins();
     /// @brief 加载单个插件条目（动态加载、版本校验、依赖校验、初始化）
     /// @param entry 插件条目
@@ -347,13 +341,13 @@ private:
     bool scan_load_ = false;                  ///< 扫描即加载开关
     DataListener* shared_listener_ = nullptr; ///< 宿主共享数据接收器
 
-    QNetworkAccessManager* install_network_ = nullptr; ///< 插件包下载的网络访问管理器（懒创建）
-    QNetworkReply* install_reply_ = nullptr;           ///< 当前插件包下载回复
-    QFile* install_file_ = nullptr;                    ///< 插件包临时文件句柄
+    QNetworkAccessManager* install_network_ = nullptr;          ///< 插件包下载的网络访问管理器（懒创建）
+    QNetworkReply* install_reply_ = nullptr;                    ///< 当前插件包下载回复
+    QFile* install_file_ = nullptr;                             ///< 插件包临时文件句柄
     QFutureWatcher<InstallOutcome>* install_watcher_ = nullptr; ///< 后台校验解压任务
-    QString install_temp_path_;                       ///< 插件包临时文件路径
-    QString install_expected_sha256_;                 ///< 期望 SHA256（已转小写）
-    QString install_error_;                           ///< 当前安装的错误信息
-    bool install_write_error_ = false;                ///< 临时文件写入失败标志
-    bool install_busy_ = false;                       ///< 是否已有安装任务在进行
+    QString install_temp_path_;                                 ///< 插件包临时文件路径
+    QString install_expected_sha256_;                           ///< 期望 SHA256（已转小写）
+    QString install_error_;                                     ///< 当前安装的错误信息
+    bool install_write_error_ = false;                          ///< 临时文件写入失败标志
+    bool install_busy_ = false;                                 ///< 是否已有安装任务在进行
 };

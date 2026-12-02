@@ -1,27 +1,15 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 // 灵猫输入侧测试：50 指令构造、D0 气压的宽容解析与换算、66 指令的 13 / 14 两形态、
 // 气压落值阈值抑制、数值钳制，以及内置事件声明进入 EventRuntime 的最小链路（注册 → 载入 → 数值变化触发）
 // 配置与通道上限在临时目录内构造，不读写仓库里的 config/
 
-#include "device/DglabDeviceHeaders.hpp"
-
 #include "ble/DglabBleHeaders.hpp"
-
 #include "core/DglabCoreHeaders.hpp"
-
-#include "module/DglabModuleHeaders.hpp"
-
+#include "device/DglabDeviceHeaders.hpp"
 #include "event/DglabEventHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Device;
-import Dglab.Ble;
-import Dglab.Module;
-import Dglab.Event;
+#include "module/DglabModuleHeaders.hpp"
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -36,6 +24,12 @@ import Dglab.Event;
 #include <set>
 #include <string>
 #include <vector>
+
+import Dglab.Ble;
+import Dglab.Core;
+import Dglab.Device;
+import Dglab.Event;
+import Dglab.Module;
 
 namespace {
 
@@ -140,8 +134,7 @@ namespace {
         const QByteArray rotate = civet_frames::build_command66(civet_frames::kScreenRotateFlipped,
             civet_frames::kPressureKeepWord);
         check_int("66-rotate-length", 13, rotate.size(), "build_command66(rotate).size()", __LINE__);
-        check_text("66-rotate-bytes", QStringLiteral("66") + QStringLiteral("00").repeated(9)
-                + QStringLiteral("030000"),
+        check_text("66-rotate-bytes", QStringLiteral("66") + QStringLiteral("00").repeated(9) + QStringLiteral("030000"),
             QString::fromLatin1(rotate.toHex()), "build_command66(rotate).toHex()", __LINE__);
         check_int("66-rotate-value", civet_frames::kScreenRotateFlipped, static_cast<quint8>(rotate.at(10)),
             "rotate.at(10)", __LINE__);
@@ -149,15 +142,15 @@ namespace {
         const QByteArray wide = civet_frames::build_command66_wide(civet_frames::kScreenRotateKeep,
             civet_frames::kPressureResetWord);
         check_int("66-wide-length", 14, wide.size(), "build_command66_wide().size()", __LINE__);
-        check_text("66-wide-bytes", QStringLiteral("66") + QStringLiteral("00").repeated(12)
-                + QStringLiteral("02"),
+        check_text("66-wide-bytes", QStringLiteral("66") + QStringLiteral("00").repeated(12) + QStringLiteral("02"),
             QString::fromLatin1(wide.toHex()), "build_command66_wide().toHex()", __LINE__);
     }
 
     // D0 气压消息：文档标称 17 字节、示例串实际 15 字节，解析按实际长度宽容
     void test_parse_report() {
         // 文档示例一：0xD001xxxxxxxxxxxx1603xxxxxxxxxx（15 字节），气压 0x0316 = 790 → 7.9 kPa
-        const QByteArray doc15 = QByteArray::fromHex("d0010000000000001603" "0000000000");
+        const QByteArray doc15 = QByteArray::fromHex("d0010000000000001603"
+                                                     "0000000000");
         const civet_frames::PressureReport report = civet_frames::parse_report(doc15);
         check_true("d0-15-valid", report.valid, "parse 15 bytes valid", __LINE__);
         check_int("d0-15-size", 15, report.size, "report.size", __LINE__);
@@ -167,12 +160,14 @@ namespace {
             __LINE__);
 
         // 文档示例二：0xA806 = 1704 → 17.04 kPa
-        const QByteArray doc_a806 = QByteArray::fromHex("d001000000000000a806" "0000000000");
+        const QByteArray doc_a806 = QByteArray::fromHex("d001000000000000a806"
+                                                        "0000000000");
         check_int("d0-a806-raw", 1704, civet_frames::parse_report(doc_a806).pressure_raw, "a806 raw", __LINE__);
         check_double("d0-a806-kpa", 17.04, civet_frames::pressure_kpa(1704), "pressure_kpa(1704)", __LINE__);
 
         // 标称 17 字节：多出的填充字节不影响气压位置
-        const QByteArray full17 = QByteArray::fromHex("d0010000000000001603" "00000000000000");
+        const QByteArray full17 = QByteArray::fromHex("d0010000000000001603"
+                                                      "00000000000000");
         const civet_frames::PressureReport full = civet_frames::parse_report(full17);
         check_true("d0-17-valid", full.valid, "parse 17 bytes valid", __LINE__);
         check_int("d0-17-size", 17, full.size, "full.size", __LINE__);

@@ -3,13 +3,10 @@
 
 #pragma once
 
-// Dglab.Device 的 GMF 头集合（唯一来源）。Dglab.Device 只有一个分区（DeviceValueBridge）。
-//
-// 声明里直接出现别的模块的类型，所以两份头集合都要带上：
-//   ble/DglabBleHeaders.hpp          —— PawPrintsBleController / CivetBleController（设备信号来源）
-//   event/DglabEventHeaders.hpp      —— EventRuntime* 与（经其转发导出的）EventDefinition
-//   module/DglabModuleHeaders.hpp    —— ModuleValue（永久桥接）与 ModuleManager 的类型；实现单元 import Dglab.Module
-// 方向：只允许 Device → 其它模块；没有模块的接口 import Dglab.Device（Ui 层在阶段 10 由实现单元 import）。
+// Dglab.Device 的 GMF 头集合唯一来源，只有 include 段，本模块只有一个分区（DeviceValueBridge）
+// 声明里出现 BLE / Event / Module 三层的类型，三份头集合都要带上
+// 方向约束：只允许 Device → 其它模块，没有模块的接口 import Dglab.Device
+// 约定见 docs/architecture.md 的「模块与分区」
 #include "ble/DglabBleHeaders.hpp"
 #include "event/DglabEventHeaders.hpp"
 #include "module/DglabModuleHeaders.hpp"

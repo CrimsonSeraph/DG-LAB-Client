@@ -1,7 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/ble/IOutputDevice.h 迁入模块。
+// IOutputDevice 分区的接口单元，只放声明；实现单元见 src/ble/IOutputDevice.cpp
 
 module;
 
@@ -18,14 +18,15 @@ export class IOutputDevice : public QObject {
 public:
     /// @brief 驱动支持程度（设备列表三态）
     enum class SupportState {
-        Unsupported = 0, ///< 暂不支持（型号未登记）
+        Unsupported = 0,  ///< 暂不支持（型号未登记）
         Experimental = 1, ///< 实验性（型号已登记，驱动未实现）
         Supported = 2     ///< 已支持
     };
     Q_ENUM(SupportState)
 
     // 构造：只转发 QObject 父对象
-    explicit IOutputDevice(QObject* parent = nullptr) : QObject(parent) {}
+    explicit IOutputDevice(QObject* parent = nullptr)
+        : QObject(parent) {}
     ~IOutputDevice() override = default;
 
     // 设备是否已连接（就绪可下发）

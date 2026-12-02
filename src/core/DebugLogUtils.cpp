@@ -1,9 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// DebugLogUtils 分区的实现单元：只承载 should_log_once 的线程局部去重表。
-// 这份状态必须落在真正的 TU 里——放进接口单元会把 thread_local 实例化进每个 import 本模块
-// 的编译单元，而 MSVC 不会为它们拉入 __tlregdtor，链接期会报 LNK2001。
+// DebugLogUtils 分区的实现单元：只承载 should_log_once 的线程局部去重表
+// 该状态必须落在真正的 TU 里，接口单元只留声明
 module;
 
 #include "core/DglabCoreHeaders.hpp"

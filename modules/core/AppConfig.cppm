@@ -1,12 +1,12 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/core/AppConfig.h + AppConfig_impl.hpp 迁入模块；同名头文件已删除，模块单元只在这里出现。
+// AppConfig 分区的接口单元，只放声明；实现单元见 src/core/AppConfig.cpp
 
 module;
 
-#include "core/DglabCoreHeaders.hpp"
 #include "core/DebugLog_macros.hpp"
+#include "core/DglabCoreHeaders.hpp"
 
 export module Dglab.Core:AppConfig;
 

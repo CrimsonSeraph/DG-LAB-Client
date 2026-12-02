@@ -1,15 +1,15 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Wave 分区的实现单元（模块 Dglab.Wave）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// Wave 分区的实现单元（模块 Dglab.Wave）
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
 #include "wave/DglabWaveHeaders.hpp"
 
 #include <QChar>
+
 #include <algorithm>
 #include <cmath>
 
@@ -41,9 +41,7 @@ namespace {
 
     // 单个字符是否十六进制数字
     bool is_hex_digit(QChar ch) {
-        return (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))
-            || (ch >= QLatin1Char('a') && ch <= QLatin1Char('f'))
-            || (ch >= QLatin1Char('A') && ch <= QLatin1Char('F'));
+        return (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) || (ch >= QLatin1Char('a') && ch <= QLatin1Char('f')) || (ch >= QLatin1Char('A') && ch <= QLatin1Char('F'));
     }
 
 } // namespace
@@ -107,8 +105,7 @@ QStringList Wave::generate_frames(const std::vector<WaveSection>& sections) {
 
 QString Wave::normalize_hex_frame(const QString& text, int byte_count) {
     QString cleaned = text.simplified().remove(QLatin1Char(' '));
-    if (cleaned.size() >= 2 && cleaned.at(0) == QLatin1Char('0')
-        && (cleaned.at(1) == QLatin1Char('x') || cleaned.at(1) == QLatin1Char('X'))) {
+    if (cleaned.size() >= 2 && cleaned.at(0) == QLatin1Char('0') && (cleaned.at(1) == QLatin1Char('x') || cleaned.at(1) == QLatin1Char('X'))) {
         cleaned = cleaned.mid(2);
     }
     QString hex;
@@ -176,11 +173,11 @@ nlohmann::json Wave::to_json() const {
 
     nlohmann::json section_array = nlohmann::json::array();
     for (const auto& section : sections) {
-        section_array.push_back({ { "duration_ms", section.duration_ms },
-            { "freq_start", section.freq_start },
-            { "freq_end", section.freq_end },
-            { "strength_start", section.strength_start },
-            { "strength_end", section.strength_end } });
+        section_array.push_back({{"duration_ms", section.duration_ms},
+            {"freq_start", section.freq_start},
+            {"freq_end", section.freq_end},
+            {"strength_start", section.strength_start},
+            {"strength_end", section.strength_end}});
     }
     json["sections"] = section_array;
 
@@ -249,8 +246,7 @@ Wave Wave::from_json(const std::string& name, const nlohmann::json& json) {
             if (!item.is_string()) {
                 continue;
             }
-            const QString frame
-                = normalize_hex_frame(QString::fromStdString(item.get<std::string>()), byte_count);
+            const QString frame = normalize_hex_frame(QString::fromStdString(item.get<std::string>()), byte_count);
             if (!frame.isEmpty()) {
                 frames.append(frame);
             }

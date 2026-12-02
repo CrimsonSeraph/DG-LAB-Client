@@ -1,18 +1,18 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "ThemeManager.h"
-
 #include "core/DglabCoreHeaders.hpp"
 
-import Dglab.Core;
 #include "DebugLog.h"
+#include "ThemeManager.h"
 
 #include <QVariantMap>
 
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+
+import Dglab.Core;
 
 namespace {
 
@@ -102,7 +102,7 @@ namespace {
 
     // 在全部背景上都达到 target 的填充文字色：先试项目惯用色，必要时退到纯黑/纯白（任意底色至少有一端可达标）
     QColor fill_text(std::initializer_list<QColor> backgrounds, qreal target) {
-        const std::initializer_list<QColor> candidates = { contrast_text(*backgrounds.begin()), QColor(Qt::white), QColor(Qt::black) };
+        const std::initializer_list<QColor> candidates = {contrast_text(*backgrounds.begin()), QColor(Qt::white), QColor(Qt::black)};
         QColor best = QColor(Qt::white);
         qreal best_score = -1.0;
         for (const QColor& candidate : candidates) {
@@ -222,24 +222,23 @@ void ThemeManager::applyCustom(const QColor& primary, const QColor& secondary) {
 
 void ThemeManager::build_presets() {
     preset_list_ = {
-        { QStringLiteral("light"), QStringLiteral("浅色模式"), QColor(0xE8, 0xF0, 0xFE), QColor(0xD4, 0xE6, 0xF1), false },
-        { QStringLiteral("night"), QStringLiteral("深色模式"), QColor(0x2C, 0x3E, 0x50), QColor(0x1A, 0x25, 0x2F), true },
-        { QStringLiteral("charcoal_pink"), QStringLiteral("炭黑甜粉"), QColor(0x1A, 0x1A, 0x1D), QColor(0xE6, 0x39, 0x7C), true },
-        { QStringLiteral("deepsea_cream"), QStringLiteral("深海奶白"), QColor(0x12, 0x2E, 0x8A), QColor(0xF5, 0xEF, 0xEA), false },
-        { QStringLiteral("vine_purple_tea_green"), QStringLiteral("藤紫钛绿"), QColor(0x91, 0xC5, 0x3A), QColor(0x5E, 0x55, 0xA2), true },
-        { QStringLiteral("offwhite_camellia"), QStringLiteral("无白茶花"), QColor(0xF1, 0xDD, 0xDF), QColor(0xE7, 0x2D, 0x48), false },
-        { QStringLiteral("dark_blue_clear_blue"), QStringLiteral("捣蓝清水"), QColor(0x11, 0x30, 0x56), QColor(0x91, 0xD5, 0xD3), true },
-        { QStringLiteral("klein_yellow"), QStringLiteral("克莱因黄"), QColor(0x00, 0x2E, 0xA6), QColor(0xFF, 0xE7, 0x6F), true },
-        { QStringLiteral("mars_green_rose"), QStringLiteral("马尔斯玫瑰"), QColor(0x01, 0x84, 0x7F), QColor(0xF9, 0xD2, 0xE4), true },
-        { QStringLiteral("hermes_orange_navy"), QStringLiteral("爱马仕深蓝"), QColor(0xFF, 0x77, 0x0F), QColor(0x00, 0x00, 0x26), true },
-        { QStringLiteral("tiffany_blue_cheese"), QStringLiteral("蒂芙尼奶酪"), QColor(0x81, 0xD8, 0xCF), QColor(0xF8, 0xF5, 0xD6), false },
-        { QStringLiteral("china_red_yellow"), QStringLiteral("中国红黄"), QColor(0xFF, 0x00, 0x00), QColor(0xFA, 0xEA, 0xD3), false },
-        { QStringLiteral("vandyke_brown_khaki"), QStringLiteral("凡戴克棕卡其"), QColor(0x49, 0x2D, 0x22), QColor(0xD8, 0xC7, 0xB5), false },
-        { QStringLiteral("prussian_blue_fog"), QStringLiteral("普鲁士雾灰"), QColor(0x00, 0x31, 0x53), QColor(0xE5, 0xDD, 0xD7), false },
-        { QStringLiteral("midnight_blue"), QStringLiteral("午夜蓝"), QColor(0x14, 0x22, 0x40), QColor(0x5B, 0x8D, 0xEF), true },
-        { QStringLiteral("forest_green"), QStringLiteral("森野绿"), QColor(0x16, 0x33, 0x2A), QColor(0x7B, 0xC9, 0x8A), true },
-        { QStringLiteral("classic"), QStringLiteral("经典"), QColor(0x11, 0x11, 0x11), QColor(0xF1, 0xE3, 0xA6), true }
-    };
+        {QStringLiteral("light"), QStringLiteral("浅色模式"), QColor(0xE8, 0xF0, 0xFE), QColor(0xD4, 0xE6, 0xF1), false},
+        {QStringLiteral("night"), QStringLiteral("深色模式"), QColor(0x2C, 0x3E, 0x50), QColor(0x1A, 0x25, 0x2F), true},
+        {QStringLiteral("charcoal_pink"), QStringLiteral("炭黑甜粉"), QColor(0x1A, 0x1A, 0x1D), QColor(0xE6, 0x39, 0x7C), true},
+        {QStringLiteral("deepsea_cream"), QStringLiteral("深海奶白"), QColor(0x12, 0x2E, 0x8A), QColor(0xF5, 0xEF, 0xEA), false},
+        {QStringLiteral("vine_purple_tea_green"), QStringLiteral("藤紫钛绿"), QColor(0x91, 0xC5, 0x3A), QColor(0x5E, 0x55, 0xA2), true},
+        {QStringLiteral("offwhite_camellia"), QStringLiteral("无白茶花"), QColor(0xF1, 0xDD, 0xDF), QColor(0xE7, 0x2D, 0x48), false},
+        {QStringLiteral("dark_blue_clear_blue"), QStringLiteral("捣蓝清水"), QColor(0x11, 0x30, 0x56), QColor(0x91, 0xD5, 0xD3), true},
+        {QStringLiteral("klein_yellow"), QStringLiteral("克莱因黄"), QColor(0x00, 0x2E, 0xA6), QColor(0xFF, 0xE7, 0x6F), true},
+        {QStringLiteral("mars_green_rose"), QStringLiteral("马尔斯玫瑰"), QColor(0x01, 0x84, 0x7F), QColor(0xF9, 0xD2, 0xE4), true},
+        {QStringLiteral("hermes_orange_navy"), QStringLiteral("爱马仕深蓝"), QColor(0xFF, 0x77, 0x0F), QColor(0x00, 0x00, 0x26), true},
+        {QStringLiteral("tiffany_blue_cheese"), QStringLiteral("蒂芙尼奶酪"), QColor(0x81, 0xD8, 0xCF), QColor(0xF8, 0xF5, 0xD6), false},
+        {QStringLiteral("china_red_yellow"), QStringLiteral("中国红黄"), QColor(0xFF, 0x00, 0x00), QColor(0xFA, 0xEA, 0xD3), false},
+        {QStringLiteral("vandyke_brown_khaki"), QStringLiteral("凡戴克棕卡其"), QColor(0x49, 0x2D, 0x22), QColor(0xD8, 0xC7, 0xB5), false},
+        {QStringLiteral("prussian_blue_fog"), QStringLiteral("普鲁士雾灰"), QColor(0x00, 0x31, 0x53), QColor(0xE5, 0xDD, 0xD7), false},
+        {QStringLiteral("midnight_blue"), QStringLiteral("午夜蓝"), QColor(0x14, 0x22, 0x40), QColor(0x5B, 0x8D, 0xEF), true},
+        {QStringLiteral("forest_green"), QStringLiteral("森野绿"), QColor(0x16, 0x33, 0x2A), QColor(0x7B, 0xC9, 0x8A), true},
+        {QStringLiteral("classic"), QStringLiteral("经典"), QColor(0x11, 0x11, 0x11), QColor(0xF1, 0xE3, 0xA6), true}};
 }
 
 const ThemeManager::Preset* ThemeManager::find_preset(const QString& mode) const {
@@ -276,8 +275,8 @@ void ThemeManager::recompute() {
         window_bg_ = ensure_background(mix(light, Qt::white, 0.30), QColor(Qt::black), 4.60);
         surface_subtle_ = mix(light, Qt::white, 0.80);
         text_primary_ = ensure_contrast(mix(dark_c, Qt::black, 0.55), surface_, 7.0);
-        text_secondary_ = ensure_contrast_on(mix(dark_c, Qt::white, 0.05), { surface_, surface_alt_, window_bg_ }, 4.5);
-        text_muted_ = ensure_contrast_on(mix(dark_c, Qt::white, 0.30), { surface_, surface_alt_, window_bg_ }, 4.5);
+        text_secondary_ = ensure_contrast_on(mix(dark_c, Qt::white, 0.05), {surface_, surface_alt_, window_bg_}, 4.5);
+        text_muted_ = ensure_contrast_on(mix(dark_c, Qt::white, 0.30), {surface_, surface_alt_, window_bg_}, 4.5);
         accent_ = dark_c;
         // 过浅的强调色在浅色底上不可读，统一压暗到可用范围
         if (luminance(accent_) > 0.72) {
@@ -293,22 +292,22 @@ void ThemeManager::recompute() {
         window_bg_ = ensure_background(mix(surface_, Qt::black, 0.15), QColor(Qt::white), 4.60);
         surface_subtle_ = mix(surface_, Qt::white, 0.03);
         text_primary_ = ensure_contrast(mix(light, Qt::white, 0.88), surface_, 7.0);
-        text_secondary_ = ensure_contrast_on(mix(light, Qt::white, 0.58), { surface_, surface_alt_, window_bg_ }, 4.5);
-        text_muted_ = ensure_contrast_on(mix(light, Qt::white, 0.38), { surface_, surface_alt_, window_bg_ }, 4.5);
+        text_secondary_ = ensure_contrast_on(mix(light, Qt::white, 0.58), {surface_, surface_alt_, window_bg_}, 4.5);
+        text_muted_ = ensure_contrast_on(mix(light, Qt::white, 0.38), {surface_, surface_alt_, window_bg_}, 4.5);
         accent_ = light;
         border_ = mix(surface_, Qt::white, 0.22);
         divider_ = mix(surface_, Qt::white, 0.14);
     }
 
     // 文字需同时在 surface / surfaceAlt / windowBg 上可读：surface 上达 WCAG AAA（7:1），其余至少达 AA（4.5:1）
-    text_primary_ = ensure_contrast_on(text_primary_, { surface_alt_, window_bg_ }, 4.5);
+    text_primary_ = ensure_contrast_on(text_primary_, {surface_alt_, window_bg_}, 4.5);
 
     // 强调色作为文字/图标需在表面上可读
-    accent_ = ensure_contrast_on(accent_, { surface_, surface_alt_ }, 4.5);
+    accent_ = ensure_contrast_on(accent_, {surface_, surface_alt_}, 4.5);
 
     // 边框与分隔线在 surface 与 surfaceAlt 上都需可见
-    border_ = ensure_contrast_on(border_, { surface_, surface_alt_ }, 1.35);
-    divider_ = ensure_contrast_on(divider_, { surface_, surface_alt_ }, 1.15);
+    border_ = ensure_contrast_on(border_, {surface_, surface_alt_}, 1.35);
+    divider_ = ensure_contrast_on(divider_, {surface_, surface_alt_}, 1.15);
 
     // 语义色随主题校正，保证作为文字/描边时可见
     success_ = ensure_contrast(kSuccess, surface_, 4.5);
@@ -317,7 +316,7 @@ void ThemeManager::recompute() {
 
     // 强调态交互：悬停恒使文字对比度升高；填充文字在 accent 与 hover 上取同一色
     hover_ = mix(accent_, dark_ ? Qt::white : Qt::black, 0.14);
-    accent_text_ = fill_text({ accent_, hover_ }, 4.5);
+    accent_text_ = fill_text({accent_, hover_}, 4.5);
     // 按下态朝背离填充文字的方向多走一档（accentText 浅则压暗、深则提亮），对比度随按压单调上升
     pressed_ = mix(accent_, accent_text_.lightness() > 127 ? Qt::black : Qt::white, 0.42);
     // 选中带：accent 着色成一条可辨的带（对 surface ≥1.20:1），其上 textPrimary 达 AA；选中态文字单独一档
@@ -325,7 +324,7 @@ void ThemeManager::recompute() {
     selection_text_ = ensure_contrast(accent_, selection_bg_, 4.55);
 
     // 焦点环：对 surface / surfaceAlt 均达 WCAG 非文本下限 3:1
-    focus_ring_ = ensure_contrast_on(accent_, { surface_, surface_alt_ }, 3.0);
+    focus_ring_ = ensure_contrast_on(accent_, {surface_, surface_alt_}, 3.0);
 
     // 禁用三件套：底色由 surfaceSubtle 撑平，文字按 WCAG 非文本下限 3:1 校正
     surface_disabled_ = mix(surface_, surface_subtle_, 0.5);
@@ -336,7 +335,7 @@ void ThemeManager::recompute() {
     surface_pressed_ = ensure_background(mix(surface_alt_, Qt::black, 0.08), text_primary_, 4.5);
 
     // 危险按钮：填充文字对 danger / hover / pressed 均达 AA（填充文字与底色同源派生，避免魔法值）
-    danger_text_ = fill_text({ danger_ }, 4.5);
+    danger_text_ = fill_text({danger_}, 4.5);
     danger_hover_ = mix(danger_, dark_ ? Qt::white : Qt::black, 0.10);
     danger_pressed_ = ensure_background(mix(danger_, surface_, 0.12), danger_text_, 4.5);
 

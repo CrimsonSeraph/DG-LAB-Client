@@ -1,21 +1,21 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// EventMapping 分区的实现单元：与 modules/event/EventMapping.cppm 同属一个分区，同时实现映射层与
-// 「设为」互斥检测。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：项目头、Qt 头与标准库头全部留在 GMF。
+// EventMapping 分区的实现单元
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 module;
 
-#include "event/DglabEventHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "event/DglabEventHeaders.hpp"
+
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
-#include <cstddef>
-#include <optional>
 
 module Dglab.Event:EventMapping;
 
@@ -165,11 +165,11 @@ std::vector<SetConflictLoss> resolve_set_conflicts(const std::string& channel, c
 
 namespace {
 
-    const char* const PLUGINS_KEY_PREFIX = "app.plugins."; // 映射键前缀
+    const char* const PLUGINS_KEY_PREFIX = "app.plugins.";   // 映射键前缀
     const char* const CHANNELS_KEY_PREFIX = "app.channels."; // 全局通道配置键前缀
-    const char* const PLUGINS_ROOT_KEY = "app.plugins";     // 旧通道配置所在的键（迁移来源）
-    const char* const USER_CONFIG_NAME = "user";           // 写入的配置层
-    const char* const IMPLICIT_OPTION_ID = "default";      // 无声明子选项事件的隐式映射键
+    const char* const PLUGINS_ROOT_KEY = "app.plugins";      // 旧通道配置所在的键（迁移来源）
+    const char* const USER_CONFIG_NAME = "user";             // 写入的配置层
+    const char* const IMPLICIT_OPTION_ID = "default";        // 无声明子选项事件的隐式映射键
 
     // 模块默认通道归一（"A"/"B"/"AB"，其它回落 AB）
     std::string normalize_default_channel(const std::string& channel) {
@@ -467,7 +467,8 @@ EventConfig read_event_config(const std::string& module_name, const EventDefinit
         const nlohmann::json::const_iterator it = options_object.find(IMPLICIT_OPTION_ID);
         if (it != options_object.end() && it->is_object()) {
             config.options[IMPLICIT_OPTION_ID] = parse_option_output(*it);
-        } else {
+        }
+        else {
             config.options[IMPLICIT_OPTION_ID] = OptionOutput();
         }
         return config;
@@ -476,7 +477,8 @@ EventConfig read_event_config(const std::string& module_name, const EventDefinit
         const nlohmann::json::const_iterator it = options_object.find(option.id);
         if (it != options_object.end() && it->is_object()) {
             config.options[option.id] = parse_option_output(*it);
-        } else {
+        }
+        else {
             config.options[option.id] = OptionOutput();
         }
     }

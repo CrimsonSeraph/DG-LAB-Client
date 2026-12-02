@@ -1,7 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/ble/CivetBleController.h 迁入模块。
+// CivetBleController 分区的接口单元，只放声明；实现单元见 src/ble/CivetBleController.cpp
 
 module;
 
@@ -70,32 +70,32 @@ signals:
 
 private:
     QLowEnergyController* controller_ = nullptr;      ///< 当前蓝牙链路
-    QLowEnergyService* primary_service_ = nullptr;     ///< 0x180C 服务
-    QLowEnergyService* battery_service_ = nullptr;     ///< 0x180A 电量服务
-    std::unique_ptr<QTimer> write_timer_;              ///< 50 指令生效等待
-    std::unique_ptr<QTimer> command66_timer_;          ///< 66 指令写入等待
-    QBluetoothUuid write_char_uuid_;                   ///< 写特征 UUID（0x150A）
-    QBluetoothUuid notify_char_uuid_;                  ///< 通知特征 UUID（0x150B）
-    QBluetoothUuid battery_char_uuid_;                 ///< 电量特征 UUID（0x1500）
-    QLowEnergyCharacteristic write_characteristic_;    ///< 写特征
-    QLowEnergyCharacteristic notify_characteristic_;   ///< 通知特征
-    QLowEnergyCharacteristic battery_characteristic_;  ///< 电量特征
-    QString device_address_;                           ///< 已连接设备 MAC
-    QString device_label_;                             ///< 设备显示名
-    QString device_model_;                             ///< 设备型号段（47L124）
-    bool connected_ = false;                           ///< 蓝牙链路已建立
-    bool ready_ = false;                               ///< 写特征已就绪，可写 50 指令
-    bool report_acknowledged_ = false;                 ///< 是否已收到首帧 D0
-    bool report_warned_ = false;                       ///< 50 指令未生效是否已记录日志
-    bool drop_warned_ = false;                         ///< 长度不足丢帧是否已记录日志
-    bool command66_pending_ = false;                   ///< 66 指令是否在等待写入回执
-    int report_attempts_ = 0;                          ///< 50 指令已写入次数
-    int command66_attempts_ = 0;                       ///< 66 指令已写入次数
-    int command66_size_ = 0;                           ///< 最近一次 66 指令的形态长度
-    int battery_ = -1;                                 ///< 电量百分比（-1 未知）
-    int pressure_raw_ = 0;                             ///< 最近一帧气压原始值（0.01 kPa）
-    int dropped_reports_ = 0;                          ///< 因长度不足丢弃的 D0 帧数
-    QString status_;                                   ///< 状态文案
+    QLowEnergyService* primary_service_ = nullptr;    ///< 0x180C 服务
+    QLowEnergyService* battery_service_ = nullptr;    ///< 0x180A 电量服务
+    std::unique_ptr<QTimer> write_timer_;             ///< 50 指令生效等待
+    std::unique_ptr<QTimer> command66_timer_;         ///< 66 指令写入等待
+    QBluetoothUuid write_char_uuid_;                  ///< 写特征 UUID（0x150A）
+    QBluetoothUuid notify_char_uuid_;                 ///< 通知特征 UUID（0x150B）
+    QBluetoothUuid battery_char_uuid_;                ///< 电量特征 UUID（0x1500）
+    QLowEnergyCharacteristic write_characteristic_;   ///< 写特征
+    QLowEnergyCharacteristic notify_characteristic_;  ///< 通知特征
+    QLowEnergyCharacteristic battery_characteristic_; ///< 电量特征
+    QString device_address_;                          ///< 已连接设备 MAC
+    QString device_label_;                            ///< 设备显示名
+    QString device_model_;                            ///< 设备型号段（47L124）
+    bool connected_ = false;                          ///< 蓝牙链路已建立
+    bool ready_ = false;                              ///< 写特征已就绪，可写 50 指令
+    bool report_acknowledged_ = false;                ///< 是否已收到首帧 D0
+    bool report_warned_ = false;                      ///< 50 指令未生效是否已记录日志
+    bool drop_warned_ = false;                        ///< 长度不足丢帧是否已记录日志
+    bool command66_pending_ = false;                  ///< 66 指令是否在等待写入回执
+    int report_attempts_ = 0;                         ///< 50 指令已写入次数
+    int command66_attempts_ = 0;                      ///< 66 指令已写入次数
+    int command66_size_ = 0;                          ///< 最近一次 66 指令的形态长度
+    int battery_ = -1;                                ///< 电量百分比（-1 未知）
+    int pressure_raw_ = 0;                            ///< 最近一帧气压原始值（0.01 kPa）
+    int dropped_reports_ = 0;                         ///< 因长度不足丢弃的 D0 帧数
+    QString status_;                                  ///< 状态文案
 
     void on_controller_connected();
     void on_controller_disconnected();

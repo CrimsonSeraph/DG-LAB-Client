@@ -1,9 +1,9 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/core/UpdateManager.h 迁入模块；同名头文件降级为门面头。
-// Q_OBJECT 类的接口单元只放声明：元对象由构建期 moc -i 生成 moc_UpdateManager.inc，
-// 由实现单元 src/core/UpdateManager.cpp 在末尾 #include。
+// UpdateManager 分区的接口单元，只放声明（Q_OBJECT）
+// 元对象由 moc -i 生成 moc_UpdateManager.inc，由实现单元 src/core/UpdateManager.cpp 末尾 include
+// moc 接线见 docs/build.md 的「新增一个带 moc 的分区」
 
 module;
 
@@ -57,22 +57,22 @@ public:
     static QString update_flag_path();
 
 private:
-    QNetworkAccessManager* network_manager_; // 网络访问管理器
-    QNetworkReply* current_check_reply_;     // 当前正在进行的请求的网络回复
-    QNetworkReply* current_download_reply_;  // 当前下载请求回复
-    QFile* download_file_ = nullptr;         // 下载临时文件句柄（整个下载过程只打开一次）
-    QTimer check_timeout_timer_;             // 清单请求硬超时计时器
+    QNetworkAccessManager* network_manager_; ///< 网络访问管理器
+    QNetworkReply* current_check_reply_;     ///< 当前正在进行的请求的网络回复
+    QNetworkReply* current_download_reply_;  ///< 当前下载请求回复
+    QFile* download_file_ = nullptr;         ///< 下载临时文件句柄（整个下载过程只打开一次）
+    QTimer check_timeout_timer_;             ///< 清单请求硬超时计时器
 
-    QString manifest_url_;       // 更新清单 URL（取自配置 app.update.manifest_url）
-    QString remote_version_;     // 远程版本号
-    QString release_notes_;      // 更新说明
-    QString download_url_;       // 更新包下载 URL
-    QString expected_sha256_;    // 更新包期望 SHA256
-    QString download_file_path_; // 更新包本地临时路径
-    QString current_error_;      // 当前错误信息
-    QString release_url_;        // 最新 release 下载 url
+    QString manifest_url_;       ///< 更新清单 URL（取自配置 app.update.manifest_url）
+    QString remote_version_;     ///< 远程版本号
+    QString release_notes_;      ///< 更新说明
+    QString download_url_;       ///< 更新包下载 URL
+    QString expected_sha256_;    ///< 更新包期望 SHA256
+    QString download_file_path_; ///< 更新包本地临时路径
+    QString current_error_;      ///< 当前错误信息
+    QString release_url_;        ///< 最新 release 下载 url
 
-    bool download_write_error_ = false; // 写入标志位
+    bool download_write_error_ = false; ///< 写入标志位
 
     /// @brief 处理更新清单请求响应
     /// @param reply 网络回复对象

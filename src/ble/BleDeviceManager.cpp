@@ -1,31 +1,33 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// BleDeviceManager 分区的实现单元（模块 Dglab.Ble）：与 modules/ble/BleDeviceManager.cppm 同属一个
-// 分区，同时实现 BleDeviceManager、CoyoteBleController 与 CoyoteBleDevice（扫描入口与链路管理器互相
-// 调用：拆成两个分区会成环，拆成两个实现单元也会因为各自 import 本分区而成环）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
+// BleDeviceManager 分区的实现单元（模块 Dglab.Ble），同时实现 BleDeviceManager、CoyoteBleController
+// 与 CoyoteBleDevice，三者与 modules/ble/BleDeviceManager.cppm 属同一分区
+// 模块声明之后不再出现 #include，末尾的 metaobject .inc 除外
 module;
 
 #include "ble/DglabBleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
+
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
-#include <QObject>
-#include <QtCore/qmetatype.h>
-#include <QtCore/qtmochelpers.h>
-#include <QtCore/qxptype_traits.h>
-#include <memory>
-#include <QBluetoothDeviceInfo>
 #include <QBluetoothDeviceDiscoveryAgent>
+#include <QBluetoothDeviceInfo>
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QLowEnergyController>
 #include <QLowEnergyService>
+#include <QObject>
 #include <QPermissions>
 #include <QTimer>
 #include <QVariantMap>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+
 #include <algorithm>
+#include <memory>
 
 module Dglab.Ble:BleDeviceManager;
 
@@ -41,7 +43,7 @@ import :CivetBleController;
 namespace {
 
     // 模块分区之间只传 QObject*（接口不依赖 :BleDeviceManager），这里做一次 qobject_cast 还原；
-    // 传空时 qobject_cast 返回 nullptr，与原实现里的空指针分支完全等价。
+    // 传空时 qobject_cast 返回 nullptr
     BleDeviceManager* manager_of(QObject* object) {
         return qobject_cast<BleDeviceManager*>(object);
     }
@@ -57,14 +59,14 @@ namespace {
 
     // 蓝牙名前缀 → 型号，GATT 与郊狼 V3 相同的设备靠名字区分，未登记的型号一律不可连接
     struct ModelEntry {
-        const char* prefix;  // 蓝牙名前缀
-        const char* label;   // 型号显示名
-        bool has_driver;     // 本版是否已实现驱动（可连接）
-        bool verified;       // 驱动是否经实机验证（未验证按实验性展示）
-        bool blocked;        // 登记为「暂不支持」：型号已识别但本版不可连接（如固件过旧）
-        bool output;         // 是否具备输出能力（纯输入设备不参与默认设备评选）
-        const char* type;    // 类型标识（默认设备优先级用）
-        const char* hint;    // 型号特定的行内提示（空串表示按三态生成）
+        const char* prefix; // 蓝牙名前缀
+        const char* label;  // 型号显示名
+        bool has_driver;    // 本版是否已实现驱动（可连接）
+        bool verified;      // 驱动是否经实机验证（未验证按实验性展示）
+        bool blocked;       // 登记为「暂不支持」：型号已识别但本版不可连接（如固件过旧）
+        bool output;        // 是否具备输出能力（纯输入设备不参与默认设备评选）
+        const char* type;   // 类型标识（默认设备优先级用）
+        const char* hint;   // 型号特定的行内提示（空串表示按三态生成）
     };
     // 前缀按「先长后短」排列：47L120100（爪印 V1.0）必须先命中，否则会落到 47L120
     constexpr ModelEntry kModelTable[] = {
@@ -409,8 +411,8 @@ void CoyoteBleController::connectDevice(const QString& address) {
         LOG_MODULE("CoyoteBleController", "connectDevice", LOG_WARN,
             "拒绝连接未支持型号:" << target.name().toStdString() << " 型号 " << profile.model.toStdString());
         const QString reason = profile.hint.isEmpty()
-            ? QStringLiteral("暂不支持该设备（型号 %1）").arg(profile.model)
-            : QStringLiteral("暂不支持该设备：%1").arg(profile.hint);
+                                   ? QStringLiteral("暂不支持该设备（型号 %1）").arg(profile.model)
+                                   : QStringLiteral("暂不支持该设备：%1").arg(profile.hint);
         set_status(reason);
         emit errorOccurred(reason);
         return;
@@ -421,7 +423,7 @@ void CoyoteBleController::connectDevice(const QString& address) {
             "实验性型号驱动尚未实现:" << target.name().toStdString() << " 型号 " << profile.model.toStdString());
         set_status(QStringLiteral("%1 驱动尚未实现").arg(profile.label));
         emit errorOccurred(QStringLiteral("%1（型号 %2）驱动尚未实现，本版无法连接")
-            .arg(profile.label, profile.model));
+                .arg(profile.label, profile.model));
         return;
     }
     // 输入设备（爪印 / 灵猫）：与输出设备同一套登记思路，按 MAC 建实例，任意数量并存
@@ -1031,12 +1033,12 @@ void CoyoteBleDevice::on_characteristic_changed(const QLowEnergyCharacteristic& 
             }
         }
         else if (const QString remembered = CoyoteBleController::remembered_model(device_address_);
-                 !remembered.isEmpty() && remembered != inferred) {
+            !remembered.isEmpty() && remembered != inferred) {
             if (!model_conflict_logged_) {
                 model_conflict_logged_ = true;
                 LOG_MODULE("CoyoteBleDevice", "on_characteristic_changed", LOG_WARN,
                     "首帧反推型号与记忆不一致，以记忆为准: 记忆 " << remembered.toStdString()
-                                                                << " 首帧 " << inferred.toStdString());
+                                                                  << " 首帧 " << inferred.toStdString());
             }
         }
         else {
@@ -1327,8 +1329,8 @@ IOutputDevice* BleDeviceManager::open_link(const QBluetoothDeviceInfo& info, con
             "拒绝连接无驱动的型号:" << request.type.toStdString() << " MAC " << mac.toStdString());
         if (error != nullptr) {
             *error = request.label.isEmpty()
-                ? QStringLiteral("暂不支持该设备（无对应驱动）")
-                : QStringLiteral("暂不支持该设备：%1 无对应驱动").arg(request.label);
+                         ? QStringLiteral("暂不支持该设备（无对应驱动）")
+                         : QStringLiteral("暂不支持该设备：%1 无对应驱动").arg(request.label);
         }
         return nullptr;
     }
@@ -1392,7 +1394,7 @@ InputLink* BleDeviceManager::open_input_link(const QBluetoothDeviceInfo& info, c
         return nullptr;
     }
     const QString prefix = request.type == QStringLiteral("pawprint") ? QStringLiteral("paw")
-        : request.type == QStringLiteral("civet")                      ? QStringLiteral("civet")
+                           : request.type == QStringLiteral("civet")  ? QStringLiteral("civet")
                                                                       : QString();
     if (prefix.isEmpty()) {
         LOG_MODULE("BleDeviceManager", "open_input_link", LOG_WARN,

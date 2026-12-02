@@ -147,11 +147,11 @@ private:
     int strength_a_ = 0;
     int strength_b_ = 0;
     bool wave_sending_a_ = false; ///< A 通道是否正在下发波形
-    int wave_frame_a_ = 0; ///< A 通道当前下发帧序号
-    int wave_frames_a_ = 0; ///< A 通道下发波形总帧数
+    int wave_frame_a_ = 0;        ///< A 通道当前下发帧序号
+    int wave_frames_a_ = 0;       ///< A 通道下发波形总帧数
     bool wave_sending_b_ = false; ///< B 通道是否正在下发波形
-    int wave_frame_b_ = 0; ///< B 通道当前下发帧序号
-    int wave_frames_b_ = 0; ///< B 通道下发波形总帧数
+    int wave_frame_b_ = 0;        ///< B 通道当前下发帧序号
+    int wave_frames_b_ = 0;       ///< B 通道下发波形总帧数
     bool mini_window_locked_ = false;
     int mini_window_x_ = 0;
     int mini_window_y_ = 0;

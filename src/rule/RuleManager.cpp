@@ -1,33 +1,35 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// RuleManager 分区的实现单元：与 modules/rule/RuleManager.cppm 同属一个分区，同时实现 RuleManager 与
-// 规则图（RuleGraph / GraphNode / GraphDependency）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：项目头、Qt 头与标准库头全部留在 GMF。
+// RuleManager 分区的实现单元
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 module;
 
-#include "rule/DglabRuleHeaders.hpp"
-#include "module/DglabModuleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "module/DglabModuleHeaders.hpp"
+#include "rule/DglabRuleHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
+
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QDir>
+#include <QFile>
+#include <QJsonObject>
+#include <QList>
 #include <QObject>
+#include <QRegularExpression>
+#include <QSet>
+#include <QVector>
 #include <QtCore/qmetatype.h>
 #include <QtCore/qtmochelpers.h>
 #include <QtCore/qxptype_traits.h>
-#include <memory>
-#include <QJsonObject>
-#include <QRegularExpression>
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
-#include <mutex>
-#include <QDir>
-#include <QFile>
-#include <QList>
-#include <QSet>
-#include <QVector>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 
@@ -181,8 +183,7 @@ QString rule_graph_channel_scope_key(const QString& channel, const QString& targ
     // 跟随默认设备：用当前默认设备落成具体设备，让「跟随默认」与「指定该设备」落进同一作用域；
     // 没有默认设备时退化成 "default" 组，避免一台都没连时所有通道节点各自成组
     const QString resolved = device.isEmpty() ? rule_graph_normalize_device(default_device) : device;
-    return channel.trimmed().toUpper()
-        + QLatin1Char('@') + (resolved.isEmpty() ? QStringLiteral("default") : resolved);
+    return channel.trimmed().toUpper() + QLatin1Char('@') + (resolved.isEmpty() ? QStringLiteral("default") : resolved);
 }
 
 ChannelTargetResolution rule_graph_resolve_channel_target(const QString& target_device,
@@ -332,8 +333,7 @@ GraphDependency RuleGraph::dependencies(int from_node_id) const {
     else {
         // 整图：以输出/通道节点为起点；没有输出节点时退化为全部节点
         for (const auto& node : nodes_) {
-            if (node.type == GraphNodeType::Channel || node.type == GraphNodeType::PluginOutput
-                || node.type == GraphNodeType::DefaultOutput) {
+            if (node.type == GraphNodeType::Channel || node.type == GraphNodeType::PluginOutput || node.type == GraphNodeType::DefaultOutput) {
                 stack.append(node.id);
             }
         }
@@ -486,8 +486,7 @@ int RuleGraph::connect_nodes(int from, int to, int port) {
         return -1;
     }
     // 通道 / 默认输出只允许一个来源
-    if (target != nullptr
-        && (target->type == GraphNodeType::Channel || target->type == GraphNodeType::DefaultOutput)) {
+    if (target != nullptr && (target->type == GraphNodeType::Channel || target->type == GraphNodeType::DefaultOutput)) {
         port = 0;
         // 通道节点额外按「设备 + 通道」唯一：同设备同通道的其它通道节点上的入边一并断开
         if (target->type == GraphNodeType::Channel) {
@@ -1165,8 +1164,7 @@ void RuleGraph::normalize_output_nodes() {
         nodes_.end());
     edges_.erase(std::remove_if(edges_.begin(), edges_.end(),
                      [&duplicates](const GraphEdge& edge) {
-                         return std::find(duplicates.begin(), duplicates.end(), edge.from) != duplicates.end()
-                             || std::find(duplicates.begin(), duplicates.end(), edge.to) != duplicates.end();
+                         return std::find(duplicates.begin(), duplicates.end(), edge.from) != duplicates.end() || std::find(duplicates.begin(), duplicates.end(), edge.to) != duplicates.end();
                      }),
         edges_.end());
 }
@@ -1206,8 +1204,7 @@ namespace {
     // 规则图中指定通道的通道节点 id（无匹配返回 0）
     int channel_node_of(const RuleGraph& graph, const std::string& channel) {
         for (const auto& node : graph.nodes()) {
-            if (node.type == GraphNodeType::Channel
-                && Rule::normalize_channel(node.channel.toStdString()) == channel) {
+            if (node.type == GraphNodeType::Channel && Rule::normalize_channel(node.channel.toStdString()) == channel) {
                 return node.id;
             }
         }
@@ -1439,7 +1436,7 @@ bool RuleManager::save_rule_graphs(const std::string& top_file, const RuleGraph*
     }
     LOG_MODULE("RuleManager", "save_rule_graphs", failures.empty() ? LOG_INFO : LOG_ERROR,
         "批量保存规则图: 写入 " << (plugin_graphs.size() + (top_graph != nullptr ? 1 : 0))
-            << " 张，失败 " << failures.size() << " 张");
+                                << " 张，失败 " << failures.size() << " 张");
     return failures.empty();
 }
 
@@ -2065,14 +2062,10 @@ bool RuleManager::remove_rule_reference(const std::string& rule_name, int refere
         qpattern.remove(QRegularExpression("\\{rule:" + idx + "\\}"));
         // 清理因移除引用产生的孤立运算符（开头/结尾）
         std::string cleaned = qpattern.toStdString();
-        while (!cleaned.empty()
-            && (cleaned.front() == '+' || cleaned.front() == '-'
-                || cleaned.front() == '*' || cleaned.front() == '/')) {
+        while (!cleaned.empty() && (cleaned.front() == '+' || cleaned.front() == '-' || cleaned.front() == '*' || cleaned.front() == '/')) {
             cleaned.erase(cleaned.begin());
         }
-        while (!cleaned.empty()
-            && (cleaned.back() == '+' || cleaned.back() == '-'
-                || cleaned.back() == '*' || cleaned.back() == '/')) {
+        while (!cleaned.empty() && (cleaned.back() == '+' || cleaned.back() == '-' || cleaned.back() == '*' || cleaned.back() == '/')) {
             cleaned.pop_back();
         }
         // 重建规则对象（保留其他字段），并刷新索引
@@ -2388,8 +2381,7 @@ void RuleManager::apply_cascade_locked(const std::string& key, const RuleGraph& 
     }
     GraphDependency dependency = get_graph_dependencies_locked(graph, from_node_id);
     const auto it = active_cascades_.find(key);
-    if (it != active_cascades_.end() && it->second.rules == dependency.rules
-        && it->second.events == dependency.events) {
+    if (it != active_cascades_.end() && it->second.rules == dependency.rules && it->second.events == dependency.events) {
         return;
     }
     // 依赖集合为空时同样登记：级联集合不增加，行为与未启用一致
@@ -2519,8 +2511,7 @@ void RuleManager::scan_directory() {
         if (filename == "rules.json") continue;
         // 插件规则图与旧版侧车图不是规则文件，不进入规则文件列表
         if (filename.rfind("plugin_", 0) == 0) continue;
-        if (filename.size() >= sidecar_suffix.size()
-            && filename.compare(filename.size() - sidecar_suffix.size(), sidecar_suffix.size(), sidecar_suffix) == 0) {
+        if (filename.size() >= sidecar_suffix.size() && filename.compare(filename.size() - sidecar_suffix.size(), sidecar_suffix.size(), sidecar_suffix) == 0) {
             continue;
         }
         if (filename.find(keyword_) != std::string::npos) {
@@ -2745,8 +2736,7 @@ bool RuleManager::is_rule_effectively_enabled_locked(const std::string& rule_nam
     if (ref_it != referrers_.end()) {
         for (int ref_index : ref_it->second) {
             auto nit = index_to_name_.find(ref_index);
-            if (nit != index_to_name_.end()
-                && is_rule_effectively_enabled_locked(nit->second, visiting)) {
+            if (nit != index_to_name_.end() && is_rule_effectively_enabled_locked(nit->second, visiting)) {
                 visiting.pop_back();
                 return true;
             }
@@ -2902,4 +2892,3 @@ void RuleManager::on_module_value_changed(const QString& module_name, const QStr
 
 // moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
 #include "moc_RuleManager.inc"
-

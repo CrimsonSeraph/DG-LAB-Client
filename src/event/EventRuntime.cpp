@@ -1,27 +1,29 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// EventRuntime 分区的实现单元。模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// EventRuntime 分区的实现单元
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
-#include "event/DglabEventHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
-#include "core/DebugLog_macros.hpp"
+#include "event/DglabEventHeaders.hpp"
 #include "module/DglabModuleHeaders.hpp"
 #include "rule/DglabRuleHeaders.hpp"
+
+#include "core/DebugLog_macros.hpp"
+
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QDateTime>
 #include <QObject>
+#include <QTimer>
 #include <QtCore/qmetatype.h>
 #include <QtCore/qtmochelpers.h>
 #include <QtCore/qxptype_traits.h>
-#include <memory>
 
-#include <QDateTime>
-#include <QTimer>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 

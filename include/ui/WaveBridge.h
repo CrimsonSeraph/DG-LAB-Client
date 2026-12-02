@@ -245,10 +245,10 @@ private:
     int selected_section_ = -1;
     QString draft_name_ = QStringLiteral("新波形");
     QString last_error_;
-    QString saved_fingerprint_; ///< 上次保存（或载入）时的草稿指纹
-    bool has_saved_ = false;    ///< 草稿是否对应过库中内容
+    QString saved_fingerprint_;                        ///< 上次保存（或载入）时的草稿指纹
+    bool has_saved_ = false;                           ///< 草稿是否对应过库中内容
     QString export_format_ = QStringLiteral("json");   ///< 导出格式：json / pulse / zip
-    QString export_scope_ = QStringLiteral("current");  ///< 导出范围：current / all
+    QString export_scope_ = QStringLiteral("current"); ///< 导出范围：current / all
     WaveImportPlan pending_import_;                    ///< 待写入波形库的导入计划
     bool has_pending_import_ = false;                  ///< 是否存在待处理的导入
     QStringList conflict_names_;                       ///< 待导入条目里与库重名的名称

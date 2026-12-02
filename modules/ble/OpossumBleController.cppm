@@ -1,7 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/ble/OpossumBleController.h 迁入模块。
+// OpossumBleController 分区的接口单元，只放声明；实现单元见 src/ble/OpossumBleController.cpp
 
 module;
 
@@ -97,21 +97,21 @@ private:
     QString device_address_;
     QString device_label_;
     QString device_model_;
-    bool connected_ = false;             ///< 蓝牙链路已建立
-    bool ready_ = false;                 ///< 特征已就绪，可写入
-    int battery_ = -1;                   ///< 电量百分比（-1 未知）
-    int strength_a_ = 0;                 ///< 设备回传的 A 通道强度
-    int strength_b_ = 0;                 ///< 设备回传的 B 通道强度
-    int limit_a_ = 200;                  ///< A 通道软上限
-    int limit_b_ = 200;                  ///< B 通道软上限
-    int last_set_a_ = -1;                ///< 最近一次下发的 A 通道强度（重连后重发）
-    int last_set_b_ = -1;                ///< 最近一次下发的 B 通道强度
-    int invalid_frame_count_ = 0;        ///< 非法波形帧累计数
-    bool screen_sync_available_ = true;  ///< B2 屏幕同步是否可用
-    bool b2_short_form_ = false;         ///< B2 是否已回退到 20 字节形态
-    bool b2_pending_ack_ = false;        ///< 是否在等 B2 写入回执
-    bool screen_sync_warned_ = false;    ///< 屏幕同步不可用是否已记录日志
-    bool button_data_logged_ = false;    ///< 按键数据未接入是否已记录日志
+    bool connected_ = false;            ///< 蓝牙链路已建立
+    bool ready_ = false;                ///< 特征已就绪，可写入
+    int battery_ = -1;                  ///< 电量百分比（-1 未知）
+    int strength_a_ = 0;                ///< 设备回传的 A 通道强度
+    int strength_b_ = 0;                ///< 设备回传的 B 通道强度
+    int limit_a_ = 200;                 ///< A 通道软上限
+    int limit_b_ = 200;                 ///< B 通道软上限
+    int last_set_a_ = -1;               ///< 最近一次下发的 A 通道强度（重连后重发）
+    int last_set_b_ = -1;               ///< 最近一次下发的 B 通道强度
+    int invalid_frame_count_ = 0;       ///< 非法波形帧累计数
+    bool screen_sync_available_ = true; ///< B2 屏幕同步是否可用
+    bool b2_short_form_ = false;        ///< B2 是否已回退到 20 字节形态
+    bool b2_pending_ack_ = false;       ///< 是否在等 B2 写入回执
+    bool screen_sync_warned_ = false;   ///< 屏幕同步不可用是否已记录日志
+    bool button_data_logged_ = false;   ///< 按键数据未接入是否已记录日志
     QString status_;
     ChannelState channel_a_;
     ChannelState channel_b_;

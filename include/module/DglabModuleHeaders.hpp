@@ -3,13 +3,10 @@
 
 #pragma once
 
-// Dglab.Module 的 GMF 头集合（唯一来源）：模块单元、门面头，以及任何 import Dglab.Module
-// 的编译单元都只 include 这一份，顺序是「先它，再 import」。
-//
-// 两份「别的头集合」也被带上，因为它们对应的模块会被本模块的分区 import：
-//   event/DglabEventModelHeaders.hpp —— PluginMeta 分区 import Dglab.EventModel（事件 schema）
-//   module/ModuleValue.h             —— ModuleValue 是永久桥接（普通头 + 常规 TU，见迁移遗留清单）
-// PluginHost.h / IPlugin.h 同理仍是普通头（插件契约侧未迁移）。
+// Dglab.Module 的 GMF 头集合唯一来源，只有 include 段
+// 分区 import 了 Dglab.EventModel，所以带上 event/DglabEventModelHeaders.hpp
+// ModuleValue.h / IPlugin.h / PluginHost.h 仍是普通头，一并带上
+// 约定见 docs/architecture.md 的「模块与分区」
 #include "event/DglabEventModelHeaders.hpp"
 
 #include "module/ModuleValue.h"

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "CS2GsiPlugin.h"
-
 #include "PathFinder.h"
 
 #include <QDir>
@@ -16,21 +15,21 @@
 
 namespace {
 
-// SDK 负返回码转可读原因
-const char* find_error_reason(int code) {
-    switch (code) {
-    case DGLAB_SDK_ERROR_ARGUMENT:
-        return "参数无效";
-    case DGLAB_SDK_ERROR_TRUNCATED:
-        return "路径超出结果容量";
-    case DGLAB_SDK_ERROR_UNKNOWN_GAME:
-        return "SDK 不支持该游戏标识";
-    case DGLAB_SDK_ERROR_INTERNAL:
-        return "SDK 内部错误";
-    default:
-        return "未知错误码";
+    // SDK 负返回码转可读原因
+    const char* find_error_reason(int code) {
+        switch (code) {
+        case DGLAB_SDK_ERROR_ARGUMENT:
+            return "参数无效";
+        case DGLAB_SDK_ERROR_TRUNCATED:
+            return "路径超出结果容量";
+        case DGLAB_SDK_ERROR_UNKNOWN_GAME:
+            return "SDK 不支持该游戏标识";
+        case DGLAB_SDK_ERROR_INTERNAL:
+            return "SDK 内部错误";
+        default:
+            return "未知错误码";
+        }
     }
-}
 
 } // namespace
 
@@ -295,8 +294,7 @@ QString CS2GsiPlugin::find_cs_directory() {
             "SDK 未找到 CS 游戏目录，可在配置 app.gsi.cs_dir 中手动指定");
         return QString();
     }
-    PLUGIN_LOG(this, PluginLogLevel::Warn, "SDK 查找 CS 游戏目录失败: "
-            << find_error_reason(code) << "（错误码 " << code << "）");
+    PLUGIN_LOG(this, PluginLogLevel::Warn, "SDK 查找 CS 游戏目录失败: " << find_error_reason(code) << "（错误码 " << code << "）");
     return QString();
 }
 

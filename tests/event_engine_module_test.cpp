@@ -1,20 +1,13 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 // 事件引擎模块移除的回归测试：注册模块并触发 → remove_module → 再发生数值变化不触发、无残留声明
 // 通道上限在临时目录内构造，不读写仓库里的 config/
 
 #include "core/DglabCoreHeaders.hpp"
-
+#include "event/DglabEventHeaders.hpp"
 #include "module/DglabModuleHeaders.hpp"
 
-#include "event/DglabEventHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Module;
-import Dglab.Event;
 #include "ModuleValue.h"
 
 #include <QCoreApplication>
@@ -27,6 +20,10 @@ import Dglab.Event;
 #include <map>
 #include <string>
 #include <vector>
+
+import Dglab.Core;
+import Dglab.Event;
+import Dglab.Module;
 
 namespace {
 
@@ -114,29 +111,29 @@ int main(int argc, char** argv) {
     std::vector<ModuleValue> values;
     values.emplace_back("hp", "生命值", QueryPeriod::SECOND, "hp");
     CHECK_TRUE("module-register-probe",
-        ModuleManager::instance().register_module_values("probe", values, { "A" }));
+        ModuleManager::instance().register_module_values("probe", values, {"A"}));
     CHECK_TRUE("module-register-other",
-        ModuleManager::instance().register_module_values("other", values, { "B" }));
+        ModuleManager::instance().register_module_values("other", values, {"B"}));
 
     EventEngine engine;
-    const std::vector<EventDefinition> probe_definitions = { make_definition("hit", "hp") };
+    const std::vector<EventDefinition> probe_definitions = {make_definition("hit", "hp")};
     std::map<std::string, EventConfig> probe_configs;
     probe_configs["hit"] = make_config("A", 50);
     engine.configure("probe", probe_definitions, probe_configs);
-    const std::vector<EventDefinition> other_definitions = { make_definition("hit", "hp") };
+    const std::vector<EventDefinition> other_definitions = {make_definition("hit", "hp")};
     std::map<std::string, EventConfig> other_configs;
     other_configs["hit"] = make_config("B", 25);
     engine.configure("other", other_definitions, other_configs);
     CHECK_TRUE("probe-configured", engine.has_module("probe"));
     CHECK_TRUE("other-configured", engine.has_module("other"));
 
-    // 1) 首次写入只登记前值：不判定触发、不产出强度
+    // 首次写入只登记前值：不判定触发、不产出强度
     engine.on_value_changed("probe", "hp", 10);
     engine.advance_frame(1000);
     CHECK_INT("first-value-channel-a", 0, engine.channel_output("A"));
     CHECK_INT("first-value-trigger-count", 0, static_cast<int>(engine.recent_triggers(200).size()));
 
-    // 2) 值变化触发：50% × 200 = 100，并登记一条流水
+    // 值变化触发：50% × 200 = 100，并登记一条流水
     engine.on_value_changed("probe", "hp", 11);
     CHECK_INT("trigger-recorded", 1, static_cast<int>(engine.recent_triggers(200).size()));
     engine.advance_frame(1100);
@@ -148,7 +145,7 @@ int main(int argc, char** argv) {
     engine.advance_frame(1200);
     CHECK_INT("channel-b-after-trigger", 50, engine.channel_output("B"));
 
-    // 3) 移除 probe：声明与运行期状态一并消失，other 的运行期状态不受影响
+    // 移除 probe：声明与运行期状态一并消失，other 的运行期状态不受影响
     engine.remove_module("probe");
     CHECK_TRUE("probe-removed", !engine.has_module("probe"));
     CHECK_TRUE("other-kept", engine.has_module("other"));
@@ -156,7 +153,7 @@ int main(int argc, char** argv) {
     CHECK_INT("channel-a-cleared-after-remove", 0, engine.channel_output("A"));
     CHECK_INT("channel-b-kept-after-remove", 50, engine.channel_output("B"));
 
-    // 4) 移除后再发生数值变化：不触发、不重建任何状态
+    // 移除后再发生数值变化：不触发、不重建任何状态
     const long long triggers_before = static_cast<long long>(engine.recent_triggers(200).size());
     CHECK_INT("trigger-count-before-value-change", 2, triggers_before);
     engine.on_value_changed("probe", "hp", 12);
@@ -168,13 +165,13 @@ int main(int argc, char** argv) {
     CHECK_TRUE("probe-state-not-rebuilt", !engine.has_module("probe"));
     CHECK_INT("channel-b-unaffected", 50, engine.channel_output("B"));
 
-    // 5) 空标识与未注册模块的移除是无操作
+    // 空标识与未注册模块的移除是无操作
     engine.remove_module("");
     engine.remove_module("ghost");
     CHECK_TRUE("probe-absent-after-noop-remove", !engine.has_module("probe"));
     CHECK_TRUE("other-alive-after-noop-remove", engine.has_module("other"));
 
-    // 6) 插件重新加载后重新载入声明：触发恢复，移除没有污染引擎
+    // 插件重新加载后重新载入声明：触发恢复，移除没有污染引擎
     engine.configure("probe", probe_definitions, probe_configs);
     CHECK_TRUE("probe-reconfigured", engine.has_module("probe"));
     engine.on_value_changed("probe", "hp", 20);

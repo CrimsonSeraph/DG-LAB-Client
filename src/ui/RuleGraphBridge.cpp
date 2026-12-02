@@ -2,20 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 
-#include "rule/DglabRuleHeaders.hpp"
-import Dglab.Rule;
-
 #include "module/DglabModuleHeaders.hpp"
-import Dglab.Module;
-#include "RuleGraphBridge.h"
+#include "rule/DglabRuleHeaders.hpp"
 
 #include "DebugLog.h"
 #include "DeviceController.h"
+#include "RuleGraphBridge.h"
 
 #include <QMap>
 #include <QVariantMap>
 
 #include <algorithm>
+
+import Dglab.Module;
+import Dglab.Rule;
 
 namespace {
 
@@ -310,17 +310,19 @@ bool RuleGraphBridge::save() {
     emit pluginGraphsChanged();
     if (ok) {
         emit statusMessage(QStringLiteral("已保存 %1 张规则图：%2")
-            .arg(saved_labels.size())
-            .arg(saved_labels.join(QStringLiteral("、"))));
+                .arg(saved_labels.size())
+                .arg(saved_labels.join(QStringLiteral("、"))));
     }
     else {
         emit statusMessage(QStringLiteral("保存未完成：%1 写盘失败，改动已保留（其余 %2 张已保存）")
-            .arg(failed_labels.join(QStringLiteral("、")))
-            .arg(saved_labels.size()));
+                .arg(failed_labels.join(QStringLiteral("、")))
+                .arg(saved_labels.size()));
     }
     LOG_MODULE("RuleGraphBridge", "save", ok ? LOG_INFO : LOG_ERROR,
         QStringLiteral("批量保存: 成功 %1 张, 失败 %2 张")
-            .arg(saved_labels.size()).arg(failed_labels.size()).toStdString());
+            .arg(saved_labels.size())
+            .arg(failed_labels.size())
+            .toStdString());
     return ok;
 }
 
@@ -501,7 +503,7 @@ int RuleGraphBridge::addPluginOutputNode(const QString& plugin_id, double x, dou
     GraphNode node;
     node.type = GraphNodeType::PluginOutput;
     node.plugin_id = plugin_id;
-    node.references = QStringList{ rule_graph_plugin_ref(plugin_id) };
+    node.references = QStringList{rule_graph_plugin_ref(plugin_id)};
     node.name = QStringLiteral("%1 输出").arg(plugin_display_name(plugin_id));
     node.x = x;
     node.y = y;
@@ -718,8 +720,8 @@ void RuleGraphBridge::switch_graph(const QString& plugin_id) {
     emit selectionChanged();
     emit graphChanged();
     emit statusMessage(plugin_id.isEmpty()
-        ? QStringLiteral("已返回总规则图")
-        : QStringLiteral("已载入插件规则图：") + plugin_id);
+                           ? QStringLiteral("已返回总规则图")
+                           : QStringLiteral("已载入插件规则图：") + plugin_id);
 }
 
 RuleGraph RuleGraphBridge::load_graph_from_disk(const QString& plugin_id) const {

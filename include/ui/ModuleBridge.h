@@ -81,7 +81,7 @@ private:
 
     QString selected_;
     QNetworkAccessManager* banner_network_ = nullptr; ///< 头图缓存下载的网络访问管理器（懒创建）
-    QSet<QString> banner_cached_;  ///< 已确认存在的缓存目标路径（命中后不再重复 stat）
-    QSet<QString> banner_pending_; ///< 正在下载的缓存目标路径
-    QSet<QString> banner_failed_;  ///< 下载或写盘失败过的缓存目标路径（本次进程内不再重试）
+    QSet<QString> banner_cached_;                     ///< 已确认存在的缓存目标路径（命中后不再重复 stat）
+    QSet<QString> banner_pending_;                    ///< 正在下载的缓存目标路径
+    QSet<QString> banner_failed_;                     ///< 下载或写盘失败过的缓存目标路径（本次进程内不再重试）
 };

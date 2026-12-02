@@ -1,19 +1,20 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Rule 分区的实现单元（模块 Dglab.Rule）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// Rule 分区的实现单元（模块 Dglab.Rule）
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
-#include "rule/DglabRuleHeaders.hpp"
-// QJSEngine 求值单列在常规 TU（见 include/rule/RuleExpression.hpp 的说明）
-#include "rule/RuleExpression.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "rule/DglabRuleHeaders.hpp"
+
+// QJSEngine 求值单列在常规 TU（见 include/rule/RuleExpression.hpp 的说明）
 #include "core/DebugLog_macros.hpp"
+#include "rule/RuleExpression.hpp"
 
 #include <QJsonObject>
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -203,8 +204,7 @@ std::string Rule::get_display_string() const {
         pos += 7;
     }
     std::string state_str = enabled_ ? "启用" : "停用";
-    return name_ + " [#" + std::to_string(index_) + "][" + state_str + "] "
-        + "模式:" + mode_str + " 值模式:" + display_pattern;
+    return name_ + " [#" + std::to_string(index_) + "][" + state_str + "] " + "模式:" + mode_str + " 值模式:" + display_pattern;
 }
 
 // 私有辅助函数实现（private）
@@ -304,4 +304,3 @@ int Rule::evaluate_expression(const std::string& expr) const {
     }
     return raw_value;
 }
-

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// ProcessChecker 分区的实现单元。Qt 头与标准库都在 GMF，模块声明之后没有 #include。
+// ProcessChecker 分区的实现单元
+// 模块声明之后不再出现 #include
 module;
 
 #include "core/DglabCoreHeaders.hpp"

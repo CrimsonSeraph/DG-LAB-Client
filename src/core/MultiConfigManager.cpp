@@ -1,13 +1,16 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// MultiConfigManager 分区的实现单元。模块声明之后不再出现 #include：
-// 项目头与 Qt / 标准库头全部留在 GMF。
+// MultiConfigManager 分区的实现单元
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF
 
 module;
 
 #include "core/DglabCoreHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
+
+#include <sys/stat.h>
 
 #include <algorithm>
 #include <chrono>
@@ -15,7 +18,6 @@ module;
 #include <map>
 #include <set>
 #include <sstream>
-#include <sys/stat.h>
 
 module Dglab.Core:MultiConfigManager;
 

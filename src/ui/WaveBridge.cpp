@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "wave/DglabWaveHeaders.hpp"
-import Dglab.Wave;
-
-#include "WaveBridge.h"
 
 #include "DebugLog.h"
 #include "DeviceController.h"
+#include "WaveBridge.h"
 #include "WaveLibrary.h"
 
 #include <QDir>
@@ -15,6 +13,8 @@ import Dglab.Wave;
 #include <QVariantMap>
 
 #include <algorithm>
+
+import Dglab.Wave;
 
 WaveBridge::WaveBridge(DeviceController* device, QObject* parent)
     : QObject(parent)
@@ -145,8 +145,7 @@ QString WaveBridge::protocol() const {
 
 bool WaveBridge::draft_sendable() const {
     const QString active_protocol = WaveLibrary::instance().protocol();
-    const QStringList& frames
-        = active_protocol == QStringLiteral("v2") ? draft_frames_v2_ : draft_frames_v3_;
+    const QStringList& frames = active_protocol == QStringLiteral("v2") ? draft_frames_v2_ : draft_frames_v3_;
     return !frames.isEmpty();
 }
 
@@ -247,8 +246,7 @@ QVariantList WaveBridge::tag_library() const {
 
 QVariantList WaveBridge::tag_categories() const {
     auto& library = WaveLibrary::instance();
-    const Wave* target
-        = tag_target_name_.isEmpty() ? nullptr : library.get(tag_target_name_.toStdString());
+    const Wave* target = tag_target_name_.isEmpty() ? nullptr : library.get(tag_target_name_.toStdString());
     QVariantList result;
     for (const WaveTagCategory& category : library.tag_categories()) {
         QVariantList tags;
@@ -260,8 +258,7 @@ QVariantList WaveBridge::tag_categories() const {
             item.insert(QStringLiteral("checked"), target != nullptr && target->has_tag(tag));
             // 内置表挂在官方波形上的标签在界面上锁定，只能查看
             item.insert(QStringLiteral("locked"),
-                target != nullptr
-                    && library.is_tag_builtin_mounted(tag_target_name_.toStdString(), tag));
+                target != nullptr && library.is_tag_builtin_mounted(tag_target_name_.toStdString(), tag));
             tags.append(item);
         }
         QVariantMap entry;
@@ -374,7 +371,7 @@ void WaveBridge::sendWave(const QString& name, const QString& channel) {
 
 void WaveBridge::beginCreate() {
     WaveSection section;
-    draft_sections_ = { section };
+    draft_sections_ = {section};
     selected_section_ = 0;
     draft_name_ = QStringLiteral("新波形");
     // 新草稿还没落库：保留「未保存」语义，并清掉上一份草稿遗留的错误
@@ -570,7 +567,7 @@ void WaveBridge::exportToFile(const QString& path) {
     }
     // 保存对话框可能补上别的波形扩展名（如按格式切换前的 .json）：先去掉已知后缀再补目标后缀
     const QString suffix = export_suffix();
-    for (const QString& known : { QStringLiteral("json"), QStringLiteral("pulse"), QStringLiteral("zip") }) {
+    for (const QString& known : {QStringLiteral("json"), QStringLiteral("pulse"), QStringLiteral("zip")}) {
         if (target.endsWith(QLatin1Char('.') + known, Qt::CaseInsensitive)) {
             target.chop(known.size() + 1);
             break;
@@ -704,7 +701,7 @@ void WaveBridge::toggleTag(const QString& tag) {
         // 内置表挂在官方波形上的标签界面锁定，数据层同样拒绝移除
         if (library.is_tag_builtin_mounted(tag_target_name_.toStdString(), tag)) {
             emit operationFailed(QStringLiteral("「%1」由内置标签表挂在波形《%2》上，不可移除")
-                                     .arg(library.canonical_tag(tag), tag_target_name_));
+                    .arg(library.canonical_tag(tag), tag_target_name_));
             return;
         }
         QString error;
@@ -740,14 +737,14 @@ bool WaveBridge::createTagInCategory(const QString& category, const QString& tag
     }
     if (trimmed.size() > Wave::TAG_MAX_LENGTH) {
         emit operationFailed(QStringLiteral("标签名最长 %1 个字符，已拒绝：%2")
-                                 .arg(Wave::TAG_MAX_LENGTH)
-                                 .arg(trimmed));
+                .arg(Wave::TAG_MAX_LENGTH)
+                .arg(trimmed));
         return false;
     }
     QString error;
     // 分类名为空表示「用户自定义」分类：新建标签的默认落点
     const bool created = category.trimmed().isEmpty() ? library.create_user_tag(trimmed, &error)
-                                                     : library.create_tag(category, trimmed, &error);
+                                                      : library.create_tag(category, trimmed, &error);
     if (!created) {
         emit operationFailed(error);
         return false;
@@ -758,8 +755,7 @@ bool WaveBridge::createTagInCategory(const QString& category, const QString& tag
         return true;
     }
     const Wave* wave = library.get(tag_target_name_.toStdString());
-    if (wave != nullptr && !wave->has_tag(canonical)
-        && !library.attach_tag(tag_target_name_.toStdString(), canonical, &error)) {
+    if (wave != nullptr && !wave->has_tag(canonical) && !library.attach_tag(tag_target_name_.toStdString(), canonical, &error)) {
         emit operationFailed(error);
     }
     LOG_MODULE("WaveBridge", "createTagInCategory", LOG_INFO,
@@ -879,8 +875,7 @@ QStringList WaveBridge::library_frames_for_send(const Wave& wave, QString& error
 
 QStringList WaveBridge::draft_frames_for_send(QString& error) const {
     const QString active_protocol = WaveLibrary::instance().protocol();
-    const QStringList& frames
-        = active_protocol == QStringLiteral("v2") ? draft_frames_v2_ : draft_frames_v3_;
+    const QStringList& frames = active_protocol == QStringLiteral("v2") ? draft_frames_v2_ : draft_frames_v3_;
     if (frames.isEmpty()) {
         error = QStringLiteral("当前发送协议为 %1，草稿缺少 %1 帧，未发送")
                     .arg(active_protocol.toUpper());
@@ -929,8 +924,7 @@ void WaveBridge::apply_pending_import(const QString& action, const QString& rena
     else if (action == QStringLiteral("rename")) {
         policy = WaveConflictPolicy::Rename;
     }
-    const WaveImportResult result
-        = WaveLibrary::instance().apply_import(pending_import_, policy, rename_to);
+    const WaveImportResult result = WaveLibrary::instance().apply_import(pending_import_, policy, rename_to);
     pending_import_ = WaveImportPlan();
     has_pending_import_ = false;
     conflict_names_.clear();

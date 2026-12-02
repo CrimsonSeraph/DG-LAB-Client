@@ -3,16 +3,10 @@
 
 #pragma once
 
-// Dglab.Net 的 GMF 头集合（唯一来源）。两个分区：DglabRelayServer、IpSelector。
-//
-// Qt WebSockets 的类型**出现在 DglabRelayServer 的声明里**（QWebSocket* / QWebSocketServer* 成员与
-// 私有方法参数），所以必须进这份集合，dglab_modules 的 Qt::WebSockets 也必须是 PUBLIC。
-// IpSelector 的声明里有 QNetworkInterface（Qt::Network 已是 PUBLIC）。
-// 本层接口级零外部模块依赖，实现单元 import Dglab.Core。
-#include <QtWebSockets/QWebSocket>
-#include <QtWebSockets/QWebSocketProtocol>
-#include <QtWebSockets/QWebSocketServer>
-
+// Dglab.Net 的 GMF 头集合唯一来源，只有 include 段，两个分区：DglabRelayServer、IpSelector
+// 声明里出现 QWebSocket / QWebSocketServer 与 QNetworkInterface，Qt::WebSockets 必须 PUBLIC
+// 本层不依赖其它模块，实现单元 import Dglab.Core
+// 约定见 docs/architecture.md 的「模块与分区」
 #include <QJsonObject>
 #include <QNetworkInterface>
 #include <QObject>
@@ -20,6 +14,9 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
+#include <QtWebSockets/QWebSocket>
+#include <QtWebSockets/QWebSocketProtocol>
+#include <QtWebSockets/QWebSocketServer>
 
 #include <map>
 #include <memory>

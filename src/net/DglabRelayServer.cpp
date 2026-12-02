@@ -1,39 +1,39 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// DglabRelayServer 分区的实现单元（模块 Dglab.Net）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
+// DglabRelayServer 分区的实现单元（模块 Dglab.Net）
+// 模块声明之后不再出现 #include，末尾的 metaobject .inc 除外
 
 module;
 
-#include "net/DglabNetHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "net/DglabNetHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 // Qt WebSockets 只在实现单元用（声明里不暴露它的类型）
 #include <QtWebSockets/QWebSocket>
 #include <QtWebSockets/QWebSocketProtocol>
 #include <QtWebSockets/QWebSocketServer>
-
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
-#include <QObject>
-#include <QtCore/qmetatype.h>
-#include <QtCore/qtmochelpers.h>
-#include <QtCore/qxptype_traits.h>
-#include <memory>
-
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
+#include <QObject>
 #include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QUuid>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
 #include <QtWebSockets/QWebSocket>
 #include <QtWebSockets/QWebSocketProtocol>
 #include <QtWebSockets/QWebSocketServer>
+
 #include <algorithm>
+#include <memory>
 
 module Dglab.Net:DglabRelayServer;
 
@@ -480,8 +480,7 @@ void DglabRelayServer::handle_v3_bind(QWebSocket* ws, const QJsonObject& message
     }
 
     // 仅允许当前连接为发起方，或目标连接就是本连接
-    if (app_id.isEmpty() || (app_id != app_connection_id && target_id != app_connection_id
-            && client_id != app_connection_id)) {
+    if (app_id.isEmpty() || (app_id != app_connection_id && target_id != app_connection_id && client_id != app_connection_id)) {
         QJsonObject failed;
         failed["type"] = "bind";
         failed["clientId"] = controller_id_;

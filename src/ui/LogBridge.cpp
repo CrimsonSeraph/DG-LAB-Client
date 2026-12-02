@@ -1,11 +1,9 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "LogBridge.h"
-
 #include "core/DglabCoreHeaders.hpp"
 
-import Dglab.Core;
+#include "LogBridge.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -14,6 +12,8 @@ import Dglab.Core;
 #include <QTimer>
 
 #include <algorithm>
+
+import Dglab.Core;
 
 namespace {
 

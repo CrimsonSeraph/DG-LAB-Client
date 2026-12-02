@@ -1,34 +1,22 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "net/DglabNetHeaders.hpp"
-
-#include "device/DglabDeviceHeaders.hpp"
-
 #include "ble/DglabBleHeaders.hpp"
-
+#include "core/DglabCoreHeaders.hpp"
+#include "device/DglabDeviceHeaders.hpp"
+#include "event/DglabEventHeaders.hpp"
+#include "net/DglabNetHeaders.hpp"
+#include "rule/DglabRuleHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
 
-#include "rule/DglabRuleHeaders.hpp"
-
-#include "DeviceController.h"
-
-#include "core/DglabCoreHeaders.hpp"
-
-#include "event/DglabEventHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Net;
-import Dglab.Device;
-import Dglab.Ble;
-import Dglab.Wave;
-import Dglab.Rule;
-import Dglab.Event;
 #include "DebugLog.h"
+#include "DeviceController.h"
 #include "IOutputDevice.h"
 #include "QrImageProvider.h"
 #include "RuleGraph.h"
 #include "WaveLibrary.h"
+
+#include <nlohmann/json.hpp>
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -37,15 +25,21 @@ import Dglab.Event;
 #include <QTimer>
 #include <QVariantMap>
 
-#include <nlohmann/json.hpp>
-
 #include <algorithm>
 #include <limits>
 
+import Dglab.Ble;
+import Dglab.Core;
+import Dglab.Device;
+import Dglab.Event;
+import Dglab.Net;
+import Dglab.Rule;
+import Dglab.Wave;
+
 namespace {
 
-    constexpr int MAX_STRENGTH = 200; // 设备强度上限
-    constexpr int MODE_SET = 2;       // 强度模式：设为（其余为相对增减）
+    constexpr int MAX_STRENGTH = 200;               // 设备强度上限
+    constexpr int MODE_SET = 2;                     // 强度模式：设为（其余为相对增减）
     constexpr const char* kTargetCoyote = "coyote"; // 输出目标：郊狼 V3 蓝牙直连
 
     // 通道输出目标配置键（app.output.<A|B>.target）
@@ -187,7 +181,6 @@ void DeviceController::initialize() {
 
     // 内置中转服务随应用启动，配置页可立即展示配对二维码
     connectDevice();
-
 }
 
 void DeviceController::attach_output(IOutputDevice* output) {
@@ -346,8 +339,8 @@ bool DeviceController::setDeviceLimit(const QString& mac, const QString& channel
     }
     // 只写被编辑的那一个键：另一个键继续走通道回退，避免把回退值固化到设备上
     const QString key = QStringLiteral("app.devices.%1.%2%3")
-        .arg(device, is_limit ? QStringLiteral("limit_") : QStringLiteral("safety_"),
-            is_a ? QStringLiteral("a") : QStringLiteral("b"));
+                            .arg(device, is_limit ? QStringLiteral("limit_") : QStringLiteral("safety_"),
+                                is_a ? QStringLiteral("a") : QStringLiteral("b"));
     const int clamped = std::clamp(value, 0, MAX_STRENGTH);
     auto& config = AppConfig::instance();
     config.set_value_with_name<int>(key.toStdString(), clamped, "user");
@@ -454,9 +447,9 @@ QVariantList DeviceController::outputDeviceTargets() const {
         if (model == "pawprint" || model == "civet") {
             continue;
         }
-        const QString label = model == "coyote" ? QStringLiteral("郊狼 V3")
-            : model == "opossum"                ? QStringLiteral("负鼠")
-                                                : QStringLiteral("已记忆设备");
+        const QString label = model == "coyote"    ? QStringLiteral("郊狼 V3")
+                              : model == "opossum" ? QStringLiteral("负鼠")
+                                                   : QStringLiteral("已记忆设备");
         seen.insert(address);
         QVariantMap entry;
         entry.insert(QStringLiteral("address"), address);
@@ -490,7 +483,7 @@ QString DeviceController::send_device_strength(const QString& target_device, con
                         << (requested.isEmpty() ? std::string("（跟随默认设备）") : requested.toStdString())
                         << " 原因 "
                         << (target.status == ChannelTargetStatus::NoDefault ? "当前没有默认设备"
-                                                                           : "设备离线或不存在"));
+                                                                            : "设备离线或不存在"));
         }
         return QString();
     }
@@ -505,8 +498,7 @@ QString DeviceController::send_device_strength(const QString& target_device, con
     // 指定了另一台在线设备：直接按该设备的通道上下限下发，不参与默认设备的合并状态
     IOutputDevice* device = nullptr;
     for (IOutputDevice* candidate : outputs_) {
-        if (candidate->connected() && candidate->output_capable()
-            && rule_graph_normalize_device(candidate->device_address()) == target.mac) {
+        if (candidate->connected() && candidate->output_capable() && rule_graph_normalize_device(candidate->device_address()) == target.mac) {
             device = candidate;
             break;
         }
@@ -574,7 +566,7 @@ bool DeviceController::v4_attached() const {
 }
 
 int DeviceController::app_client_count() const {
-    return relay_ != nullptr ? static_cast<int>(relay_->client_count()) : 0;  // QML appClientCount 为 int，客户端数远小于 INT_MAX
+    return relay_ != nullptr ? static_cast<int>(relay_->client_count()) : 0; // QML appClientCount 为 int，客户端数远小于 INT_MAX
 }
 
 QVariantList DeviceController::v4_devices() const {
@@ -939,7 +931,7 @@ void DeviceController::update_channel_output(int index) {
     }
     LOG_MODULE("DeviceController", "update_channel_output", LOG_DEBUG,
         "通道" << channel.toStdString() << " 事件 " << state.event_value << " / 规则 " << state.rule_value
-        << " → 最终 " << value);
+               << " → 最终 " << value);
     dispatch_strength(index + 1, MODE_SET, value);
 }
 
@@ -1017,9 +1009,9 @@ void DeviceController::tick_event_wave(int index, const QString& wave_name) {
         last_refused_wave_[index] = wave_name;
         LOG_MODULE("DeviceController", "tick_event_wave", LOG_WARN,
             "事件波形缺帧未下发: 通道 " << channel_text << " 波形《" << wave_name.toStdString() << "》 协议 "
-                << WaveLibrary::instance().protocol().toStdString());
+                                        << WaveLibrary::instance().protocol().toStdString());
         report_error(QStringLiteral("事件波形《%1》缺少 %2 帧，未下发")
-            .arg(wave_name, WaveLibrary::instance().protocol().toUpper()));
+                .arg(wave_name, WaveLibrary::instance().protocol().toUpper()));
         return;
     case EventWaveAction::ABORT:
         abort_event_wave(index);
@@ -1048,7 +1040,7 @@ void DeviceController::start_event_wave(int index, const QString& wave_name, con
     event_wave_writes_[index] = 0;
     LOG_MODULE("DeviceController", "start_event_wave", LOG_INFO,
         "事件波形开始播放: 通道 " << ((index == 0) ? "A" : "B") << " 波形《" << wave_name.toStdString()
-            << "》 帧数 " << frames.size());
+                                  << "》 帧数 " << frames.size());
 }
 
 void DeviceController::restore_event_wave(int index) {
@@ -1071,7 +1063,7 @@ void DeviceController::restore_event_wave(int index) {
     sendWave(index + 1, frames, seconds);
     LOG_MODULE("DeviceController", "restore_event_wave", LOG_INFO,
         "事件波形播放结束: 通道 " << channel_text << " 恢复接管前波形 帧数 " << frames.size() << " 时长 " << seconds
-            << " 秒");
+                                  << " 秒");
 }
 
 void DeviceController::abort_event_wave(int index) {

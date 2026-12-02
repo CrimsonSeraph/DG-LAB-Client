@@ -8,7 +8,7 @@
 
 - **每个插件自带 `CMakeLists.txt`**（`plugins/warthunder/CMakeLists.txt`、`plugins/gsi/CMakeLists.txt`）：在自己的目录里调用 `dgl_add_plugin`，宿主侧的公共源码与头文件由 `dgl_add_plugin` 以工程根目录为基准补上。
 - **默认不参与 app 构建**：根 `CMakeLists.txt` 的 `option(DGLAB_BUILD_PLUGINS ... OFF)` 为 OFF 时根本不进 `plugins/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的安装目录与安装包里没有 `plugins/`。「安装包不含插件」是既定契约，三个 app 构建工作流都对它做反向断言。
-- **本地调试插件**：配置时加 `-DDGLAB_BUILD_PLUGINS=ON`，根脚本扫描 `plugins/*/CMakeLists.txt` 并 `add_subdirectory`，构建后插件动态库与侧车落到 `<输出目录>/plugins/`，宿主启动即可扫描到。
+- **本地调试插件**：配置时加 `-DDGLAB_BUILD_PLUGINS=ON`，根脚本扫描 `plugins/<插件名>/CMakeLists.txt` 并 `add_subdirectory`，构建后插件动态库与侧车落到 `<输出目录>/plugins/`，宿主启动即可扫描到。
 - **发布**：插件版本由 `.github/workflows/plugin-release.yml` 单独构建与发布（该工作流配置时同样打开 `DGLAB_BUILD_PLUGINS=ON`），产物是插件仓库 Release 上的 `<插件>-<版本>-<平台>.zip`，不经过 app 安装包。两条发布线的分工见 [../docs/distribution.md](../docs/distribution.md)。
 
 ## 目录结构
@@ -169,7 +169,7 @@ dgl_add_plugin(dgl_my_plugin
 target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 ```
 
-`SOURCES` 与 `META_DIR` 相对插件自身目录；根 `CMakeLists.txt` 用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `plugins/*/CMakeLists.txt` 并 `add_subdirectory`，新增插件目录后重新配置即可被发现，不需要改根脚本。
+`SOURCES` 与 `META_DIR` 相对插件自身目录；根 `CMakeLists.txt` 用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `plugins/<插件名>/CMakeLists.txt` 并 `add_subdirectory`，新增插件目录后重新配置即可被发现，不需要改根脚本。
 
 `dgl_add_plugin`（`cmake/Plugins.cmake`）负责：编译时定义 `PLUGIN_BUILD`、加入 `include/plugin` 与 `include/module` 包含路径、编入 `src/module/ModuleValue.cpp`（这三者以 `${PROJECT_SOURCE_DIR}` 为基准，因为调用点在插件子目录里）、设置无前缀主干名、构建后复制动态库与侧车、登记安装规则。
 

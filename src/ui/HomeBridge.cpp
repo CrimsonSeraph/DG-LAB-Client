@@ -1,28 +1,25 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "core/DglabCoreHeaders.hpp"
+#include "module/DglabModuleHeaders.hpp"
+#include "rule/DglabRuleHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
 
-#include "rule/DglabRuleHeaders.hpp"
-
-#include "HomeBridge.h"
-
-#include "core/DglabCoreHeaders.hpp"
-
-#include "module/DglabModuleHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Wave;
-import Dglab.Rule;
-import Dglab.Module;
 #include "DebugLog.h"
 #include "DeviceController.h"
+#include "HomeBridge.h"
 #include "WaveLibrary.h"
 
 #include <QVariantMap>
 
 #include <algorithm>
 #include <cmath>
+
+import Dglab.Core;
+import Dglab.Module;
+import Dglab.Rule;
+import Dglab.Wave;
 
 namespace {
 
@@ -92,8 +89,8 @@ void HomeBridge::initialize() {
     const QString size = QString::fromStdString(config.get_value<std::string>("app.ui.mini_window.size",
         "medium"));
     mini_window_size_ = (size == QStringLiteral("small") || size == QStringLiteral("large"))
-        ? size
-        : QStringLiteral("medium");
+                            ? size
+                            : QStringLiteral("medium");
 
     LOG_MODULE("HomeBridge", "initialize", LOG_INFO, "首页桥接初始化完成");
 }
@@ -153,8 +150,7 @@ QString HomeBridge::wave_b() const {
 }
 
 void HomeBridge::saveMiniWindowState(int x, int y, int width, int height) {
-    const bool geometry_changed = x != mini_window_x_ || y != mini_window_y_
-        || width != mini_window_width_ || height != mini_window_height_;
+    const bool geometry_changed = x != mini_window_x_ || y != mini_window_y_ || width != mini_window_width_ || height != mini_window_height_;
     if (!geometry_changed && !mini_window_state_dirty_) {
         return;
     }
@@ -324,8 +320,7 @@ void HomeBridge::refresh_wave_state() {
     const bool sending_b = device_ != nullptr && device_->wave_sending(QStringLiteral("B"));
     const int frame_b = sending_b ? device_->wave_frame(QStringLiteral("B")) : 0;
     const int frames_b = sending_b ? device_->wave_frames(QStringLiteral("B")) : 0;
-    if (sending_a == wave_sending_a_ && frame_a == wave_frame_a_ && frames_a == wave_frames_a_
-        && sending_b == wave_sending_b_ && frame_b == wave_frame_b_ && frames_b == wave_frames_b_) {
+    if (sending_a == wave_sending_a_ && frame_a == wave_frame_a_ && frames_a == wave_frames_a_ && sending_b == wave_sending_b_ && frame_b == wave_frame_b_ && frames_b == wave_frames_b_) {
         return;
     }
     wave_sending_a_ = sending_a;

@@ -1,18 +1,13 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
-// 波形导入导出回归测试：JSON 单对象 / 数组、.pulse 单文件、名称冲突三选、
-// 逐条容错（只有 raw / 只有 V3 / 非法帧 / 别名键）与缺帧标记。
+// 波形导入导出回归测试：JSON 单对象 / 数组、.pulse 单文件、名称冲突三选
+// 覆盖逐条容错（只有 raw / 只有 V3 / 非法帧 / 别名键）与缺帧标记
 // 全部用例在临时目录内构造，不触碰仓库 config/
 
+#include "core/DglabCoreHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
 
-#include "core/DglabCoreHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Wave;
 #include "Wave.h"
 #include "WaveLibrary.h"
 
@@ -29,6 +24,9 @@ import Dglab.Wave;
 #include <map>
 #include <string>
 #include <vector>
+
+import Dglab.Core;
+import Dglab.Wave;
 
 #define CHECK_INT(case_name, expected, actual) check_int((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_TRUE(case_name, expr) check_true((case_name), (expr), #expr, __LINE__)
@@ -193,9 +191,7 @@ namespace {
         if (expected == actual) {
             return;
         }
-        fail(case_name, QStringLiteral("%1 expected %2 actual %3").arg(expr, expected, actual)
-                            .toStdString()
-                            .c_str(),
+        fail(case_name, QStringLiteral("%1 expected %2 actual %3").arg(expr, expected, actual).toStdString().c_str(),
             line);
     }
 
@@ -271,7 +267,7 @@ namespace {
     bool reset_library(WaveLibrary& library, const std::string& waves_dir) {
         nlohmann::json json;
         json["version"] = "1.1";
-        json["current"] = { { "A", "" }, { "B", "" } };
+        json["current"] = {{"A", ""}, {"B", ""}};
         json["waves"] = nlohmann::json::object();
         std::ofstream output(waves_dir + "/waves.json", std::ios::trunc);
         if (!output.is_open()) {
@@ -299,18 +295,17 @@ namespace {
         const char* name = "json/export_shape";
         CHECK_TRUE(name, reset_library(library, waves_dir));
 
-        Wave both = make_wave("导出甲", "Dungeonlab+pulse:AAAA", { QStringLiteral("210100") },
-            { QStringLiteral("0A0A0A0A14141414") });
+        Wave both = make_wave("导出甲", "Dungeonlab+pulse:AAAA", {QStringLiteral("210100")},
+            {QStringLiteral("0A0A0A0A14141414")});
         Wave v3_only = make_wave("导出乙", "Dungeonlab+pulse:BBBB", {},
-            { QStringLiteral("0A0A0A0A28282828") });
+            {QStringLiteral("0A0A0A0A28282828")});
         CHECK_TRUE(name, library.save(both));
         CHECK_TRUE(name, library.save(v3_only));
 
         const QString path = temp_dir + QStringLiteral("/export_shape.json");
         QString error;
         QStringList notes;
-        const bool exported
-            = library.export_json(path, { std::string("导出甲"), std::string("导出乙") }, error, notes);
+        const bool exported = library.export_json(path, {std::string("导出甲"), std::string("导出乙")}, error, notes);
         CHECK_TRUE(name, exported);
         CHECK_TRUE(name, error.isEmpty());
 
@@ -393,11 +388,10 @@ namespace {
             CHECK_FRAMES(name, sample_frames(TIDE_V2, FRAME_COUNT(TIDE_V2)), tide->second->frames_v2);
             CHECK_FRAMES(name, sample_frames(TIDE_V3, FRAME_COUNT(TIDE_V3)), tide->second->frames_v3);
         }
-        // 写入路径：官方数据以「名称 (2)」重命名入库后，raw 与两套帧仍与原件一致
+        // 写入路径：官方数据重命名入库后，raw 与两套帧仍与原件一致
         const WaveImportPlan rename_plan = library.plan_import(path);
         CHECK_INT_AT_LEAST(name, OFFICIAL_NAMES_COUNT, rename_plan.conflicts.size());
-        const WaveImportResult rename_result
-            = library.apply_import(rename_plan, WaveConflictPolicy::Rename);
+        const WaveImportResult rename_result = library.apply_import(rename_plan, WaveConflictPolicy::Rename);
         CHECK_INT_AT_LEAST(name, OFFICIAL_NAMES_COUNT, rename_result.renamed);
         const Wave* renamed_breath = library.get("呼吸 (2)");
         CHECK_TRUE(name, renamed_breath != nullptr);
@@ -418,17 +412,16 @@ namespace {
         const char* name = "json/import_empty";
         CHECK_TRUE(name, reset_library(library, waves_dir));
         CHECK_TRUE(name, library.save(make_wave("导入甲", "Dungeonlab+pulse:AAA",
-                           { QStringLiteral("210100") },
-                           { QStringLiteral("0A0A0A0A14141414"), QStringLiteral("0A0A0A0A28282828") })));
+                             {QStringLiteral("210100")},
+                             {QStringLiteral("0A0A0A0A14141414"), QStringLiteral("0A0A0A0A28282828")})));
         CHECK_TRUE(name, library.save(make_wave("导入乙", "Dungeonlab+pulse:BBB",
-                           { QStringLiteral("210100"), QStringLiteral("210102") },
-                           { QStringLiteral("0A0A0A0A3C3C3C3C") })));
+                             {QStringLiteral("210100"), QStringLiteral("210102")},
+                             {QStringLiteral("0A0A0A0A3C3C3C3C")})));
 
         const QString path = temp_dir + QStringLiteral("/import_source.json");
         QString error;
         QStringList notes;
-        const bool exported
-            = library.export_json(path, { std::string("导入甲"), std::string("导入乙") }, error, notes);
+        const bool exported = library.export_json(path, {std::string("导入甲"), std::string("导入乙")}, error, notes);
         CHECK_TRUE(name, exported);
 
         // 清空用户库后重新导入
@@ -450,9 +443,9 @@ namespace {
         CHECK_TRUE(name, second != nullptr);
         if (first != nullptr) {
             CHECK_STRING(name, QStringLiteral("Dungeonlab+pulse:AAA"), QString::fromStdString(first->raw));
-            CHECK_FRAMES(name, QStringList { QStringLiteral("210100") }, first->frames_v2);
-            const QStringList expected_v3 { QStringLiteral("0A0A0A0A14141414"),
-                QStringLiteral("0A0A0A0A28282828") };
+            CHECK_FRAMES(name, QStringList{QStringLiteral("210100")}, first->frames_v2);
+            const QStringList expected_v3{QStringLiteral("0A0A0A0A14141414"),
+                QStringLiteral("0A0A0A0A28282828")};
             CHECK_FRAMES(name, expected_v3, first->frames_v3);
             // V3 帧齐全：当前协议（v3）下可发送
             CHECK_TRUE(name, !library.frames_of("导入甲", "v3").isEmpty());
@@ -460,7 +453,7 @@ namespace {
         }
         if (second != nullptr) {
             CHECK_STRING(name, QStringLiteral("Dungeonlab+pulse:BBB"), QString::fromStdString(second->raw));
-            CHECK_FRAMES(name, QStringList { QStringLiteral("0A0A0A0A3C3C3C3C") }, second->frames_v3);
+            CHECK_FRAMES(name, QStringList{QStringLiteral("0A0A0A0A3C3C3C3C")}, second->frames_v3);
         }
         std::printf("[INFO] 导入空库：2 条全部写入，raw / framesV2 / framesV3 与原件一致\n");
     }
@@ -498,8 +491,7 @@ namespace {
         // 与官方同名：进入冲突流程
         CHECK_INT(name, 1, static_cast<int>(plan.conflicts.size()));
 
-        const WaveImportResult result
-            = library.apply_import(plan, WaveConflictPolicy::Rename, QStringLiteral("呼吸导入"));
+        const WaveImportResult result = library.apply_import(plan, WaveConflictPolicy::Rename, QStringLiteral("呼吸导入"));
         CHECK_INT(name, 1, result.renamed);
         const Wave* imported = library.get("呼吸导入");
         CHECK_TRUE(name, imported != nullptr);
@@ -542,7 +534,7 @@ namespace {
         CHECK_INT(name, 1, static_cast<int>(waves.size()));
         if (waves.size() == 1) {
             CHECK_INT(name, 0, static_cast<int>(waves.front().frames_v2.size()));
-            CHECK_FRAMES(name, QStringList { QStringLiteral("0A0A0A0A14141414") },
+            CHECK_FRAMES(name, QStringList{QStringLiteral("0A0A0A0A14141414")},
                 waves.front().frames_v3);
         }
 
@@ -553,7 +545,7 @@ namespace {
         CHECK_INT(name, 1, static_cast<int>(waves.size()));
         if (waves.size() == 1) {
             CHECK_INT(name, 0, static_cast<int>(waves.front().frames_v3.size()));
-            CHECK_FRAMES(name, QStringList { QStringLiteral("210100") }, waves.front().frames_v2);
+            CHECK_FRAMES(name, QStringList{QStringLiteral("210100")}, waves.front().frames_v2);
         }
 
         // 别名键 framesV2 / framesV3 等价于 expectedV2 / expectedV3
@@ -563,8 +555,8 @@ namespace {
                              waves, skipped, error));
         CHECK_INT(name, 1, static_cast<int>(waves.size()));
         if (waves.size() == 1) {
-            CHECK_FRAMES(name, QStringList { QStringLiteral("210100") }, waves.front().frames_v2);
-            CHECK_FRAMES(name, QStringList { QStringLiteral("0A0A0A0A64646464") }, waves.front().frames_v3);
+            CHECK_FRAMES(name, QStringList{QStringLiteral("210100")}, waves.front().frames_v2);
+            CHECK_FRAMES(name, QStringList{QStringLiteral("0A0A0A0A64646464")}, waves.front().frames_v3);
         }
 
         // 非法帧：该条报错跳过，其它条目照常解析
@@ -610,13 +602,13 @@ namespace {
         const char* name = "conflict/overwrite";
         CHECK_TRUE(name, reset_library(library, waves_dir));
         CHECK_TRUE(name, library.save(make_wave("冲突基准", "Dungeonlab+pulse:OLD",
-                           { QStringLiteral("210100") }, { QStringLiteral("0A0A0A0A00000000") })));
+                             {QStringLiteral("210100")}, {QStringLiteral("0A0A0A0A00000000")})));
 
         const QString path = temp_dir + QStringLiteral("/conflict_overwrite.json");
         CHECK_TRUE(name, write_file_text(path,
-                           QString::fromUtf8(R"([{"name":"冲突基准","raw":"Dungeonlab+pulse:NEW",)"
-                                             R"("expectedV2":["210102"],)"
-                                             R"("expectedV3":["0A0A0A0A64646464"]}])")));
+                             QString::fromUtf8(R"([{"name":"冲突基准","raw":"Dungeonlab+pulse:NEW",)"
+                                               R"("expectedV2":["210102"],)"
+                                               R"("expectedV3":["0A0A0A0A64646464"]}])")));
         const WaveImportPlan plan = library.plan_import(path);
         CHECK_TRUE(name, plan.error.isEmpty());
         CHECK_INT(name, 1, static_cast<int>(plan.conflicts.size()));
@@ -628,17 +620,16 @@ namespace {
         CHECK_TRUE(name, after != nullptr);
         if (after != nullptr) {
             CHECK_STRING(name, QStringLiteral("Dungeonlab+pulse:NEW"), QString::fromStdString(after->raw));
-            CHECK_FRAMES(name, QStringList { QStringLiteral("0A0A0A0A64646464") }, after->frames_v3);
-            CHECK_FRAMES(name, QStringList { QStringLiteral("210102") }, after->frames_v2);
+            CHECK_FRAMES(name, QStringList{QStringLiteral("0A0A0A0A64646464")}, after->frames_v3);
+            CHECK_FRAMES(name, QStringList{QStringLiteral("210102")}, after->frames_v2);
         }
 
         // 内置官方波形不可覆盖：同样选择覆盖时该条被跳过
         const QString official_path = temp_dir + QStringLiteral("/conflict_official.json");
         CHECK_TRUE(name, write_file_text(official_path,
-                           QString::fromUtf8(R"({"name":"呼吸","expectedV3":["0A0A0A0A14141414"]})")));
+                             QString::fromUtf8(R"({"name":"呼吸","expectedV3":["0A0A0A0A14141414"]})")));
         const WaveImportPlan official_plan = library.plan_import(official_path);
-        const WaveImportResult official_result
-            = library.apply_import(official_plan, WaveConflictPolicy::Overwrite);
+        const WaveImportResult official_result = library.apply_import(official_plan, WaveConflictPolicy::Overwrite);
         CHECK_INT(name, 0, official_result.overwritten);
         CHECK_INT(name, 1, official_result.skipped);
         const Wave* breath = library.get("呼吸");
@@ -655,15 +646,14 @@ namespace {
         const char* name = "conflict/rename";
         CHECK_TRUE(name, reset_library(library, waves_dir));
         CHECK_TRUE(name, library.save(make_wave("冲突基准", "Dungeonlab+pulse:OLD",
-                           { QStringLiteral("210100") }, { QStringLiteral("0A0A0A0A00000000") })));
+                             {QStringLiteral("210100")}, {QStringLiteral("0A0A0A0A00000000")})));
 
         const QString path = temp_dir + QStringLiteral("/conflict_rename.json");
         CHECK_TRUE(name, write_file_text(path,
-                           QString::fromUtf8(R"([{"name":"冲突基准","raw":"Dungeonlab+pulse:NEW",)"
-                                             R"("expectedV3":["0A0A0A0A64646464"]}])")));
+                             QString::fromUtf8(R"([{"name":"冲突基准","raw":"Dungeonlab+pulse:NEW",)"
+                                               R"("expectedV3":["0A0A0A0A64646464"]}])")));
         const WaveImportPlan plan = library.plan_import(path);
-        const WaveImportResult result
-            = library.apply_import(plan, WaveConflictPolicy::Rename, QStringLiteral("冲突改名"));
+        const WaveImportResult result = library.apply_import(plan, WaveConflictPolicy::Rename, QStringLiteral("冲突改名"));
         CHECK_INT(name, 1, result.renamed);
         CHECK_INT(name, 0, result.overwritten);
 
@@ -680,8 +670,7 @@ namespace {
 
         // 未指定新名称时按序号自动生成
         const WaveImportPlan again = library.plan_import(path);
-        const WaveImportResult auto_rename
-            = library.apply_import(again, WaveConflictPolicy::Rename, QString());
+        const WaveImportResult auto_rename = library.apply_import(again, WaveConflictPolicy::Rename, QString());
         CHECK_INT(name, 1, auto_rename.renamed);
         CHECK_TRUE(name, library.has("冲突基准 (2)"));
         std::printf("[INFO] 冲突重命名：指定名称写入「冲突改名」，未指定时自动生成「冲突基准 (2)」\n");
@@ -693,13 +682,13 @@ namespace {
         const char* name = "conflict/skip";
         CHECK_TRUE(name, reset_library(library, waves_dir));
         CHECK_TRUE(name, library.save(make_wave("冲突基准", "Dungeonlab+pulse:OLD",
-                           { QStringLiteral("210100") }, { QStringLiteral("0A0A0A0A00000000") })));
+                             {QStringLiteral("210100")}, {QStringLiteral("0A0A0A0A00000000")})));
 
         const QString path = temp_dir + QStringLiteral("/conflict_skip.json");
         CHECK_TRUE(name, write_file_text(path,
-                           QString::fromUtf8(R"([{"name":"冲突基准","raw":"Dungeonlab+pulse:NEW",)"
-                                             R"("expectedV3":["0A0A0A0A64646464"]},)"
-                                             R"({"name":"冲突新条目","raw":"Dungeonlab+pulse:FRESH"}])")));
+                             QString::fromUtf8(R"([{"name":"冲突基准","raw":"Dungeonlab+pulse:NEW",)"
+                                               R"("expectedV3":["0A0A0A0A64646464"]},)"
+                                               R"({"name":"冲突新条目","raw":"Dungeonlab+pulse:FRESH"}])")));
 
         const int before = static_cast<int>(library.names().size());
         const WaveImportPlan plan = library.plan_import(path);
@@ -727,7 +716,7 @@ namespace {
         const char* name = "pulse/empty_raw";
         CHECK_TRUE(name, reset_library(library, waves_dir));
         CHECK_TRUE(name, library.save(make_wave("无原始串", "", {},
-                           { QStringLiteral("0A0A0A0A14141414") })));
+                             {QStringLiteral("0A0A0A0A14141414")})));
 
         const QString path = temp_dir + QStringLiteral("/无原始串.pulse");
         QString error;

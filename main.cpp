@@ -1,20 +1,15 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "device/DglabDeviceHeaders.hpp"
-
 #include "ble/DglabBleHeaders.hpp"
-
+#include "core/DglabCoreHeaders.hpp"
+#include "device/DglabDeviceHeaders.hpp"
+#include "event/DglabEventHeaders.hpp"
+#include "module/DglabModuleHeaders.hpp"
+#include "rule/DglabRuleHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
 
-#include "rule/DglabRuleHeaders.hpp"
-
 #include "AppBridge.h"
-#include "core/DglabCoreHeaders.hpp"
-
-#include "module/DglabModuleHeaders.hpp"
-
-#include "event/DglabEventHeaders.hpp"
 #include "DebugLog.h"
 #include "DeviceController.h"
 #include "EventBridge.h"
@@ -37,9 +32,9 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
-#include <QHash>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QHash>
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -51,14 +46,14 @@
 
 #include <iostream>
 
+import Dglab.Ble;
 // Console 已迁到模块 Dglab.Core（原来的控制台头文件已删除）
 import Dglab.Core;
 import Dglab.Device;
-import Dglab.Ble;
-import Dglab.Wave;
-import Dglab.Rule;
-import Dglab.Module;
 import Dglab.Event;
+import Dglab.Module;
+import Dglab.Rule;
+import Dglab.Wave;
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -153,12 +148,12 @@ int main(int argc, char* argv[]) {
         const int file_log_level = config.get_value<int>("app.log.file_level", 0);
         const int file_log_max_mb = config.get_value<int>("app.log.file_max_mb", 5);
         const std::string file_log_dir = QDir(QCoreApplication::applicationDirPath())
-            .filePath(QStringLiteral("log")).toStdString();
+                                             .filePath(QStringLiteral("log"))
+                                             .toStdString();
         const bool file_log_ok = DebugLog::instance().enable_file_sink(
             file_log_dir, static_cast<LogLevel>(file_log_level), file_log_max_mb);
         if (file_log_ok) {
-            LOG_MODULE("main", "main", LOG_DEBUG, "文件日志已启用: " << file_log_dir
-                << " level=" << file_log_level << " max_mb=" << file_log_max_mb);
+            LOG_MODULE("main", "main", LOG_DEBUG, "文件日志已启用: " << file_log_dir << " level=" << file_log_level << " max_mb=" << file_log_max_mb);
         }
         else {
             LOG_MODULE("main", "main", LOG_WARN, "文件日志启用失败，已降级为不写文件: " << file_log_dir);
@@ -240,8 +235,8 @@ int main(int argc, char* argv[]) {
                 return;
             }
             const DeviceValueBridge::DeviceKind kind = link->type == QStringLiteral("pawprint")
-                ? DeviceValueBridge::DeviceKind::PawPrints
-                : DeviceValueBridge::DeviceKind::Civet;
+                                                           ? DeviceValueBridge::DeviceKind::PawPrints
+                                                           : DeviceValueBridge::DeviceKind::Civet;
             auto* bridge = new DeviceValueBridge(kind, link->module_name.toStdString(),
                 link->display_name.toStdString(), link->driver);
             bridge->attach_event_runtime(&event_runtime);

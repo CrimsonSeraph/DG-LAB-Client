@@ -3,10 +3,9 @@
 
 #pragma once
 
-#include "net/DglabNetHeaders.hpp"
-import Dglab.Net;
 #include "ble/DglabBleHeaders.hpp"
-import Dglab.Ble;
+#include "net/DglabNetHeaders.hpp"
+
 #include "EventMath.h"
 
 #include <QDateTime>
@@ -18,6 +17,9 @@ import Dglab.Ble;
 #include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
+
+import Dglab.Ble;
+import Dglab.Net;
 
 class QrImageProvider;
 class QQuickImageProvider;
@@ -290,31 +292,31 @@ private:
 
     DglabRelayServer* relay_ = nullptr;
     QrImageProvider* qr_provider_ = nullptr;
-    QList<IOutputDevice*> outputs_; ///< 注入的蓝牙输出设备（郊狼 / 负鼠可同时接入；设备销毁时自动移出）
+    QList<IOutputDevice*> outputs_;      ///< 注入的蓝牙输出设备（郊狼 / 负鼠可同时接入；设备销毁时自动移出）
     QTimer* ble_wave_timer_a_ = nullptr; ///< A 通道蓝牙波形停止定时器
     QTimer* ble_wave_timer_b_ = nullptr; ///< B 通道蓝牙波形停止定时器
-    IpSelector* ip_selector_ = nullptr; ///< 局域网地址选择器（黑/白名单与手动选中地址）
+    IpSelector* ip_selector_ = nullptr;  ///< 局域网地址选择器（黑/白名单与手动选中地址）
     QString ip_ = QStringLiteral("127.0.0.1");
     int port_ = 9999;
-    QString pairing_url_; ///< 二维码载荷（官方格式，含前缀与 DGLAB-SOCKET 标签）
+    QString pairing_url_;      ///< 二维码载荷（官方格式，含前缀与 DGLAB-SOCKET 标签）
     QString pairing_url_text_; ///< 界面展示的友好文本（裸 V3 服务地址）
     int qr_revision_ = 0;
     bool connected_ = false;
     bool connecting_ = false;
-    QString last_error_; ///< 最近一次错误文案
-    int relay_strength_a_ = 0; ///< 中转回执记录的 A 通道强度（蓝牙离线时作为展示来源）
-    int relay_strength_b_ = 0; ///< 中转回执记录的 B 通道强度
-    int relay_limit_a_ = 0; ///< 中转回执记录的 A 通道上限
-    int relay_limit_b_ = 0; ///< 中转回执记录的 B 通道上限
-    int cached_limit_a_ = -1;           ///< 上次广播的 A 通道上限
-    int cached_limit_b_ = -1;           ///< 上次广播的 B 通道上限
-    QHash<const IOutputDevice*, int> connection_order_; ///< 设备实例 → 连接顺序序号
-    int connection_seq_ = 0;                          ///< 连接顺序发号器
+    QString last_error_;                                 ///< 最近一次错误文案
+    int relay_strength_a_ = 0;                           ///< 中转回执记录的 A 通道强度（蓝牙离线时作为展示来源）
+    int relay_strength_b_ = 0;                           ///< 中转回执记录的 B 通道强度
+    int relay_limit_a_ = 0;                              ///< 中转回执记录的 A 通道上限
+    int relay_limit_b_ = 0;                              ///< 中转回执记录的 B 通道上限
+    int cached_limit_a_ = -1;                            ///< 上次广播的 A 通道上限
+    int cached_limit_b_ = -1;                            ///< 上次广播的 B 通道上限
+    QHash<const IOutputDevice*, int> connection_order_;  ///< 设备实例 → 连接顺序序号
+    int connection_seq_ = 0;                             ///< 连接顺序发号器
     const IOutputDevice* last_default_output_ = nullptr; ///< 上次评选出的默认设备（用于判定链路切换）
-    bool strength_from_ble_ = false; ///< 当前强度回执来源是否为蓝牙直连
-    ChannelOutputState channel_output_[2]; ///< A/B 通道输出合并状态（0=A，1=B）
-    EventWaveState event_wave_[2]; ///< A/B 通道事件波形播放状态（0=A，1=B）
-    RuleWaveState rule_wave_[2];   ///< A/B 通道规则侧波形状态（0=A，1=B）
-    QString last_refused_wave_[2]; ///< 最近一次缺帧拒绝的波形名（0=A，1=B，避免重复提示）
-    int event_wave_writes_[2] = {0, 0}; ///< 蓝牙 B0 写入计数（0=A，1=B，事件波形播完的判据）
+    bool strength_from_ble_ = false;                     ///< 当前强度回执来源是否为蓝牙直连
+    ChannelOutputState channel_output_[2];               ///< A/B 通道输出合并状态（0=A，1=B）
+    EventWaveState event_wave_[2];                       ///< A/B 通道事件波形播放状态（0=A，1=B）
+    RuleWaveState rule_wave_[2];                         ///< A/B 通道规则侧波形状态（0=A，1=B）
+    QString last_refused_wave_[2];                       ///< 最近一次缺帧拒绝的波形名（0=A，1=B，避免重复提示）
+    int event_wave_writes_[2] = {0, 0};                  ///< 蓝牙 B0 写入计数（0=A，1=B，事件波形播完的判据）
 };

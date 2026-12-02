@@ -1,16 +1,15 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 
 #include "ble/DglabBleHeaders.hpp"
-import Dglab.Ble;
 
 #include <QByteArray>
 #include <QString>
 
 #include <cstdio>
+
+import Dglab.Ble;
 
 #define CHECK_INT(case_name, expected, actual) check_int((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_TEXT(case_name, expected, actual) check_text((case_name), (expected), (actual), #actual, __LINE__)

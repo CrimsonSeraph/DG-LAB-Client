@@ -1,9 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// WaveImportExport 分区的实现单元（模块 Dglab.Wave）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// WaveImportExport 分区的实现单元（模块 Dglab.Wave）
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
@@ -11,8 +10,8 @@ module;
 
 // miniz 3.0.2（MIT，third_party/miniz）：仅使用内存 zip 读写 API
 #include <miniz.h>
-
 #include <nlohmann/json.hpp>
+
 #include <cstring>
 #include <exception>
 #include <string>
@@ -30,11 +29,11 @@ namespace {
     const char* const PULSE_PREFIX = "Dungeonlab+pulse:";
 
     // V2 帧的字段别名（按优先级取第一个存在的数组）
-    const char* const V2_KEYS[] = { "expectedV2", "framesV2", "frames_v2" };
+    const char* const V2_KEYS[] = {"expectedV2", "framesV2", "frames_v2"};
     // V3 帧的字段别名（按优先级；frames 为旧存储格式）
-    const char* const V3_KEYS[] = { "expectedV3", "framesV3", "frames_v3", "frames" };
+    const char* const V3_KEYS[] = {"expectedV3", "framesV3", "frames_v3", "frames"};
     // 标签字段的别名（按优先级；labels 为兼容别名）
-    const char* const TAG_KEYS[] = { "tags", "labels" };
+    const char* const TAG_KEYS[] = {"tags", "labels"};
 
     // 别名列表长度
     constexpr int KEY_COUNT_V2 = static_cast<int>(sizeof(V2_KEYS) / sizeof(V2_KEYS[0]));
@@ -314,8 +313,7 @@ bool wave_io::parse_zip(const QByteArray& archive, std::vector<ZipEntry>& entrie
             error = QStringLiteral("zip 解压后总量超过上限 %1 字节（32 MiB），已拒绝整个 zip").arg(ZIP_MAX_TOTAL_BYTES);
             return false;
         }
-        if (!mz_zip_reader_is_file_supported(&zip_archive, index)
-            || mz_zip_reader_is_file_encrypted(&zip_archive, index)) {
+        if (!mz_zip_reader_is_file_supported(&zip_archive, index) || mz_zip_reader_is_file_encrypted(&zip_archive, index)) {
             skipped.append(QStringLiteral("「%1」的压缩方式不支持或已加密，已跳过").arg(name));
             continue;
         }

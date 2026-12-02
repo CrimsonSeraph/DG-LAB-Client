@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 // 配置热重读回归测试：外部改动经 reload() 生效并通知监听器、load() 仍幂等、
 // save() 不丢外部新增的键、JSON 损坏时保留上一份有效配置、文件删除后重建可再读、
@@ -12,7 +10,7 @@
 
 #include "core/DglabCoreHeaders.hpp"
 
-import Dglab.Core;
+#include <nlohmann/json.hpp>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -20,14 +18,14 @@ import Dglab.Core;
 #include <QTemporaryDir>
 #include <QTimer>
 
-#include <nlohmann/json.hpp>
-
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
+
+import Dglab.Core;
 
 #define CHECK_INT(case_name, expected, actual) check_int((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_TRUE(case_name, expr) check_true((case_name), (expr), #expr, __LINE__)
@@ -106,8 +104,7 @@ namespace {
 
     // 取 app.devices.<mac> 子树（缺失时返回空对象，避免 const 下标断言）
     nlohmann::json device_section(const nlohmann::json& root, const std::string& mac) {
-        if (!root.is_object() || !root.contains("app") || !root["app"].contains("devices")
-            || !root["app"]["devices"].contains(mac)) {
+        if (!root.is_object() || !root.contains("app") || !root["app"].contains("devices") || !root["app"]["devices"].contains(mac)) {
             return nlohmann::json::object();
         }
         return root["app"]["devices"][mac];
@@ -274,16 +271,19 @@ namespace {
         CHECK_TRUE("devices-disk-parsable", !on_disk.is_discarded());
         std::printf("devices-subtree memory=%s\n",
             memory.contains("app") && memory["app"].contains("devices")
-                ? memory["app"]["devices"].dump().c_str() : "<missing>");
+                ? memory["app"]["devices"].dump().c_str()
+                : "<missing>");
         std::printf("devices-subtree disk  =%s\n",
             on_disk.contains("app") && on_disk["app"].contains("devices")
-                ? on_disk["app"]["devices"].dump().c_str() : "<missing>");
+                ? on_disk["app"]["devices"].dump().c_str()
+                : "<missing>");
 
         if (!on_disk.is_discarded()) {
             const nlohmann::json section = on_disk["app"]["devices"]["AA:BB:CC:DD:EE:FF"];
             CHECK_STRING("devices-disk-model", "coyote",
                 section.contains("model") && section["model"].is_string()
-                    ? section["model"].get<std::string>() : std::string());
+                    ? section["model"].get<std::string>()
+                    : std::string());
             CHECK_INT("devices-disk-limit", 50, section.value("limit_a", -1));
             CHECK_INT("devices-disk-safety", 120, section.value("safety_a", -1));
             CHECK_INT("devices-channels-untouched", 200, on_disk["app"]["channels"]["A"]["limit"].get<int>());
@@ -325,7 +325,8 @@ namespace {
             const nlohmann::json section = device_section(on_disk, mac);
             std::printf("stale-key disk devices=%s\n",
                 on_disk.contains("app") && on_disk["app"].contains("devices")
-                    ? on_disk["app"]["devices"].dump().c_str() : "<missing>");
+                    ? on_disk["app"]["devices"].dump().c_str()
+                    : "<missing>");
             CHECK_STRING("stale-key-model-kept", "coyote", section.value("model", std::string()));
             CHECK_INT("stale-key-limit-kept", 50, section.value("limit_a", -1));
             CHECK_TRUE("stale-key-external-merged", on_disk.contains("external_note"));
@@ -354,7 +355,8 @@ namespace {
             const nlohmann::json section = device_section(on_disk, mac);
             std::printf("stale-tree disk devices=%s\n",
                 on_disk.contains("app") && on_disk["app"].contains("devices")
-                    ? on_disk["app"]["devices"].dump().c_str() : "<missing>");
+                    ? on_disk["app"]["devices"].dump().c_str()
+                    : "<missing>");
             CHECK_STRING("stale-tree-model-kept", "coyote", section.value("model", std::string()));
             CHECK_INT("stale-tree-limit-kept", 50, section.value("limit_a", -1));
             CHECK_INT("stale-tree-safety-kept", 120, section.value("safety_a", -1));
@@ -392,7 +394,8 @@ namespace {
         const nlohmann::json section = device_section(on_disk, "MAC");
         std::printf("merge-rules disk devices=%s\n",
             on_disk.is_object() && on_disk.contains("app") && on_disk["app"].contains("devices")
-                ? on_disk["app"]["devices"].dump().c_str() : "<missing>");
+                ? on_disk["app"]["devices"].dump().c_str()
+                : "<missing>");
         CHECK_STRING("rules-memory-only-kept", "coyote", section.value("model", std::string()));
         CHECK_TRUE("rules-disk-new-merged", section.contains("limit_b"));
         CHECK_INT("rules-disk-new-value", 60, section.value("limit_b", -1));

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/ble/BleDeviceManager.h 与 include/ble/CoyoteBleController.h 迁入模块
-// （两者是同一个分区：扫描入口与链路管理器互相调用，拆成两个分区必然成环）。
+// BleDeviceManager 分区的接口单元，含同分区的 CoyoteBleController / CoyoteBleDevice 声明
+// 实现单元见 src/ble/BleDeviceManager.cpp
 
 module;
 
@@ -10,12 +10,10 @@ module;
 
 export module Dglab.Ble:BleDeviceManager;
 
-// 分区单元对其它分区没有隐式可见性，用到的要显式 import
 import :IOutputDevice;
-// 接口里不再出现任何控制器类型（watch_* 的参数是 QObject*，实现单元再 qobject_cast 还原）。
-// CoyoteBleController / CoyoteBleDevice 的声明就在本单元末尾（同分区，不需要额外 import）。
+// 接口里不出现控制器类型：watch_* 的参数是 QObject*，实现单元再 qobject_cast 还原
+// CoyoteBleController / CoyoteBleDevice 的声明在本单元末尾，同分区不需要额外 import
 
-// 原头里的前向声明（OpossumBleController）已删：它由兄弟分区的 import 提供
 
 // 链路登记与默认设备评选：扫描入口（CoyoteBleController）只负责发现设备与型号识别，
 // BleDeviceManager 按 MAC 建立、登记与销毁驱动实例，并给出「当前已连接设备」快照
@@ -194,15 +192,15 @@ export struct BleLinkRequest {
 /// @brief 输入设备实例（爪印 / 灵猫）：驱动 + 实例数值模块名，以 MAC 为键登记
 /// @note 指针由 BleDeviceManager 持有，inputLinkDestroyed 之后即失效，订阅方不得留存
 export struct InputLink {
-    QString address;      ///< 设备 MAC（归一为大写）
-    QString type;         ///< 型号标识（pawprint / civet）
-    QString model;        ///< 型号段（如 47L120）
-    QString label;        ///< 型号显示名（如 爪印）
-    QString module_name;  ///< 实例数值模块名（如 paw_430C，同时是内置事件声明的模块标识）
-    QString display_name; ///< 实例显示名（如 爪印 430C）
-    QString status_text;  ///< 最近一次状态文案（驱动各自维护）
-    int battery = -1;     ///< 电量百分比（-1 未知）
-    bool connected = false; ///< 驱动是否已连上设备
+    QString address;           ///< 设备 MAC（归一为大写）
+    QString type;              ///< 型号标识（pawprint / civet）
+    QString model;             ///< 型号段（如 47L120）
+    QString label;             ///< 型号显示名（如 爪印）
+    QString module_name;       ///< 实例数值模块名（如 paw_430C，同时是内置事件声明的模块标识）
+    QString display_name;      ///< 实例显示名（如 爪印 430C）
+    QString status_text;       ///< 最近一次状态文案（驱动各自维护）
+    int battery = -1;          ///< 电量百分比（-1 未知）
+    bool connected = false;    ///< 驱动是否已连上设备
     QObject* driver = nullptr; ///< 驱动实例（PawPrintsBleController / CivetBleController）
 };
 
@@ -396,11 +394,11 @@ private:
     /// @param mac 设备 MAC
     void sync_input_link_status(const QString& mac);
 
-    LinkRegistry registry_;              ///< MAC 登记表（输出设备）
-    QHash<QString, QString> status_text_; ///< MAC → 最近一次状态文案
-    QHash<QString, bool> screen_sync_;    ///< MAC → 屏幕强度同步是否可用
+    LinkRegistry registry_;                  ///< MAC 登记表（输出设备）
+    QHash<QString, QString> status_text_;    ///< MAC → 最近一次状态文案
+    QHash<QString, bool> screen_sync_;       ///< MAC → 屏幕强度同步是否可用
     QHash<QString, InputLink*> input_links_; ///< MAC → 输入设备实例（爪印 / 灵猫）
-    InputModuleNames input_names_;        ///< 输入设备实例模块名分配表
+    InputModuleNames input_names_;           ///< 输入设备实例模块名分配表
 };
 
 // CoyoteBleController - 蓝牙扫描入口与默认设备的只读快照（QML 上下文属性 ble）
@@ -430,13 +428,13 @@ public:
 
     /// @brief 蓝牙名前缀识别结果（47L1xxxx 的型号段）
     struct DeviceProfile {
-        QString model;          ///< 型号段（如 47L127）
-        QString label;          ///< 型号显示名（如 负鼠）
-        bool supported = false; ///< 本版是否可连接（驱动已实现，含实验性驱动）
-        bool output = true;     ///< 是否具备输出能力（纯输入设备不参与默认设备评选）
-        QString type = QStringLiteral("unknown"); ///< 类型标识（默认设备评选用）
+        QString model;                                  ///< 型号段（如 47L127）
+        QString label;                                  ///< 型号显示名（如 负鼠）
+        bool supported = false;                         ///< 本版是否可连接（驱动已实现，含实验性驱动）
+        bool output = true;                             ///< 是否具备输出能力（纯输入设备不参与默认设备评选）
+        QString type = QStringLiteral("unknown");       ///< 类型标识（默认设备评选用）
         SupportState state = SupportState::Unsupported; ///< 驱动支持程度（三态）
-        QString hint; ///< 型号特定的行内提示（空表示按三态生成）
+        QString hint;                                   ///< 型号特定的行内提示（空表示按三态生成）
     };
 
     explicit CoyoteBleController(QObject* parent = nullptr);
@@ -653,12 +651,12 @@ private:
     std::unique_ptr<QTimer> battery_timer_;
     QBluetoothUuid write_char_uuid_;
     QBluetoothUuid notify_char_uuid_;
-    QString device_name_; ///< 蓝牙名（状态文案用）
-    QString device_address_; ///< 已连接设备的蓝牙 MAC（默认设备配置键）
-    QString device_label_;   ///< 设备显示名（型号名）
-    QString device_model_;   ///< 设备型号段（如 47L121）
-    QString device_type_ = QStringLiteral("coyote"); ///< 类型标识（coyote）
-    bool device_output_capable_ = true; ///< 已连接设备是否具备输出能力
+    QString device_name_;                                  ///< 蓝牙名（状态文案用）
+    QString device_address_;                               ///< 已连接设备的蓝牙 MAC（默认设备配置键）
+    QString device_label_;                                 ///< 设备显示名（型号名）
+    QString device_model_;                                 ///< 设备型号段（如 47L121）
+    QString device_type_ = QStringLiteral("coyote");       ///< 类型标识（coyote）
+    bool device_output_capable_ = true;                    ///< 已连接设备是否具备输出能力
     SupportState support_state_ = SupportState::Supported; ///< 已连接设备的驱动支持程度
     bool connected_ = false;
     bool ready_ = false;
@@ -668,11 +666,11 @@ private:
     int limit_a_ = 200;
     int limit_b_ = 200;
     int sequence_ = 0;
-    int last_set_a_ = -1; ///< 最近一条绝对强度（A），-1 表示未下发过
-    int last_set_b_ = -1; ///< 最近一条绝对强度（B），-1 表示未下发过
-    bool identity_frame_logged_ = false; ///< 设备身份帧是否已记录
+    int last_set_a_ = -1;                 ///< 最近一条绝对强度（A），-1 表示未下发过
+    int last_set_b_ = -1;                 ///< 最近一条绝对强度（B），-1 表示未下发过
+    bool identity_frame_logged_ = false;  ///< 设备身份帧是否已记录
     bool model_ambiguity_logged_ = false; ///< 首帧型号歧义是否已记录
-    bool model_conflict_logged_ = false; ///< 首帧反推与记忆冲突是否已记录
+    bool model_conflict_logged_ = false;  ///< 首帧反推与记忆冲突是否已记录
     QString status_;
     ChannelState channel_a_;
     ChannelState channel_b_;

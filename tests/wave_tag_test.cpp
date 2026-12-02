@@ -1,23 +1,17 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
-// 波形标签库回归测试：标签规范化、内置七类分类的顺序与只读约束、自建分类的增删改名与调序、
-// 标签名全库唯一、波形上的标签 round-trip、旧库无 tags 字段兼容、导入自动登记、
-// 内置标签不可删且不落盘、删除标签 / 删除分类的移除语义、JSON 导出含 tags 且可再导入、
-// 官方波形的内置表自动挂载与用户叠加标签（可增删、内置部分锁定）、
-// version 1 标签库到 version 2 的无损迁移、波形上标签按分类顺序的显示顺序。
-// 期望值按当前产品行为写全：波形标签里还含 TagRule 自动判定的时长 / 频率风格 / 来源三类
-// （用例波形多为 1~2 帧、频率字节恒为 0x0A，判为「10 秒以下 / 纯高频 / 自定义波形」）。
+// 波形标签库回归测试：标签规范化、内置七类分类的顺序与只读约束、自建分类的增删改名与调序
+// 覆盖标签名全库唯一、波形标签 round-trip、旧库无 tags 字段兼容、导入自动登记与内置标签不落盘
+// 覆盖删除标签 / 删除分类的移除语义、JSON 导出含 tags 且可再导入、官方波形内置表挂载与用户叠加标签
+// 覆盖 version 1 到 version 2 的无损迁移、标签按分类顺序的显示顺序
+// 期望值按当前产品行为写全，含 TagRule 自动判定的时长 / 频率风格 / 来源三类
+// 用例波形多为 1~2 帧、频率字节恒为 0x0A，判为「10 秒以下 / 纯高频 / 自定义波形」
 // 全部用例在临时目录内构造，不触碰仓库 config/
 
+#include "core/DglabCoreHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
 
-#include "core/DglabCoreHeaders.hpp"
-
-import Dglab.Core;
-import Dglab.Wave;
 #include "Wave.h"
 #include "WaveLibrary.h"
 
@@ -34,6 +28,9 @@ import Dglab.Wave;
 #include <string>
 #include <utility>
 #include <vector>
+
+import Dglab.Core;
+import Dglab.Wave;
 
 #define CHECK_INT(case_name, expected, actual) check_int((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_TRUE(case_name, expr) check_true((case_name), (expr), #expr, __LINE__)

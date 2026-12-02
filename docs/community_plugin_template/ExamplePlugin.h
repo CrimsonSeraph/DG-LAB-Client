@@ -1,7 +1,5 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 #pragma once
 
@@ -10,7 +8,7 @@
 #include <string>
 
 // ExamplePlugin - 社区插件模板
-// 演示 IPlugin 接口实现、数值注册与动态库导出约定（无实际功能）；
+// 演示 IPlugin 接口实现、数值注册与动态库导出约定（无实际功能）
 // 复制整个模板目录到 plugins/<插件名>/ 后按需改写类名与数值
 class ExamplePlugin : public IPlugin {
 public:

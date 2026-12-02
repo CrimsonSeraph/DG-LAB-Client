@@ -1,12 +1,13 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// ConfigManager 分区的实现单元。模块声明之后不再出现 #include：
-// 项目头与 Qt / 标准库头全部留在 GMF。
+// ConfigManager 分区的实现单元
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF
 
 module;
 
 #include "core/DglabCoreHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 #include <QCoreApplication>
@@ -16,6 +17,7 @@ module;
 #include <QStringList>
 #include <QTimer>
 #include <QtGlobal>
+
 #include <chrono>
 #include <fstream>
 #include <set>
@@ -43,10 +45,10 @@ namespace {
 
     // 三方合并的统计：只用来决定日志，不参与合并判定
     struct MergeStats {
-        int adopted_disk = 0;                 // 采用磁盘值（外部新增 / 外部手改 / 外部删除）
-        int kept_memory_only = 0;             // 磁盘与基准都没有、只在内存里存在的新增键
-        int kept_local_change = 0;            // 双方都改过，按约定保留内存值
-        int kept_delete_conflict = 0;         // 磁盘删除但内存改过，保留内存值的冲突
+        int adopted_disk = 0;                  // 采用磁盘值（外部新增 / 外部手改 / 外部删除）
+        int kept_memory_only = 0;              // 磁盘与基准都没有、只在内存里存在的新增键
+        int kept_local_change = 0;             // 双方都改过，按约定保留内存值
+        int kept_delete_conflict = 0;          // 磁盘删除但内存改过，保留内存值的冲突
         std::string first_memory_only_key;     // 第一个内存新增键（拼日志用）
         std::string first_delete_conflict_key; // 第一个删除冲突键（拼日志用）
     };
@@ -576,12 +578,12 @@ void ConfigManager::align_with_disk_before_save() {
     if (stats.kept_delete_conflict > 0) {
         LOG_MODULE("ConfigManager", "align_with_disk_before_save", LOG_WARN,
             "写盘前合并冲突：磁盘删除了内存改过的键，保留内存值 " << stats.kept_delete_conflict
-            << " 处（例如 " << stats.first_delete_conflict_key << "）: " << config_path_);
+                                                                  << " 处（例如 " << stats.first_delete_conflict_key << "）: " << config_path_);
     }
     LOG_MODULE("ConfigManager", "align_with_disk_before_save", LOG_INFO,
         "写盘前已并入外部改动：并入 " << stats.adopted_disk << " 处、保留内存新增 "
-        << stats.kept_memory_only << " 处（例如 " << stats.first_memory_only_key << "）、保留内存改动 "
-        << stats.kept_local_change << " 处: " << config_path_);
+                                      << stats.kept_memory_only << " 处（例如 " << stats.first_memory_only_key << "）、保留内存改动 "
+                                      << stats.kept_local_change << " 处: " << config_path_);
 }
 
 bool ConfigManager::disk_content_matches_synced() const {

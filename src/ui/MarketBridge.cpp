@@ -1,15 +1,11 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "MarketBridge.h"
-
 #include "core/DglabCoreHeaders.hpp"
-
 #include "module/DglabModuleHeaders.hpp"
 
-import Dglab.Core;
-import Dglab.Module;
 #include "DebugLog.h"
+#include "MarketBridge.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -29,6 +25,9 @@ import Dglab.Module;
 #include <QVariantMap>
 
 #include <string>
+
+import Dglab.Core;
+import Dglab.Module;
 
 namespace {
 
@@ -51,8 +50,7 @@ namespace {
             return false;
         }
         const QUrl url(text);
-        return url.isValid()
-            && (url.scheme() == QStringLiteral("http") || url.scheme() == QStringLiteral("https"));
+        return url.isValid() && (url.scheme() == QStringLiteral("http") || url.scheme() == QStringLiteral("https"));
     }
 
     // 读取 JSON 字符串字段（缺失或类型不符返回空串）
@@ -523,14 +521,13 @@ bool MarketBridge::store_manifest_cache(const QByteArray& payload) {
     }
     LOG_MODULE("MarketBridge", "store_manifest_cache", LOG_INFO,
         "插件清单已写入缓存，条目数: " << items_.size() << "，字节数: " << canonical.size()
-            << "，文件: " << path.toStdString());
+                                       << "，文件: " << path.toStdString());
     return true;
 }
 
 QString MarketBridge::resolve_cache_dir() {
     // 配置目录沿用 AppConfig 的初始化约定（./config，相对程序目录），再挂 market 子目录
-    const QDir config_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/")
-        + QString::fromUtf8(kConfigDirName));
+    const QDir config_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/") + QString::fromUtf8(kConfigDirName));
     const QString dir = config_dir.filePath(QString::fromUtf8(kMarketCacheDirName));
     return QDir::cleanPath(dir);
 }
@@ -547,8 +544,8 @@ void MarketBridge::refresh_item_state(MarketItem& item, bool installing) const {
     if (installing) {
         item.status = QStringLiteral("installing");
         item.status_text = item.progress > 0.0
-            ? QStringLiteral("正在安装 %1%").arg(qRound(item.progress * 100.0))
-            : QStringLiteral("正在安装…");
+                               ? QStringLiteral("正在安装 %1%").arg(qRound(item.progress * 100.0))
+                               : QStringLiteral("正在安装…");
         item.action_text = QStringLiteral("安装中…");
         item.action_enabled = false;
         return;
@@ -603,8 +600,8 @@ bool MarketBridge::is_newer(const QString& remote, const QString& local) {
         return remote.trimmed() != local.trimmed();
     }
     const qsizetype count = remote_segments.size() > local_segments.size()
-        ? remote_segments.size()
-        : local_segments.size();
+                                ? remote_segments.size()
+                                : local_segments.size();
     for (qsizetype index = 0; index < count; ++index) {
         const int remote_part = index < remote_segments.size() ? remote_segments.at(index) : 0;
         const int local_part = index < local_segments.size() ? local_segments.at(index) : 0;

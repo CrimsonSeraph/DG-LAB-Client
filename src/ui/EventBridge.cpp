@@ -2,14 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 
-
-#include "module/DglabModuleHeaders.hpp"
-import Dglab.Module;
 #include "event/DglabEventHeaders.hpp"
-import Dglab.Event;
-#include "EventBridge.h"
+#include "module/DglabModuleHeaders.hpp"
 
 #include "DebugLog.h"
+#include "EventBridge.h"
 #include "ModuleValue.h"
 
 #include <QDateTime>
@@ -19,6 +16,9 @@ import Dglab.Event;
 #include <set>
 #include <string>
 #include <vector>
+
+import Dglab.Event;
+import Dglab.Module;
 
 namespace {
 
@@ -301,7 +301,7 @@ void EventBridge::setOptionOutput(const QString& module, const QString& event_id
     write_option_output(module_name, target_event, target_option, output);
     LOG_MODULE("EventBridge", "setOptionOutput", LOG_INFO,
         "子选项映射已写入: 模块=" << module_name << " 事件=" << target_event << " 子选项=" << target_option
-                                 << " 通道=" << channel_name);
+                                  << " 通道=" << channel_name);
     apply_change();
 }
 
@@ -324,7 +324,7 @@ QVariantList EventBridge::resolveConflicts(const QString& module, const QString&
     }
     LOG_MODULE("EventBridge", "resolveConflicts", LOG_INFO,
         "互斥清理完成: 模块=" << module_name << " 通道=" << channel_name << " 默认通道=" << default_channel
-                             << " 清理数=" << cleared.size());
+                              << " 清理数=" << cleared.size());
     apply_change();
     return cleared;
 }

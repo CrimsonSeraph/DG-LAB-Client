@@ -1,14 +1,12 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/core/AppConfig_utils.hpp 迁入模块；同名头文件已删除，模块单元只在这里出现。
+// AppConfigUtils 分区的接口单元：配置字段包装与模板实现，实现在本单元
 
 module;
 
-#include "core/DglabCoreHeaders.hpp"
 #include "core/DebugLog_macros.hpp"
+#include "core/DglabCoreHeaders.hpp"
 
 export module Dglab.Core:AppConfigUtils;
 

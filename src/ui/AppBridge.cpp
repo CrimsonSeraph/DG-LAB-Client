@@ -1,16 +1,16 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "AppBridge.h"
-
 #include "core/DglabCoreHeaders.hpp"
 
-import Dglab.Core;
+#include "AppBridge.h"
 #include "AppVersion.h"
 
+import Dglab.Core;
+
 namespace {
-// 一次性反馈浮层的驻留时长
-constexpr int toast_duration_ms = 3000;
+    // 一次性反馈浮层的驻留时长
+    constexpr int toast_duration_ms = 3000;
 } // namespace
 
 AppBridge::AppBridge(QObject* parent)

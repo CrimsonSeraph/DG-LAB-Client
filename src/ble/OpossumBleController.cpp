@@ -1,28 +1,29 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// OpossumBleController 分区的实现单元（模块 Dglab.Ble）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
+// OpossumBleController 分区的实现单元（模块 Dglab.Ble）
+// 模块声明之后不再出现 #include，末尾的 metaobject .inc 除外
 
 module;
 
 #include "ble/DglabBleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
-#include <QObject>
-#include <QtCore/qmetatype.h>
-#include <QtCore/qtmochelpers.h>
-#include <QtCore/qxptype_traits.h>
-#include <memory>
-
 #include <QBluetoothDeviceInfo>
 #include <QLowEnergyController>
 #include <QLowEnergyDescriptor>
 #include <QLowEnergyService>
+#include <QObject>
 #include <QTimer>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+
 #include <algorithm>
+#include <memory>
 
 module Dglab.Ble:OpossumBleController;
 
@@ -293,8 +294,7 @@ void OpossumBleController::on_characteristic_changed(const QLowEnergyCharacteris
 void OpossumBleController::on_write_completed(const QLowEnergyCharacteristic& characteristic,
     const QByteArray& value) {
     // 只有 B2 的回执才算数：B3 的写入回执不能顶替 B2 的成功判定
-    if (characteristic.uuid() != write_char_uuid_ || !b2_pending_ack_ || value.isEmpty()
-        || static_cast<quint8>(value.at(0)) != 0xB2) {
+    if (characteristic.uuid() != write_char_uuid_ || !b2_pending_ack_ || value.isEmpty() || static_cast<quint8>(value.at(0)) != 0xB2) {
         return;
     }
     b2_pending_ack_ = false;
@@ -372,8 +372,8 @@ void OpossumBleController::write_b3(int channel_a, int channel_b) {
     }
     const QByteArray data = opossum_frames::build_b3(channel_a, channel_b);
     const auto mode = (write_char.properties() & QLowEnergyCharacteristic::Write)
-        ? QLowEnergyService::WriteWithResponse
-        : QLowEnergyService::WriteWithoutResponse;
+                          ? QLowEnergyService::WriteWithResponse
+                          : QLowEnergyService::WriteWithoutResponse;
     primary_service_->writeCharacteristic(write_char, data, mode);
     if (channel_a >= 0) {
         last_set_a_ = channel_a;

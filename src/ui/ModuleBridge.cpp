@@ -3,10 +3,9 @@
 
 
 #include "module/DglabModuleHeaders.hpp"
-import Dglab.Module;
-#include "ModuleBridge.h"
 
 #include "DebugLog.h"
+#include "ModuleBridge.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -24,16 +23,17 @@ import Dglab.Module;
 #include <utility>
 #include <vector>
 
+import Dglab.Module;
+
 namespace {
 
     // 周期选项（文本 -> 毫秒），与 QueryPeriod 对应；文本直接用毫秒数值，避免口语量词
     const std::pair<const char*, int> kPeriodOptions[] = {
-        { "250 ms", 250 },
-        { "500 ms", 500 },
-        { "1000 ms", 1000 },
-        { "2000 ms", 2000 },
-        { "4000 ms", 4000 }
-    };
+        {"250 ms", 250},
+        {"500 ms", 500},
+        {"1000 ms", 1000},
+        {"2000 ms", 2000},
+        {"4000 ms", 4000}};
 
     // 头图缓存的并发下载上限：一屏卡片再多也只排这么多，其余等下一次界面刷新
     constexpr int kMaxBannerDownloads = 4;
@@ -42,8 +42,7 @@ namespace {
 
     // 头图字段是否绝对 http(s) URL：只有这两种 scheme 直接当 Image.source 用
     bool is_remote_banner(const QString& banner) {
-        return banner.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
-            || banner.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive);
+        return banner.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) || banner.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive);
     }
 
     // 文件名要能直接进 image://modulebanner 的 id：非空、非当前/上级目录、不含分隔符与盘符
@@ -51,8 +50,7 @@ namespace {
         if (name.isEmpty() || name == QStringLiteral(".") || name == QStringLiteral("..")) {
             return false;
         }
-        return !name.contains(QLatin1Char('/')) && !name.contains(QLatin1Char('\\'))
-            && !name.contains(QLatin1Char(':'));
+        return !name.contains(QLatin1Char('/')) && !name.contains(QLatin1Char('\\')) && !name.contains(QLatin1Char(':'));
     }
 
     // 能直接拼进 image:// 的缓存文件名：只收 ASCII 字母数字与 . _ -，其它写法不进缓存
@@ -62,10 +60,7 @@ namespace {
             return false;
         }
         for (const QChar ch : name) {
-            const bool known = (ch >= QLatin1Char('a') && ch <= QLatin1Char('z'))
-                || (ch >= QLatin1Char('A') && ch <= QLatin1Char('Z'))
-                || (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))
-                || ch == QLatin1Char('.') || ch == QLatin1Char('_') || ch == QLatin1Char('-');
+            const bool known = (ch >= QLatin1Char('a') && ch <= QLatin1Char('z')) || (ch >= QLatin1Char('A') && ch <= QLatin1Char('Z')) || (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) || ch == QLatin1Char('.') || ch == QLatin1Char('_') || ch == QLatin1Char('-');
             if (!known) {
                 return false;
             }
@@ -344,8 +339,7 @@ QString ModuleBridge::bannerSource(const QString& file_name, const QString& bann
         return cached.isEmpty() ? banner : cached;
     }
     // 纯文件名才走 image://modulebanner/<插件文件名>/<头图文件名>，带路径分隔符或盘符的按无图处理
-    if (banner.contains(QLatin1Char('/')) || banner.contains(QLatin1Char('\\'))
-        || banner.contains(QLatin1Char(':'))) {
+    if (banner.contains(QLatin1Char('/')) || banner.contains(QLatin1Char('\\')) || banner.contains(QLatin1Char(':'))) {
         return QString();
     }
     return QStringLiteral("image://modulebanner/") + file_name + QLatin1Char('/') + banner;
@@ -371,8 +365,7 @@ QString ModuleBridge::cached_banner_source(const QString& file_name, const QStri
         // 地址取不出可用文件名：保持原逻辑，直接联网显示，不落盘
         return QString();
     }
-    const QString source = QStringLiteral("image://modulebanner/") + file_name
-        + QLatin1Char('/') + QFileInfo(path).fileName();
+    const QString source = QStringLiteral("image://modulebanner/") + file_name + QLatin1Char('/') + QFileInfo(path).fileName();
     if (banner_cached_.contains(path)) {
         return source;
     }

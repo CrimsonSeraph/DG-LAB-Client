@@ -66,7 +66,7 @@ if (condition) {
 - 模块单元由语言强制：`#include` 只写在全局模块片段（`module;` 之后、`export module` 之前），`import` 只写在模块声明之后，禁止相互穿插
 - 普通 TU（包括 Ui 层、main.cpp、测试）：全部 `#include` 成组在前，全部 `import` 成组在后，禁止出现 import 之后再 #include
 - 同一类别的行之间不留空行；类别之间空一行，`import` 不参与 clang-format 排序，需手动维护
-- `#include` 组内顺序：本项目 GMF 头集合 → 本项目其它头 → Qt → 标准库
+- `#include` 组内顺序：本项目 GMF 头集合 → 本项目其它头 → 第三方 → Qt → 标准库
 - `import` 组内顺序：`import Dglab.<模块>;` 按模块名大小写敏感字母序，分区 import（`import :<Partition>;`）紧随其后
 - 例外：Q_OBJECT 分区实现单元末尾的 `#include "moc_<Name>.inc"` 必须留在文件最后，不受上面的分组约束
 

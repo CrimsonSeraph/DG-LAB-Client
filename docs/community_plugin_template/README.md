@@ -78,7 +78,7 @@ dgl_add_plugin(dgl_my_plugin
 target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 ```
 
-根 `CMakeLists.txt` 不需要改：`DGLAB_BUILD_PLUGINS=ON` 时它扫描 `plugins/*/CMakeLists.txt` 并 `add_subdirectory`。
+根 `CMakeLists.txt` 不需要改：`DGLAB_BUILD_PLUGINS=ON` 时它扫描 `plugins/<插件名>/CMakeLists.txt` 并 `add_subdirectory`。
 
 - `SOURCES` 必填，插件源码与头文件一并列出。
 - `QT_LIBS` 按需追加（`Qt::Core` 必选，HTTP 用 `Qt::Network`，WebSocket 用 `Qt::Network Qt::WebSockets`）。

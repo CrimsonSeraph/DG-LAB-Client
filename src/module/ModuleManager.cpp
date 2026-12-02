@@ -1,23 +1,20 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// ModuleManager 分区的实现单元（模块 Dglab.Module）。
-// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
-// 项目头、Qt 头与标准库头全部留在 GMF。
+// ModuleManager 分区的实现单元（模块 Dglab.Module）
+// 模块声明之后不再出现 #include，项目头、Qt 头与标准库头全部留在 GMF，末尾的 metaobject .inc 除外
 
 module;
 
-#include "module/DglabModuleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "module/DglabModuleHeaders.hpp"
+
 #include "core/DebugLog_macros.hpp"
 
-// moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
-#include <QObject>
-#include <QtCore/qmetatype.h>
-#include <QtCore/qtmochelpers.h>
-#include <QtCore/qxptype_traits.h>
-#include <memory>
+// miniz 3.0.2（MIT，third_party/miniz）：插件包解压只用内存 zip 读 API
+#include <miniz.h>
 
+// moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -33,17 +30,20 @@ module;
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QObject>
 #include <QPair>
 #include <QSet>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QUrl>
 #include <QtConcurrent>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
 
-// miniz 3.0.2（MIT，third_party/miniz）：插件包解压只用内存 zip 读 API
-#include <miniz.h>
-#include <cstring>
 #include <algorithm>
+#include <cstring>
+#include <memory>
 #include <tuple>
 #include <utility>
 
@@ -73,7 +73,7 @@ namespace {
     const char* const kStagingDirName = ".staging";
     const char* const kBackupDirName = ".backup";
     // 插件动态库扩展名（比较时统一转小写）
-    const char* const kLibrarySuffixes[] = { "dll", "so", "dylib" };
+    const char* const kLibrarySuffixes[] = {"dll", "so", "dylib"};
 
     // SHA256 文本是否为小写十六进制 64 位
     bool is_sha256_text(const QString& text) {
@@ -190,7 +190,8 @@ namespace {
             }
             ids.insert(name);
             const QString id = json_string(
-                read_json_object(root.filePath(name + QStringLiteral("/plugin.json"))), "id").trimmed();
+                read_json_object(root.filePath(name + QStringLiteral("/plugin.json"))), "id")
+                                   .trimmed();
             if (!id.isEmpty()) {
                 ids.insert(id);
             }
@@ -329,8 +330,7 @@ namespace {
                 error = QStringLiteral("插件包解压后总量超过上限 %1 字节，已拒绝整个插件包").arg(kMaxTotalBytes);
                 return false;
             }
-            if (!mz_zip_reader_is_file_supported(&zip_archive, index)
-                || mz_zip_reader_is_file_encrypted(&zip_archive, index)) {
+            if (!mz_zip_reader_is_file_supported(&zip_archive, index) || mz_zip_reader_is_file_encrypted(&zip_archive, index)) {
                 mz_zip_reader_end(&zip_archive);
                 error = QStringLiteral("插件包里「%1」的压缩方式不支持或已加密").arg(name);
                 return false;
@@ -365,8 +365,7 @@ namespace {
             }
             QFile out(target_path);
             const bool opened = out.open(QIODevice::WriteOnly | QIODevice::Truncate);
-            const bool written = opened
-                && out.write(static_cast<const char*>(raw), static_cast<qint64>(size)) == static_cast<qint64>(size);
+            const bool written = opened && out.write(static_cast<const char*>(raw), static_cast<qint64>(size)) == static_cast<qint64>(size);
             out.close();
             mz_free(raw);
             if (!written) {
@@ -664,9 +663,11 @@ std::vector<ModuleManager::PluginInfo> ModuleManager::get_plugins() const {
         // 展示名称优先级：侧车 name -> 已加载插件的 name() -> 动态库主干名
         if (!entry.meta.display_name.empty()) {
             info.display_name = entry.meta.display_name;
-        } else if (entry.state == PluginLoadState::Loaded) {
+        }
+        else if (entry.state == PluginLoadState::Loaded) {
             info.display_name = entry.display_name;
-        } else {
+        }
+        else {
             const QString stem = QFileInfo(QString::fromStdString(entry.file_name)).completeBaseName();
             info.display_name = stem.toStdString();
         }
@@ -720,8 +721,7 @@ void ModuleManager::download_plugin(const std::string& url, const std::string& s
     const QString expected_sha256 = QString::fromStdString(sha256).trimmed().toLower();
     // 只接受 http(s)：file:// 之类会把「下载」变成读本机任意路径
     const QUrl target_url(url_text);
-    const bool scheme_ok = target_url.isValid()
-        && (target_url.scheme() == QStringLiteral("http") || target_url.scheme() == QStringLiteral("https"));
+    const bool scheme_ok = target_url.isValid() && (target_url.scheme() == QStringLiteral("http") || target_url.scheme() == QStringLiteral("https"));
     if (!scheme_ok) {
         finish_install(QString(), false, QStringLiteral("插件包地址无效：只接受 http / https 链接"));
         return;
@@ -740,9 +740,9 @@ void ModuleManager::download_plugin(const std::string& url, const std::string& s
     install_error_.clear();
     // 临时文件落在系统临时目录：文件名带进程号与时间戳，多开实例也不会互相覆盖
     install_temp_path_ = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
-        .filePath(QStringLiteral("dglab_plugin_%1_%2.zip")
-            .arg(QCoreApplication::applicationPid())
-            .arg(QDateTime::currentMSecsSinceEpoch()));
+                             .filePath(QStringLiteral("dglab_plugin_%1_%2.zip")
+                                     .arg(QCoreApplication::applicationPid())
+                                     .arg(QDateTime::currentMSecsSinceEpoch()));
     install_file_ = new QFile(install_temp_path_, this);
     if (!install_file_->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         install_error_ = QStringLiteral("无法写入插件包临时文件: ") + install_file_->errorString();
@@ -968,8 +968,7 @@ void ModuleManager::on_install_download_finished() {
     }
     reply->deleteLater();
     // 尾部残余数据写进同一句柄后再统一落盘：校验读到的是磁盘上的完整文件
-    if (!install_write_error_ && reply->error() == QNetworkReply::NoError
-        && install_file_ != nullptr && install_file_->isOpen()) {
+    if (!install_write_error_ && reply->error() == QNetworkReply::NoError && install_file_ != nullptr && install_file_->isOpen()) {
         const QByteArray tail = reply->readAll();
         if (!tail.isEmpty() && install_file_->write(tail) != static_cast<qint64>(tail.size())) {
             install_write_error_ = true;
@@ -997,8 +996,8 @@ void ModuleManager::on_install_download_finished() {
     const QString temp_path = install_temp_path_;
     const QString expected_sha256 = install_expected_sha256_;
     const QString plugin_dir = plugin_dir_.empty()
-        ? QString::fromStdString(resolve_plugin_dir())
-        : QString::fromStdString(plugin_dir_);
+                                   ? QString::fromStdString(resolve_plugin_dir())
+                                   : QString::fromStdString(plugin_dir_);
     if (install_watcher_ == nullptr) {
         install_watcher_ = new QFutureWatcher<InstallOutcome>(this);
         QObject::connect(install_watcher_, &QFutureWatcher<InstallOutcome>::finished, this,

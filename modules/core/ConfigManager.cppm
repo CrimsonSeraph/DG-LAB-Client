@@ -1,12 +1,12 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 本分区由原 include/core/ConfigManager.h + ConfigManager_impl.hpp 迁入模块；同名头文件已删除，模块单元只在这里出现。
+// ConfigManager 分区的接口单元，只放声明；实现单元见 src/core/ConfigManager.cpp
 
 module;
 
-#include "core/DglabCoreHeaders.hpp"
 #include "core/DebugLog_macros.hpp"
+#include "core/DglabCoreHeaders.hpp"
 
 export module Dglab.Core:ConfigManager;
 
@@ -133,12 +133,12 @@ private:
 
     mutable std::unordered_map<std::string, std::vector<std::string>> split_cache_; ///< 键路径拆分缓存
 
-    std::unique_ptr<ConfigWatchState> watch_;                     ///< 文件监听状态（未开启时为空）
-    mutable std::string synced_content_;                          ///< 上次与磁盘同步的内容（变更检测：自身写盘后即等于磁盘内容）
-    mutable std::string base_content_;                            ///< 三方合并基准：最后一次从磁盘读到的内容（自身写盘不更新）
-    mutable std::string self_write_content_;                      ///< 最近一次自身写盘的内容
+    std::unique_ptr<ConfigWatchState> watch_;                       ///< 文件监听状态（未开启时为空）
+    mutable std::string synced_content_;                            ///< 上次与磁盘同步的内容（变更检测：自身写盘后即等于磁盘内容）
+    mutable std::string base_content_;                              ///< 三方合并基准：最后一次从磁盘读到的内容（自身写盘不更新）
+    mutable std::string self_write_content_;                        ///< 最近一次自身写盘的内容
     mutable std::chrono::steady_clock::time_point self_write_at_{}; ///< 最近一次自身写盘的时刻
-    mutable bool has_self_write_ = false;                         ///< 是否存在待判定的自身写盘事件
+    mutable bool has_self_write_ = false;                           ///< 是否存在待判定的自身写盘事件
 
     // 私有辅助函数
     /// @brief 拆分键路径（如 "a.b.c" -> ["a","b","c"]），使用缓存

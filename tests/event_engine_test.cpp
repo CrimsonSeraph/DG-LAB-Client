@@ -1,11 +1,9 @@
-/*
- * Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
- * SPDX-License-Identifier: GPL-3.0-only
- */
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
 
 
 #include "event/DglabEventHeaders.hpp"
-import Dglab.Event;
+
 #include "EventMath.h"
 
 #include <QString>
@@ -16,6 +14,8 @@ import Dglab.Event;
 #include <cstdlib>
 #include <string>
 #include <vector>
+
+import Dglab.Event;
 
 #define CHECK_INT(case_name, expected, actual) check_int((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_DOUBLE(case_name, expected, actual) check_double((case_name), (expected), (actual), #actual, __LINE__)
