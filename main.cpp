@@ -320,13 +320,14 @@ int main(int argc, char* argv[]) {
     notice_bridge.schedule_show();
 
     // 首次运行的一次性提示：Windows 11 默认把新建的托盘图标收进折叠区，应用无法程序化强制显示，
-    // 只能引导用户自己把它拖到常显区域；提示记录写入 app.ui.tray_hint_shown，只提示一次
-    if (tray.available() && !config.get_value<bool>("app.ui.tray_hint_shown", false)) {
+    // 只能引导用户自己把它拖到常显区域；提示记录写入 app.ui.tray_hint_shown，只提示一次。
+    // 只在图标确实不在通知区域时提示，否则这句话没有依据
+    if (tray.available() && !tray.reachable() && !config.get_value<bool>("app.ui.tray_hint_shown", false)) {
         config.set_value_with_name<bool>("app.ui.tray_hint_shown", true, "user");
         config.save_all();
         QTimer::singleShot(1500, &bridge, [&bridge]() {
             bridge.showToast(
-                QStringLiteral("托盘图标可能收在折叠区：点任务栏「^」展开后把它拖到常显区域"),
+                QStringLiteral("托盘图标收在折叠区：拖到常显区才能常驻，否则关窗即退出"),
                 AppBridge::StatusWarning);
         });
     }

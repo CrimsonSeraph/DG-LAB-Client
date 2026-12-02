@@ -11,6 +11,7 @@
 #include <QIcon>
 #include <QMenu>
 #include <QQuickWindow>
+#include <QRect>
 
 import Dglab.Core;
 
@@ -67,6 +68,23 @@ void TrayController::initialize() {
     LOG_MODULE("TrayController", "initialize", LOG_INFO,
         "托盘已就绪，菜单 " << menu_texts().size() << " 项: "
                             << menu_texts().join(QStringLiteral(" / ")).toStdString());
+    if (!reachable()) {
+        LOG_MODULE("TrayController", "initialize", LOG_WARN,
+            "托盘图标不在通知区域（Windows 11 把新图标收进折叠区，应用无法强制显示）："
+            "主窗口关闭将直接退出；把图标从折叠区拖到常显区域后才会常驻");
+    }
+}
+
+bool TrayController::reachable() const {
+    if (tray_ == nullptr || !tray_->isVisible()) {
+        return false;
+    }
+#ifdef Q_OS_WIN
+    // 图标在通知区域时 shell 给出非空矩形，被收进折叠区时给出空矩形
+    return !tray_->geometry().isEmpty();
+#else
+    return true;
+#endif
 }
 
 void TrayController::attach(QQuickWindow* main_window, QQuickWindow* mini_window) {
@@ -94,12 +112,20 @@ QStringList TrayController::menu_texts() const {
 }
 
 void TrayController::handleMainWindowClose() {
-    if (available_ && !main_window_.isNull()) {
+    // 隐藏到托盘的前提是图标真的在通知区域里：图标收在折叠区时用户够不到托盘菜单，
+    // 隐藏窗口只会留下一个看不见、也退不掉的进程，此时按关闭即退出处理
+    if (reachable() && !main_window_.isNull()) {
         main_window_->hide();
         LOG_MODULE("TrayController", "handleMainWindowClose", LOG_DEBUG, "主窗口已隐藏到托盘");
         return;
     }
-    LOG_MODULE("TrayController", "handleMainWindowClose", LOG_INFO, "托盘不可用：主窗口关闭即退出应用");
+    if (main_window_.isNull()) {
+        LOG_MODULE("TrayController", "handleMainWindowClose", LOG_WARN, "主窗口指针已失效：主窗口关闭即退出应用");
+    }
+    else {
+        LOG_MODULE("TrayController", "handleMainWindowClose", LOG_INFO,
+            "托盘图标不在通知区域（系统折叠区）：主窗口关闭即退出应用");
+    }
     quit_application();
 }
 

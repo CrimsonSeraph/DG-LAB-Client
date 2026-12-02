@@ -14,7 +14,7 @@ class QQuickWindow;
 
 // TrayController - 系统托盘常驻（QML 上下文属性 tray）
 // 职责：托盘图标与三项菜单（显示主窗口 / 显示迷你窗 / 退出）、双击图标恢复主窗口，
-//      以及主窗口关闭时的落点：托盘可用则隐藏窗口，不可用则退出应用
+//      以及主窗口关闭时的落点：图标在通知区域则隐藏窗口，否则退出应用（图标收在折叠区时用户够不到托盘菜单）
 class TrayController : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool available READ available CONSTANT)
@@ -29,11 +29,17 @@ public:
     /// @brief 绑定主窗口与迷你窗（engine.load 之后调用）
     void attach(QQuickWindow* main_window, QQuickWindow* mini_window);
 
+    /// @brief 系统托盘能力（shell 是否提供通知区域），不代表本应用图标真的显示在其中
     bool available() const { return available_; }
+
+    /// @brief 托盘图标是否真的落在通知区域里（而非被系统收进折叠区）
+    /// 判据是 shell 给出的图标矩形：图标在通知区域时非空，被收进折叠区时为空
+    bool reachable() const;
+
     /// @brief 托盘菜单项文本（启动日志与自检用）
     QStringList menu_texts() const;
 
-    /// @brief 主窗口关闭请求：托盘可用时隐藏主窗口，否则结束应用
+    /// @brief 主窗口关闭请求：托盘图标在通知区域时隐藏主窗口，否则结束应用
     Q_INVOKABLE void handleMainWindowClose();
 
 signals:
