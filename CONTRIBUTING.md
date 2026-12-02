@@ -227,3 +227,17 @@ git push origin warthunder-v0.1.0
 如果你不确定如何开始，可以在 Issue 中提问，或通过作者联系方式（见 README）询问。
 
 再次感谢你的贡献！
+
+## 模块与分区约定（C++20 模块）
+
+核心半边（Core / Event / EventModel / Module / Rule / Wave / Ble / Device / Net）使用 C++20 模块；**Ui 层保持常规头文件 + TU 形态**（原因见 `docs/architecture.md` 的分类台账）。改动时按下面约定：
+
+- **文件放哪**：接口单元 `modules/<层>/<Name>.cppm`，实现单元 `src/<层>/<Name>.cpp`，两者**必须都在** `dglab_modules` 的 `FILE_SET CXX_MODULES` 里，也**不能**再出现在普通源分组里（否则同一个 .cpp 被编两次 → `C7684`/`C7621`）。每层一个聚合单元 `modules/<层>/Dglab.<层>.cppm`，只写 `export import :<分区>;`。
+- **命名**：模块 `Dglab.<层>`（首字母大写），分区 `<Name>` 与类同名；一个类一个分区。
+- **GMF 头集合**：每层一份 `include/<层>/Dglab<层>Headers.hpp`，是**唯一来源**：模块单元、门面头、以及任何 `import` 该模块的编译单元都先 `#include` 它再 import。新增 Qt/标准库头加到这一份里，不要每个单元各抄一份。`python scripts/check_module_gmf.py` 会核对（已是构建依赖）。
+- **要 export 什么**：接口单元里的顶层 `class` / `struct` / `enum` / `namespace` / 自由函数都要 `export`（Q_OBJECT 类用 `export class`，其余可包进 `export { … }`）；漏了会报「identifier not found」这类费解错误。
+- **不要重复声明**：未迁移头里对模块类型的前置声明必须删掉——它会遮蔽 import 带来的实体（`C7756` / `use of undefined type`）。
+- **宏 / 第三方 / Qt**：宏不随模块导出（`LOG_MODULE` 等仍靠 `core/DebugLog_macros.hpp` 这类零 include 的宏头）；三方与 Qt 头只放 GMF；门面头（内含 `import`）绝不能被 GMF include。
+- **moc**：Q_OBJECT 分区用 `dglab_add_module_moc(dglab_modules modules/<层>/<Name>.cppm moc_<Name>.inc)`，实现单元末尾 `#include "moc_<Name>.inc"`。不要手工跑 moc。
+
+细节与常见错误见 `docs/build.md` 的「C++20 模块」一节。

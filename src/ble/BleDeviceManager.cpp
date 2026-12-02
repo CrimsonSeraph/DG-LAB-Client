@@ -69,19 +69,7 @@ IOutputDevice* BleDeviceManager::open_link(const QBluetoothDeviceInfo& info, con
     if (request.type == QStringLiteral("coyote")) {
         auto* coyote = new CoyoteBleDevice(this);
         watch_link(coyote, mac);
-        // 原 watch_coyote：订阅郊狼实例状态文案（内联，见接口单元的说明）
-        {
-            const QString key = LinkRegistry::normalize(mac);
-            connect(coyote, &CoyoteBleDevice::statusChanged, this, [this, coyote, key]() {
-                status_text_.insert(key, coyote->status());
-                emit linkStatusChanged(coyote);
-            });
-            connect(coyote, &QObject::destroyed, this, [this, key]() {
-                registry_.remove(key);
-                status_text_.remove(key);
-                screen_sync_.remove(key);
-            });
-        }
+        watch_coyote(coyote, mac);
         coyote->connect_device(info, request.model, request.label);
         link = coyote;
     }
@@ -89,22 +77,7 @@ IOutputDevice* BleDeviceManager::open_link(const QBluetoothDeviceInfo& info, con
         auto* opossum = new OpossumBleController(this);
         opossum->initialize();
         watch_link(opossum, mac);
-        // 原 watch_opossum：订阅负鼠实例状态文案与屏幕同步（内联，见接口单元的说明）
-        {
-            const QString key = LinkRegistry::normalize(mac);
-            connect(opossum, &OpossumBleController::statusChanged, this, [this, opossum, key]() {
-                status_text_.insert(key, opossum->status());
-                emit linkStatusChanged(opossum);
-            });
-            connect(opossum, &OpossumBleController::screenSyncChanged, this, [this, opossum, key]() {
-                screen_sync_.insert(key, opossum->screen_sync_available());
-            });
-            connect(opossum, &QObject::destroyed, this, [this, key]() {
-                registry_.remove(key);
-                status_text_.remove(key);
-                screen_sync_.remove(key);
-            });
-        }
+        watch_opossum(opossum, mac);
         opossum->connect_device(info);
         link = opossum;
     }
@@ -292,6 +265,43 @@ void BleDeviceManager::watch_link(IOutputDevice* device, const QString& mac) {
         LOG_MODULE("BleDeviceManager", "watch_link", LOG_INFO,
             "链路自行掉线，已注销:" << key.toStdString());
         close_link(key);
+    });
+}
+
+void BleDeviceManager::watch_coyote(QObject* device, const QString& mac) {
+    auto* coyote = qobject_cast<CoyoteBleDevice*>(device);
+    if (coyote == nullptr) {
+        return;
+    }
+    const QString key = LinkRegistry::normalize(mac);
+    connect(coyote, &CoyoteBleDevice::statusChanged, this, [this, coyote, key]() {
+        status_text_.insert(key, coyote->status());
+        emit linkStatusChanged(coyote);
+    });
+    connect(coyote, &QObject::destroyed, this, [this, key]() {
+        registry_.remove(key);
+        status_text_.remove(key);
+        screen_sync_.remove(key);
+    });
+}
+
+void BleDeviceManager::watch_opossum(QObject* device, const QString& mac) {
+    auto* opossum = qobject_cast<OpossumBleController*>(device);
+    if (opossum == nullptr) {
+        return;
+    }
+    const QString key = LinkRegistry::normalize(mac);
+    connect(opossum, &OpossumBleController::statusChanged, this, [this, opossum, key]() {
+        status_text_.insert(key, opossum->status());
+        emit linkStatusChanged(opossum);
+    });
+    connect(opossum, &OpossumBleController::screenSyncChanged, this, [this, opossum, key]() {
+        screen_sync_.insert(key, opossum->screen_sync_available());
+    });
+    connect(opossum, &QObject::destroyed, this, [this, key]() {
+        registry_.remove(key);
+        status_text_.remove(key);
+        screen_sync_.remove(key);
     });
 }
 

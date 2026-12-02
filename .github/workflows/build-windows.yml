@@ -118,6 +118,10 @@ jobs:
           exit 1
           }
 
+      # C++20 模块的 GMF 头集合约定检查（规则见 docs/build.md）；构建时也会作为 dglab_modules 的依赖自动执行
+      - name: Check module GMF headers
+        run: python scripts/check_module_gmf.py
+
       - name: 配置 CMake（Release，含单元测试）
         shell: pwsh
         env:

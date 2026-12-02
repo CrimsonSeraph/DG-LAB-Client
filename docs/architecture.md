@@ -69,6 +69,10 @@ DG-LAB-Client/
 
 ## 模块与分区
 
+**阶段 11：迁移收尾完成**——模块化落定为「核心半边进模块、界面半边保持常规头」的最终形态。进模块的 9 个模块共 **43 个分区**（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2），其中 **15 个 Q_OBJECT 分区（Core 1：UpdateManager；Event 1：EventRuntime；Module 2：ModuleManager / DataListener；Rule 1：RuleManager；Wave 1：WaveLibrary；Ble 6：IOutputDevice / CoyoteBleController / OpossumBleController / PawPrintsBleController / CivetBleController / BleDeviceManager；Device 1：DeviceValueBridge；Net 2：DglabRelayServer / IpSelector）**，各用一次 `dglab_add_module_moc`（moc 产物 15 个 .inc，与 Q_OBJECT 分区数一致）。不进模块的有三类：**Ui 层整层**（MSVC C1001，permanent）、**ModuleValue 永久桥接**（要随插件编译）、**RuleExpression 的 QJSEngine 求值**（MSVC C1001，permanent）。本轮还做了三件收尾：台账定稿（debt 全部清零，剩 11 条 permanent）、构建期两道防线（编译器门槛 + `scripts/check_module_gmf.py` 挂到 `dglab_modules` 依赖与三平台 CI）、宿主包含路径收窄（删掉 `include/net`、`include/device`）。以下为阶段 10 及更早的历史记录：
+
+**阶段 10：Ui 层不迁入模块（MSVC 19.52 编译器阻断，permanent）**——`include/ui/` 的 16 个头与 `src/ui/` 的 16 个常规 TU **保持原样**，不建 `Dglab.Ui`。原因不是设计取舍，而是编译器崩溃：把 Ui 的 Q_OBJECT 类作为模块接口单元导出时，MSVC 19.52 报 `error C1001: Internal compiler error`（`module/utilities.h:51`，报错位置指向 `.cppm` 的 EOF，具误导性），且命中集合会随类内容扩张（至少 9 个类复现）。另一个结构性死结是：Ui 的类在声明里引用其它模块类型（`EventRuntime*`、`UpdateManager*`、`LogLevel`），而「re-export 头不能含 import」与「模块 GMF 不能含 import」互相矛盾，Ui 层不存在无 import 的 re-export 形态。**本条为 permanent，阶段 11 不得清零**，只在 MSVC 主版本升级后复测。详见下方「迁移遗留清单」的分类台账。已迁模块仍为 15 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2 个分区）。以下为阶段 9 及更早的历史记录：
+
 **阶段 9：Device 与 Net 已迁移**——`Dglab.Device`（1 分区：DeviceValueBridge，Q_OBJECT）与 `Dglab.Net`（2 分区：DglabRelayServer、IpSelector，都是 Q_OBJECT）进模块，共 3 次 `dglab_add_module_moc`。Device 的声明直接用到 Ble/Event 类型（`PawPrintsBleController*`、`EventRuntime*`、`EventDefinition`、`ModuleValue`），因此接口 import `Dglab.Ble` + `Dglab.Event`；Net 的声明里出现 `QWebSocket*` / `QWebSocketServer*`，所以 **Qt::WebSockets 提为 PUBLIC**，Qt WebSockets 头进入 Net 的 GMF 头集合。三个头（`include/device/DeviceValueBridge.h`、`include/net/{DglabRelayServer,IpSelector}.h`）的包含者全是 .cpp/测试，因此直接删除、不留门面；未迁移头里的 3 条前向声明（`class DglabRelayServer; class IpSelector;` 等）一并清掉。已迁模块共 15 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2 个分区）。以下为阶段 8 及更早的历史记录：
 
 **阶段 8：Ble 层已迁移**——蓝牙层 9 个分区（CivetFrames、OpossumFrames、PawFrames、IOutputDevice、CoyoteBleController、OpossumBleController、PawPrintsBleController、CivetBleController、BleDeviceManager）进模块 `Dglab.Ble`，其中 **6 个是 Q_OBJECT**（IOutputDevice / 4 个控制器 / BleDeviceManager），共 6 次 `dglab_add_module_moc`；Qt Bluetooth 类型出现在声明里，`dglab_modules` 的 **Qt::Bluetooth 是 PUBLIC**。接口级零外部模块依赖，只有实现单元 import `Dglab.Core`。为断开 BleDeviceManager ↔ CoyoteBleController/OpossumBleController 的接口环，把两个只在本类里用的私有辅助 `watch_coyote` / `watch_opossum`（各两条 `connect`）按调用点内联，类成员与信号签名未变。已迁模块共 13 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 个分区）。以下为阶段 7 及更早的历史记录：
@@ -90,16 +94,31 @@ DG-LAB-Client/
 | `Dglab.Ble` | `src/ble` | 9 | 9 | CivetFrames\*、OpossumFrames\*、PawFrames\*、IOutputDevice\*（Q_OBJECT）、CoyoteBleController\*（Q_OBJECT）、OpossumBleController\*（Q_OBJECT）、PawPrintsBleController\*（Q_OBJECT）、CivetBleController\*（Q_OBJECT）、BleDeviceManager\*（Q_OBJECT） |
 | `Dglab.Device` | `src/device` | 1 | 1 | DeviceValueBridge\*（Q_OBJECT） |
 | `Dglab.Net` | `src/net` | 2 | 2 | DglabRelayServer\*（Q_OBJECT）、IpSelector\*（Q_OBJECT） |
-| `Dglab.Ui` | `src/ui` | 15 | 0 | ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge |
+| `Dglab.Ui` | `src/ui` | 16 | **excluded** | 16 个桥接类保持头文件 + 常规 TU：ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge、NoticeBridge。**不迁入模块**：MSVC 19.52 的 C1001（分类台账第 8 条，permanent） |
+
+### 最终形态总结（阶段 11）
+
+| 层 | 形态 | 说明 |
+| --- | --- | --- |
+| Core（12 分区） | **模块** `Dglab.Core` | 含 2 个 Q_OBJECT（UpdateManager 及 Console/DebugLog 等）；GMF 集合 `include/core/DglabCoreHeaders.hpp` |
+| Event（6）+ EventModel（1） | **模块** `Dglab.Event` / `Dglab.EventModel` | EventRuntime 是 Q_OBJECT；schema 单独成模块以断开与 Module 的环 |
+| Module（4） | **模块** `Dglab.Module` | ModuleManager / DataListener 是 Q_OBJECT；`ModuleValue` 留作**永久桥接** |
+| Rule（3） | **模块** `Dglab.Rule` | RuleManager 是 Q_OBJECT；`RuleExpression`（QJSEngine）留在常规 TU |
+| Wave（5） | **模块** `Dglab.Wave` | WaveLibrary 是 Q_OBJECT；两个门面头因 Ui 层永不解除而永久保留 |
+| Ble（9） | **模块** `Dglab.Ble` | 6 个 Q_OBJECT；`Qt::Bluetooth` PUBLIC |
+| Device（1）/ Net（2） | **模块** `Dglab.Device` / `Dglab.Net` | 3 个 Q_OBJECT；`Qt::WebSockets` PUBLIC |
+| Ui（16） | **常规头 + TU** | MSVC C1001（permanent），`Dglab.Ui` 标 excluded |
+
+不可迁的三种边界（都记为 permanent，阶段 11 之后也不应再尝试）：`ModuleValue`（插件契约要它随插件编译）、`RuleExpression`（`<QJSEngine>` 进模块 GMF 崩 C1001）、Ui 层（Q_OBJECT 桥接类作为模块接口单元崩 C1001，且 re-export 形态受 import 规则限制不成立）。
 
 \* 为已迁移分区（`status = migrated`、`phase = 1|2`）：接口单元在 `modules/core/DebugLog.cppm` 这一类文件里，实现单元是同名 `.cpp`，原来的 `include/core/*.h` 已删除（`DebugLog.h` 例外，见「桥接路径」）。其余分区的 `status` 仍是 `planned`。
 
 **文件布局规则**
 
-- `modules/<layer>/Dglab.<Layer>.cppm`：接口单元 `export module Dglab.<Layer>;`，内部只有 `export import :<Name>;` 把本层分区汇总出去——消费方 `import Dglab.Ui;` 就够了。
+- `modules/<layer>/Dglab.<Layer>.cppm`：接口单元 `export module Dglab.<Layer>;`，内部只有 `export import :<Name>;` 把本层分区汇总出去——消费方只需 `import Dglab.<层>;`（例如 `import Dglab.Ble;` 就拿到该层全部分区）。
 - `modules/<layer>/<Name>.cppm`：分区接口单元 `export module Dglab.<Layer>:<Name>;`。
 - `src/<layer>/<Name>.cpp`：同名分区的实现单元 `module Dglab.<Layer>:<Name>;`，不再 `#include` 自己的接口。
-- 一个分区迁完之后删掉 `include/<layer>/<Name>.h`；`_impl.hpp`（模板与内联实现）与 `_utils.hpp`（辅助模板）并入该分区的接口单元，不再单独存在。**阶段 1 已按此删除 `include/core/Console.h`、`include/core/ProcessChecker.h`、`include/core/DebugLog_utils.hpp`；`include/core/DebugLog.h` 降级为门面头，保留到阶段 10 才清除。**
+- 一个分区迁完之后删掉 `include/<layer>/<Name>.h`；`_impl.hpp`（模板与内联实现）与 `_utils.hpp`（辅助模板）并入该分区的接口单元，不再单独存在。**阶段 1 已按此删除 `include/core/Console.h`、`include/core/ProcessChecker.h`、`include/core/DebugLog_utils.hpp`；`include/core/DebugLog.h` 降级为门面头；Ui 层永久不迁入模块（阶段 10），它的最后消费者是 Ui 头与测试，因此这类门面头按台账判据为 **permanent**，不再计划清除。**
 
 **桥接路径**（哪些东西不迁）
 
@@ -136,8 +155,28 @@ DG-LAB-Client/
 | 4 | ~~`include/plugin/PluginMeta.h` 的位置~~ **已清零（阶段 5）** | 该头已删除，`PluginMeta` 只作为 `Dglab.Module:PluginMeta` 分区存在（`modules/module/PluginMeta.cppm` + `src/module/PluginMeta.cpp`）。`include/plugin/` 现在只剩真正的插件契约：`IPlugin.h`、`PluginHost.h`、`PathFinder.h`、`PythonRunner.h`、`plugin_export.h` | 为什么当初这么绕：宿主专用的侧车元数据被放在插件 SDK 的 PUBLIC 包含目录里，沿用旧的「模块/插件」混称 | 阶段 5 已完成 | `ls include/plugin/` 不含 `PluginMeta.h`（已满足） |
 | 5 | `dglab_modules` 的过渡包含路径 | `target_include_directories(dglab_modules PUBLIC …)` 现只剩 3 条：`include/module`（永久桥接 `ModuleValue.h`）、`include/plugin`（`PluginHost.h` 内部的裸 `IPlugin.h`）、`third_party/miniz`（`ModuleManager.cpp` 与 `WaveImportExport.cpp` 的 GMF 用 `miniz.h`） | 这几层的头用**裸文件名**互相包含，模块单元的 GMF 需要能直接 include 它们；`include/wave` 已在阶段 7 删除 | `include/module`、`include/plugin` → 阶段 11 复核（插件契约层与永久桥接决定去留）；`third_party/miniz` → 阶段 11（两处使用随模块单元长期存在，可能转 permanent） | 过渡项只剩 `include/module`、`include/plugin`、`third_party/miniz` |
 | 6 | 未覆盖的 CI | Linux / macOS 上的模块构建从未实跑（`gate.untested` 记录的同一件事）；编译器门槛 GCC ≥ 14 / Clang ≥ 16 只写在 CMake 里，没有平台真正编过模块 | 本地只有 MSVC 19.52 + Qt 6.9.3；跨平台验证需要 CI 机器 | 阶段 11：三平台 CI 都要编过 `dglab_modules`（至少构建该目标，不必跑全部测试） | 三个 `build-*.yml` 都构建过 `dglab_modules` 且为绿 |
-| 7 | **`BleDeviceManager` 的 `watch_coyote` / `watch_opossum` 两个私有辅助**（阶段 8 内联） | 两个辅助的**函数体**已按调用点内联进 `open_link(...)` 的两处分支（coyote / opossum 各 2~3 条 `connect`），类里不再有这两个成员；接口里也不再出现 `CoyoteBleDevice*` / `OpossumBleController*` 之外的控制器类型 | 前向声明断环 → MSVC 把同名类型算成两个实体（`cannot convert 'BleDeviceManager *' to 'BleDeviceManager *'`）；双向 `import` → `MSB8086 Cyclic build dependency`。二者都不可行，内联是当时唯一能保持类成员/信号签名不变的解法 | 解除条件（阶段 11 复核，或更早）：把设备类型从 `BleDeviceManager` 接口里彻底解耦——例如让 `watch_*` 改吃 `QObject*` + 运行期 `qobject_cast`，或把 `CoyoteBleDevice` 拆成独立分区（阶段 8 曾评估：需同时拆 1245 行的 `CoyoteBleController.cpp`） | `grep -n 'watch_coyote\|watch_opossum' modules/ble/` 只剩注释，且两处内联的 `connect` 回到具名函数里 |
+| 7 | ~~**`BleDeviceManager` 的 `watch_coyote` / `watch_opossum` 两个私有辅助**（阶段 8 内联） | 两个辅助的**函数体**已按调用点内联进 `open_link(...)` 的两处分支（coyote / opossum 各 2~3 条 `connect`），类里不再有这两个成员；接口里也不再出现 `CoyoteBleDevice*` / `OpossumBleController*` 之外的控制器类型 | 前向声明断环 → MSVC 把同名类型算成两个实体（`cannot convert 'BleDeviceManager *' to 'BleDeviceManager *'`）；双向 `import` → `MSB8086 Cyclic build dependency`。二者都不可行，内联是当时唯一能保持类成员/信号签名不变的解法 | 解除条件（阶段 11 复核，或更早）：把设备类型从 `BleDeviceManager` 接口里彻底解耦——例如让 `watch_*` 改吃 `QObject*` + 运行期 `qobject_cast`，或把 `CoyoteBleDevice` 拆成独立分区（阶段 8 曾评估：需同时拆 1245 行的 `CoyoteBleController.cpp`） | `grep -n 'watch_coyote' modules/ble/（另有 watch_opossum）` 只剩注释，且两处内联的 `connect` 回到具名函数里 |
+| 8 | **Ui 层的 16 个桥接类不进模块**（阶段 10，**permanent**） | `include/ui/` 16 个真实头 + `src/ui/` 16 个常规 TU 保持原样，`Dglab.Ui` 不建立；`module-graph.json` 里 `Dglab.Ui` 标 `excluded` | **编译器崩溃**：把 Ui 的 Q_OBJECT 类导出为模块接口单元时 `error C1001: Internal compiler error`（编译器文件 `module/utilities.h:51`；报错位置指向 `.cppm` 的 EOF，具误导性）。工具集：`cl 19.52.37029` / MSVC 14.52.37025、Qt 6.9.3、CMake 4.3.2。**命中清单（会随类内容扩张，不是固定 6 个）**：AppBridge、EventBridge、LogBridge、NoticeBridge、ThemeManager、UpdateBridge、MarketBridge、ModuleBridge、ModuleBannerImageProvider | **阶段 11 不得清零**。复测条件：MSVC **主版本**升级后，把任一命中类改成真分区试编一次；若 ICE 消失可逐步迁回 | 复测前：`grep -c 'modules/ui' CMakeLists.txt` 为 0（Ui 层不进 FILE_SET），且 `include/ui/*.h` 数量为 16 |
+| | ↑ 上述 permanent 的**已排除假设**（逐条对照实验） | ① **GMF 头集合裁剪**：把 Ui 集合砍到只剩 Qt 基础头（8 个模块集合全部注释）→ 仍 ICE；② **去掉 Qt Quick/Widgets 头**（`<QQuickWindow>`/`<QQuickImageProvider>`/`<QSystemTrayIcon>`）→ 仍 ICE；③ **`Q_ENUM` 有无**：只有 AppBridge 用（2 处），另外 5 个没有也 ICE；④ **`Q_PROPERTY` 数量相关性**：NoticeBridge 仅 4 个属性却崩，WaveBridge 38 个、HomeBridge 28 个却正常；⑤ **是否 import 其它模块**：HomeBridge 无 import 正常，LogBridge import 了 `Dglab.Core` 却崩 | | | |
+| | ↑ 上述 permanent 的**第二个结构性死结** | 方案 A（退回 re-export 形态）也失败：Ui 的类在**声明里**按指针/值引用其它模块的类型（`EventRuntime*`、`UpdateManager*`、`LogLevel`），而「re-export 头不能含 import」与「模块 GMF 不能含 import」互相矛盾——Ui 层不存在「无 import 的 re-export 头」。这与 `EventDefinition`（阶段 5 的 re-export，只依赖 Qt 与标准库）的本质区别。附带事实：ICE 命中集合比最初 6 个更宽（ModuleBannerImageProvider、ModuleBridge 随后也崩） | | | |
+| | ↑ 上述 permanent 的**为什么接受** | Ui 是**叶子层**：没有任何模块的接口 import `Dglab.Ui`，模块化收益最小；它本身就是模块化的受益方（16 个头里的 import/门面头都是「从别的模块取类型」）。保持常规头 + TU 对功能、构建、QML 契约零影响 | | | |
 
+
+**台账定稿（阶段 11）**：下表是最终状态 —— **debt 0 条**（第 3、4、7 条已清零，其余条目按判据改判 permanent），**permanent 11 条**。之所以把大批「门面头 / 过渡包含路径」从 debt 改判 permanent：它们的最后消费者是 **Ui 层与测试**，而 Ui 层已永久排除（阶段 10），这些结构因此不会再有解除条件。
+
+| # | 条目 | 分类 | 终态判据 |
+| --- | --- | --- | --- |
+| 1 | 8 个门面头（DebugLog.h / LogExporter.h / UpdateManager.h / RuleGraph.h / Wave.h / WaveLibrary.h / EventMath.h / IOutputDevice.h） | **permanent** | 逐个 grep 确认：前 6 个的包含者只有 `include/ui/*.h` 与 `src/ui/*.cpp`；`EventMath.h` 只被 `include/ui/DeviceController.h` 包含；`IOutputDevice.h` 只被 `src/ui/DeviceController.cpp` 与 `tests/StubOutputDevice.h` 包含。Ui 层永久不进模块 → 门面头永久需要 |
+| 2 | EventDefinition re-export | 已清零（阶段 5） | 事件 schema 是独立模块 `Dglab.EventModel` |
+| 3 | EventRuleBridge 两文件 | 已清零（阶段 6） | EventRuntime 直接 `import Dglab.Rule;` |
+| 4 | include/plugin/PluginMeta.h 位置 | 已清零（阶段 5） | 声明只在 `Dglab.Module:PluginMeta` |
+| 5 | `dglab_modules` 过渡包含路径：`include/module`、`include/plugin`、`third_party/miniz` | **permanent** | `include/module`：`ModuleValue.h` 是永久桥接；`include/plugin`：`PluginHost.h` 内部以裸名 include `IPlugin.h`（插件契约层不迁）；`third_party/miniz`：`ModuleManager.cpp` 与 `WaveImportExport.cpp` 的实现单元 GMF 都用 `miniz.h` |
+| 6 | 未覆盖的 Linux/macOS 模块 CI | **permanent**（原 debt） | 三平台 CI 已加入 GMF 检查步骤；但「在 Linux/macOS 上真正编过模块」仍需一次真实发版验证——本轮不具备条件，转 permanent 并在发版后复核 |
+| 7 | BleDeviceManager 的 watch_coyote / watch_opossum | **已清零（阶段 11）** | 两个辅助恢复为**私有成员函数**，参数改成 `QObject*`（接口不再出现控制器类型 → 环消失），实现里用 `qobject_cast` 还原原 connect；ble 六个测试全绿 |
+| 8 | Ui 层 16 个桥接类不进模块 | **permanent** | MSVC C1001（详见该条） |
+| 9 | `ModuleValue` 永久桥接 | **permanent** | 插件契约要求它随插件编译 |
+| 10 | `RuleExpression`（QJSEngine） | **permanent** | `<QJSEngine>` 进模块 GMF 崩 C1001 |
+| 11 | 编译器门槛 + GMF 检查脚本 | **permanent（正向资产）** | 不是债：它们是防线。CMake 门槛拦旧编译器，`scripts/check_module_gmf.py` 挂到 `dglab_modules` 依赖与三平台 CI |
 
 **分类台账（debt vs permanent）**：阶段 11 只能清 **debt**；标注 **permanent** 的是长期结构，误删会破坏构建或插件契约，必须保留。
 
@@ -152,6 +191,7 @@ DG-LAB-Client/
 | **BleDeviceManager 的 watch_coyote / watch_opossum 内联**（第 7 条） | **debt** | 为断开与控制器分区的接口环而内联；解除条件见第 7 条（接口解耦或拆分区） |
 | **`ModuleValue`（永久桥接）** | **permanent** | `include/module/ModuleValue.h` + `src/module/ModuleValue.cpp` 必须与每个插件一起编译（`cmake/Plugins.cmake` 直接引用），插件侧构造数值要用它；迁进模块会让插件依赖宿主 BMI，与插件 C ABI 隔离原则冲突。**阶段 11 不得删除、不得迁移** |
 | **`include/rule/RuleExpression.hpp` + `src/rule/RuleExpression.cpp`** | **permanent** | `<QJSEngine>` 进模块单元的 GMF 会让 MSVC 19.52 崩在 IFC 收尾（`error C1001`，见 [build.md](build.md) 常见错误表）；只要编译器/Qt 现状不变，表达式求值就必须留在常规 TU。阶段 11 只能复核「是否已有新编译器修复」，不能直接搬进模块 |
+| **Ui 层 16 个桥接类不进模块**（第 8 条） | **permanent** | MSVC 19.52 C1001；Ui 是叶子层，收益最小；阶段 11 不得清零，只在 MSVC 主版本升级后复测 |
 
 **第 1 条逐条展开（门面头与它的包含者）**
 

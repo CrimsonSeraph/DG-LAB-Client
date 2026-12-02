@@ -35,6 +35,8 @@ src/
 > event 层没有例外了：阶段 6 删除了 `EventRuleBridge`，`EventRuntime.cpp` 直接 `import Dglab.Rule;`。规则层唯一的例外是 `src/rule/RuleExpression.cpp`——`<QJSEngine>` 进模块单元 GMF 会让 MSVC 崩 `error C1001`，所以表达式求值留在常规 TU。
 >
 > `ModuleValue` 是**永久桥接**：`src/module/ModuleValue.cpp` 保持常规 TU（`cmake/Plugins.cmake` 会把它编进每个插件），不迁进模块；`src/module/` 下其余 4 个 `.cpp` 已改为模块实现单元。
+>
+> `src/ui/` 与 `include/ui/` **保持常规头文件 + TU 形态，不迁入模块**：MSVC 19.52 把 Ui 的 Q_OBJECT 桥接类导出为模块接口单元会崩 `error C1001`（命中集合随类内容扩张），退回 re-export 又受「头不能含 import / GMF 不能含 import」限制。结论见 docs/architecture.md 分类台账第 8 条（permanent，阶段 11 不得清零）
 
 ## 分层与依赖方向
 

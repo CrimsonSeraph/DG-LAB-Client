@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "phase-9-device-net",
+  "status": "phase-11-final",
   "conventions": {
     "naming": "一个层一个模块，命名 Dglab.<Layer>；接口单元在 modules/<layer>/，实现单元在 src/<layer>/",
     "interfaceUnit": "modules/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
@@ -29,20 +29,7 @@
       "Dglab.Ble:BleDeviceManager",
       "Dglab.Device:DeviceValueBridge",
       "Dglab.Net:DglabRelayServer",
-      "Dglab.Net:IpSelector",
-      "Dglab.Ui:ThemeManager",
-      "Dglab.Ui:AppBridge",
-      "Dglab.Ui:UiConnector",
-      "Dglab.Ui:TrayController",
-      "Dglab.Ui:DeviceController",
-      "Dglab.Ui:HomeBridge",
-      "Dglab.Ui:ModuleBridge",
-      "Dglab.Ui:MarketBridge",
-      "Dglab.Ui:WaveBridge",
-      "Dglab.Ui:RuleGraphBridge",
-      "Dglab.Ui:LogBridge",
-      "Dglab.Ui:EventBridge",
-      "Dglab.Ui:UpdateBridge"
+      "Dglab.Net:IpSelector"
     ],
     "verdict": "Q_OBJECT 类可以作为模块分区导出；moc 生成的元对象代码并入同名分区的实现单元。信号槽、qobject_cast、Q_PROPERTY/NOTIFY、Q_INVOKABLE 跨模块边界均实测正常。",
     "recipe": {
@@ -75,7 +62,8 @@
       "DLL 形态（SHARED）的模块库",
       "GCC / Clang 交叉验证（当前 CI 的 Linux 构建尚未跑过模块）",
       "QML 类型注册（QML_ELEMENT）——本仓库目前不用，仅 setContextProperty"
-    ]
+    ],
+    "note": "阶段 10 起 Dglab.Ui 标 excluded（MSVC C1001），其 13 个原本列入闸门的分区已从 affectedPartitions 移除"
   },
   "bridges": [
     {
@@ -130,7 +118,7 @@
         "include/core/DglabCoreHeaders.hpp",
         "include/core/DebugLog_macros.hpp"
       ],
-      "policy": "门面头 = #include \"DglabCoreHeaders.hpp\" + import Dglab.Core; + #include \"DebugLog_macros.hpp\"；未迁移的头/源文件因此不用改。绝不能被模块的 GMF include（GMF 内禁止 import），GMF 头集合必须写在 import 之前。阶段 10 清除"
+      "policy": "门面头 = #include \"DglabCoreHeaders.hpp\" + import Dglab.Core; + #include \"DebugLog_macros.hpp\"；未迁移的头/源文件因此不用改。绝不能被模块的 GMF include（GMF 内禁止 import），GMF 头集合必须写在 import 之前。阶段 10 起永久保留（permanent：最后消费者是永久不迁的 Ui 层与测试）"
     }
   ],
   "modules": [
@@ -214,7 +202,7 @@
           "qobject": false,
           "status": "migrated",
           "phase": 1,
-          "note": "include/core/DebugLog.h 降级为门面头（#include + import Dglab.Core + LOG_MODULE 宏），阶段 10 清除"
+          "note": "include/core/DebugLog.h 降级为门面头（#include + import Dglab.Core + LOG_MODULE 宏），阶段 10 起永久保留（permanent：最后消费者是永久不迁的 Ui 层与测试）"
         },
         {
           "name": "DebugLogUtils",
@@ -236,7 +224,7 @@
           "qobject": false,
           "status": "migrated",
           "phase": 2,
-          "note": "LogExporter.h 降级为门面头（未迁移的 include/ui/LogBridge.h 仍 include 它），阶段 10 清除"
+          "note": "LogExporter.h 降级为门面头（未迁移的 include/ui/LogBridge.h 仍 include 它），阶段 10 起永久保留（permanent：最后消费者是永久不迁的 Ui 层与测试）"
         },
         {
           "name": "ProcessChecker",
@@ -714,155 +702,144 @@
       "partitions": [
         {
           "name": "ThemeManager",
-          "interface": "modules/ui/ThemeManager.cppm",
-          "implementation": "src/ui/ThemeManager.cpp",
           "legacy": [
             "include/ui/ThemeManager.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/ThemeManager.h + src/ui/ThemeManager.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "AppBridge",
-          "interface": "modules/ui/AppBridge.cppm",
-          "implementation": "src/ui/AppBridge.cpp",
           "legacy": [
             "include/ui/AppBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/AppBridge.h + src/ui/AppBridge.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "UiConnector",
-          "interface": "modules/ui/UiConnector.cppm",
-          "implementation": "src/ui/UiConnector.cpp",
           "legacy": [
             "include/ui/UiConnector.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/UiConnector.h + src/ui/UiConnector.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "TrayController",
-          "interface": "modules/ui/TrayController.cppm",
-          "implementation": "src/ui/TrayController.cpp",
           "legacy": [
             "include/ui/TrayController.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/TrayController.h + src/ui/TrayController.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "DeviceController",
-          "interface": "modules/ui/DeviceController.cppm",
-          "implementation": "src/ui/DeviceController.cpp",
           "legacy": [
             "include/ui/DeviceController.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/DeviceController.h + src/ui/DeviceController.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "HomeBridge",
-          "interface": "modules/ui/HomeBridge.cppm",
-          "implementation": "src/ui/HomeBridge.cpp",
           "legacy": [
             "include/ui/HomeBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/HomeBridge.h + src/ui/HomeBridge.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "ModuleBridge",
-          "interface": "modules/ui/ModuleBridge.cppm",
-          "implementation": "src/ui/ModuleBridge.cpp",
           "legacy": [
             "include/ui/ModuleBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/ModuleBridge.h + src/ui/ModuleBridge.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "MarketBridge",
-          "interface": "modules/ui/MarketBridge.cppm",
-          "implementation": "src/ui/MarketBridge.cpp",
           "legacy": [
             "include/ui/MarketBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/MarketBridge.h + src/ui/MarketBridge.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "ModuleBannerImageProvider",
-          "interface": "modules/ui/ModuleBannerImageProvider.cppm",
-          "implementation": "src/ui/ModuleBannerImageProvider.cpp",
           "legacy": [
             "include/ui/ModuleBannerImageProvider.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/ModuleBannerImageProvider.h + src/ui/ModuleBannerImageProvider.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "WaveBridge",
-          "interface": "modules/ui/WaveBridge.cppm",
-          "implementation": "src/ui/WaveBridge.cpp",
           "legacy": [
             "include/ui/WaveBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/WaveBridge.h + src/ui/WaveBridge.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "QrImageProvider",
-          "interface": "modules/ui/QrImageProvider.cppm",
-          "implementation": "src/ui/QrImageProvider.cpp",
           "legacy": [
             "include/ui/QrImageProvider.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/QrImageProvider.h + src/ui/QrImageProvider.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "RuleGraphBridge",
-          "interface": "modules/ui/RuleGraphBridge.cppm",
-          "implementation": "src/ui/RuleGraphBridge.cpp",
           "legacy": [
             "include/ui/RuleGraphBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/RuleGraphBridge.h + src/ui/RuleGraphBridge.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "LogBridge",
-          "interface": "modules/ui/LogBridge.cppm",
-          "implementation": "src/ui/LogBridge.cpp",
           "legacy": [
             "include/ui/LogBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/LogBridge.h + src/ui/LogBridge.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "EventBridge",
-          "interface": "modules/ui/EventBridge.cppm",
-          "implementation": "src/ui/EventBridge.cpp",
           "legacy": [
             "include/ui/EventBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/EventBridge.h + src/ui/EventBridge.cpp（MSVC C1001，见台账第 8 条）"
         },
         {
           "name": "UpdateBridge",
-          "interface": "modules/ui/UpdateBridge.cppm",
-          "implementation": "src/ui/UpdateBridge.cpp",
           "legacy": [
             "include/ui/UpdateBridge.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "excluded",
+          "note": "阶段 10 不迁入模块：保持 include/ui/UpdateBridge.h + src/ui/UpdateBridge.cpp（MSVC C1001，见台账第 8 条）"
         }
-      ]
+      ],
+      "excluded": true,
+      "exclusionReason": "MSVC ICE (error C1001, module/utilities.h:51) when exporting these Q_OBJECT classes from a module interface unit",
+      "retestWhen": "MSVC 主版本升级",
+      "note": "阶段 10 决定不迁：16 个桥接类保持头文件 + 常规 TU。命中清单（会随类内容扩张）：AppBridge/EventBridge/LogBridge/NoticeBridge/ThemeManager/UpdateBridge/MarketBridge/ModuleBridge/ModuleBannerImageProvider；另有结构性死结：Ui 类声明引用其它模块类型（EventRuntime*/UpdateManager*/LogLevel），re-export 头不能含 import 而 GMF 也不能含 import。详见 docs/architecture.md 分类台账第 8 条（permanent，阶段 11 不得清零）"
     }
   ],
   "edges": [
@@ -922,7 +899,7 @@
     "edges 由 include/<layer>/*.h 与 include/<layer>/*.hpp 的 #include 指令机械派生（映射到层、去掉同层自环与 include/plugin），每边给出最多 3 条「文件 -> 文件」证据；.cpp 侧的层间依赖在阶段 1 补齐",
     "qobject 字段由 grep Q_OBJECT 在对应 legacy 头文件上判定",
     "dglab_modules 静态库已在阶段 1 建立：FILE_SET CXX_MODULES 承载 Dglab.Core 的 4 个分区（Console / ProcessChecker / DebugLog / DebugLogUtils），宿主与 11 个单元测试目标都链接它",
-    "门面头（#include 里写 import）是本仓库对未迁移头的临时桥接，阶段 10 清除",
+    "门面头（#include 里写 import）是本仓库对未迁移头的临时桥接，阶段 10 起永久保留（permanent：最后消费者是永久不迁的 Ui 层与测试）",
     "MSVC 约束二：接口单元里的 thread_local 会被实例化进每个 import 方 TU，而 MSVC 不拉入 __tlregdtor，链接期 LNK2001；带线程局部状态的辅助函数改到实现单元定义",
     "硬规则（MSVC）：任何 import Dglab.Core 的编译单元（含 Dglab.Core 自己的实现单元、含其它模块的单元）都必须先 include 该模块的 GMF 头集合 include/core/DglabCoreHeaders.hpp 再 import，否则同一头在 import 之后被文本包含会报 QTextStream / QCborTag / std::_Stop_callback_base 之类重定义",
     "GMF 头集合只有一份（include/core/DglabCoreHeaders.hpp），新增分区要用的头加到这一份，不要另抄；LOG_MODULE 只在 include/core/DebugLog_macros.hpp 定义一次，模块单元在 GMF 里 include 它、禁止手工展开宏体",
@@ -937,6 +914,8 @@
     "阶段 6：Rule 层 3 个分区迁入 Dglab.Rule（Rule / RuleGraph / RuleManager，RuleManager 为 Q_OBJECT）。接口级依赖只有 Dglab.Rule → Dglab.Core（std::shared_ptr<ConfigManager>），Dglab.Rule → Dglab.Module 只出现在实现单元；EventRuleBridge 两文件删除，EventRuntime.cpp 直接 import Dglab.Rule；dglab_modules 过渡包含路径删掉 include/rule。新发现：<QJSEngine> 进模块单元 GMF 会让 MSVC 19.52 在 IFC 收尾崩 error C1001，规则表达式求值抽到常规 TU src/rule/RuleExpression.cpp",
     "阶段 7：Wave 层 5 个分区迁入 Dglab.Wave（Wave / TagCatalog / TagRule / WaveImportExport / WaveLibrary，WaveLibrary 为 Q_OBJECT）。接口级零外部模块依赖，只有实现单元 WaveLibrary.cpp import Dglab.Core；miniz 只在 WaveImportExport.cpp 的 GMF。include/wave 只剩 GMF 头集合 + 两个门面头（Wave.h / WaveLibrary.h），TagCatalog/TagRule/WaveImportExport 三个头删除。dglab_modules 过渡包含路径删掉 include/wave。迁移遗留清单新增分类台账：ModuleValue 与 RuleExpression 标 permanent（阶段 11 不得清）",
     "阶段 8：Ble 层 9 个分区迁入 Dglab.Ble，其中 6 个 Q_OBJECT（IOutputDevice/Coyote/Opossum/PawPrints/Civet/BleDeviceManager），6 次 dglab_add_module_moc；Qt Bluetooth 出现在声明里，dglab_modules 的 Qt::Bluetooth 提为 PUBLIC，另新增 PRIVATE Qt::Gui（CoyoteBleController.cpp 用 QGuiApplication）。接口级零外部模块依赖。为断环把 BleDeviceManager 的两个私有 connect 辅助按调用点内联（类成员与信号签名未变），并把 Coyote/PawPrints/Civet 的 import 从 BleDeviceManager 接口移到实现单元。三个 Frames 分区是纯头（无实现单元），IOutputDevice 新增了一个只承载元对象的实现单元。include/ble 只剩 GMF 头集合 + IOutputDevice.h 门面",
-    "阶段 9：Device（DeviceValueBridge）与 Net（DglabRelayServer / IpSelector）3 个 Q_OBJECT 分区迁入 Dglab.Device / Dglab.Net，3 次 dglab_add_module_moc。Device 接口 import Dglab.Ble + Dglab.Event（声明里有 PawPrintsBleController* / EventRuntime* / EventDefinition / ModuleValue）；Net 的声明里有 QWebSocket*/QWebSocketServer*，Qt WebSockets 头进入 Net 的 GMF 头集合且 dglab_modules 的 Qt::WebSockets 提为 PUBLIC。三个旧头的包含者全是 .cpp/测试 → 直接删除，未留门面；并清掉未迁移头里的 3 条前向声明。迁移台账新增第 7 条 debt（阶段 8 内联的两个 watch_* 私有辅助）"
+    "阶段 9：Device（DeviceValueBridge）与 Net（DglabRelayServer / IpSelector）3 个 Q_OBJECT 分区迁入 Dglab.Device / Dglab.Net，3 次 dglab_add_module_moc。Device 接口 import Dglab.Ble + Dglab.Event（声明里有 PawPrintsBleController* / EventRuntime* / EventDefinition / ModuleValue）；Net 的声明里有 QWebSocket*/QWebSocketServer*，Qt WebSockets 头进入 Net 的 GMF 头集合且 dglab_modules 的 Qt::WebSockets 提为 PUBLIC。三个旧头的包含者全是 .cpp/测试 → 直接删除，未留门面；并清掉未迁移头里的 3 条前向声明。迁移台账新增第 7 条 debt（阶段 8 内联的两个 watch_* 私有辅助）",
+    "阶段 10：Ui 层不迁入模块（P1 裁决）。两次尝试均失败——① 直接做真分区：至少 9 个 Q_OBJECT 类在其接口单元里触发 MSVC 19.52 error C1001（module/utilities.h:51，位置指向 .cppm EOF），且命中集合随类内容扩张；② 方案 A 退回 re-export 也失败：Ui 类声明引用其它模块类型（EventRuntime*/UpdateManager*/LogLevel），而「re-export 头不能含 import」与「GMF 不能含 import」互相矛盾。结论记为 permanent，Dglab.Ui 标 excluded，阶段 11 不得清零，只在 MSVC 主版本升级后复测。功能/构建/QML 契约零影响",
+    "阶段 11：迁移收尾。最终形态 = 9 个模块 43 个分区（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2），15 个 Q_OBJECT 分区、15 个 moc .inc（一一对应）；Ui 层 16 个类永久留在模块外（excluded, MSVC C1001），ModuleValue 为永久桥接，RuleExpression 因 QJSEngine 留在常规 TU。收紧两处：① CMake 增加编译器门槛（GCC>=14 / Clang>=16 / MSVC>=19.4，含 AppleClang 口径）；② 新增 scripts/check_module_gmf.py 并挂到 dglab_modules 依赖与三平台 CI。台账定稿：debt 0 条、permanent 11 条（8 个门面头 + 3 条过渡包含路径改判 permanent，因为最后消费者是永久排除的 Ui 层与测试；未覆盖的 Linux/macOS 模块构建转 permanent；BleDeviceManager watch_* 已清零）"
   ]
 }

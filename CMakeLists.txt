@@ -3,6 +3,40 @@ cmake_minimum_required(VERSION 3.28)
 # project() 的 VERSION 只接受字面量；版本号在下方从配置读取后注入
 project(DG-LAB-Client LANGUAGES CXX)
 
+# ---------------------------------------------------------------------------
+# C++20 模块的编译器门槛（详见 docs/build.md 的「C++20 模块」一节）
+# 模块分区、IFC 与 moc -i 的接线都要求：GCC >= 14 / Clang(含 AppleClang) >= 16 / MSVC >= 19.4。
+# 低于门槛时这里的报错比后面一堆看不懂的模块诊断更容易定位。
+# ---------------------------------------------------------------------------
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	set(_dglab_mod_min 14)
+	set(_dglab_mod_min_desc "GCC 14")
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+	# AppleClang 有自己的版本口径（与上游 LLVM 版本号不同）
+	set(_dglab_mod_min 16)
+	set(_dglab_mod_min_desc "Clang/AppleClang 16")
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+	set(_dglab_mod_min 19)
+	set(_dglab_mod_min_desc "MSVC 19.4 (cl 19.40)")
+else()
+	message(WARNING "未识别的编译器 ${CMAKE_CXX_COMPILER_ID}：跳过 C++20 模块门槛检查，若模块构建失败请先确认编译器版本")
+	set(_dglab_mod_min 0)
+endif()
+if(_dglab_mod_min GREATER 0)
+	if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS _dglab_mod_min)
+		message(FATAL_ERROR
+			"C++20 模块需要 ${_dglab_mod_min_desc} 或更高，当前是 ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}。\n"
+			"见 docs/build.md 的「C++20 模块」一节（含各平台工具链版本与安装方式）。")
+	endif()
+	if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+		# MSVC 的工具集版本要单独看：19.4 门槛对应 _MSC_VER >= 1940，实测 14.52 工具集（cl 19.52）可用
+		if(MSVC_TOOLSET_VERSION AND MSVC_TOOLSET_VERSION LESS 144)
+			message(FATAL_ERROR
+				"C++20 模块需要 MSVC 工具集 14.4x 及以上，当前工具集 ${MSVC_TOOLSET_VERSION}（cl ${CMAKE_CXX_COMPILER_VERSION}）。参考 docs/build.md。")
+		endif()
+	endif()
+	message(STATUS "C++20 模块编译器门槛通过：${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}（要求 >= ${_dglab_mod_min_desc}）")
+endif()
 # 版本号单一来源
 # config/main.json 的 app.version 是唯一来源：运行期由 AppConfig 读取该字段，
 # 构建期由 CMake 读同一个字段并生成 AppVersion.h，源码与 README 内不再写死版本号
@@ -718,9 +752,9 @@ target_include_directories(${PROJECT_NAME}
 		${CMAKE_CURRENT_SOURCE_DIR}/include/event
 		${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 		${CMAKE_CURRENT_SOURCE_DIR}/include/wave
-		${CMAKE_CURRENT_SOURCE_DIR}/include/net
 		${CMAKE_CURRENT_SOURCE_DIR}/include/ble
-		${CMAKE_CURRENT_SOURCE_DIR}/include/device
+		# include/net 与 include/device 已删除：阶段 11 审计确认没有任何源/头以裸文件名依赖它们，
+		# 头集合一律写成 "net/DglabNetHeaders.hpp" / "device/DglabDeviceHeaders.hpp" 的路径限定形式
 		${CMAKE_CURRENT_SOURCE_DIR}/include/ui
 		# 第三方库（QR 码生成）
 		${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
@@ -867,6 +901,17 @@ dglab_add_module_moc(dglab_modules modules/ble/BleDeviceManager.cppm moc_BleDevi
 dglab_add_module_moc(dglab_modules modules/device/DeviceValueBridge.cppm moc_DeviceValueBridge.inc)
 dglab_add_module_moc(dglab_modules modules/net/DglabRelayServer.cppm moc_DglabRelayServer.inc)
 dglab_add_module_moc(dglab_modules modules/net/IpSelector.cppm moc_IpSelector.inc)
+
+# GMF 头集合约定检查（scripts/check_module_gmf.py）：构建 dglab_modules 前先跑，
+# 违规会以非 0 退出并打印「哪个单元缺哪个头集合 / 哪个门面头混进了 GMF」。
+# 规则说明见 docs/build.md 的「GMF 头集合规则」。
+add_custom_target(dglab_check_module_gmf
+	COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_module_gmf.py
+	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+	COMMENT "检查模块单元的 GMF 头集合约定"
+	VERBATIM
+)
+add_dependencies(dglab_modules dglab_check_module_gmf)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)

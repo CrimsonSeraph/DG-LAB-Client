@@ -11,9 +11,8 @@ export module Dglab.Ble:BleDeviceManager;
 
 // 分区单元对其它分区没有隐式可见性，用到的要显式 import
 import :IOutputDevice;
-// 接口只点名 OpossumBleController（watch_opossum 的参数）；Coyote/PawPrints/Civet 在声明里只以
-// QObject* 出现，改由实现单元 import —— 否则与 CoyoteBleController（它要 import 本分区）成环。
-import :OpossumBleController;
+// 接口里不再出现任何控制器类型（watch_* 的参数是 QObject*，实现单元再 qobject_cast 还原），
+// 因此不会与「控制器分区 import 本分区」成环。
 
 // 原头里的前向声明（CoyoteBleDevice / OpossumBleController）已删：它们由兄弟分区的 import 提供
 
@@ -378,9 +377,15 @@ private:
     /// @param mac 设备 MAC
     void watch_link(IOutputDevice* device, const QString& mac);
 
-    // 原 watch_coyote / watch_opossum 两个私有辅助已按调用点内联：
-    // 它们的参数类型来自 CoyoteBleController / OpossumBleController 分区，而那两个分区要 import 本分区，
-    // 保留声明会在接口层成环（MSB8086 Cyclic build dependency）。内联后行为完全不变（只是两条 connect）。
+    /// @brief 订阅郊狼实例的状态文案信号
+    /// @param device 郊狼实例（CoyoteBleDevice，按 QObject 传入以避免接口依赖控制器分区）
+    /// @param mac 设备 MAC
+    void watch_coyote(QObject* device, const QString& mac);
+
+    /// @brief 订阅负鼠实例的状态文案与屏幕同步信号
+    /// @param device 负鼠实例（OpossumBleController，按 QObject 传入）
+    /// @param mac 设备 MAC
+    void watch_opossum(QObject* device, const QString& mac);
 
     /// @brief 订阅输入设备实例的状态变化（掉线时注销并销毁该 MAC 的实例）
     /// @param mac 设备 MAC

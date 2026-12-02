@@ -63,3 +63,5 @@
 - X：[@CrimSeraph_QwQ](https://x.com/CrimSeraph_QwQ)
 - 项目主页：<https://github.com/CrimsonSeraph/DG-LAB-Client>
 - 遇到问题请先看 [docs/faq.md](docs/faq.md)，仍未解决再提 [Issue](https://github.com/CrimsonSeraph/DG-LAB-Client/issues)。
+
+核心层（Core / Event / Module / Rule / Wave / Ble / Device / Net）已使用 C++20 模块组织，Ui 层保持常规头文件 + TU 形态（原因见 [docs/architecture.md](docs/architecture.md) 的迁移台账）。

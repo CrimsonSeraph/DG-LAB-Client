@@ -13,7 +13,7 @@
 | `device/` | 设备数值桥 | 已迁到模块 `Dglab.Device`：只剩 GMF 头集合 `DglabDeviceHeaders.hpp`（原 `DeviceValueBridge.h` 已删除） |
 | `net/` | 网络 | 已迁到模块 `Dglab.Net`：只剩 GMF 头集合 `DglabNetHeaders.hpp`（`DglabRelayServer/IpSelector` 头已删除） |
 | `plugin/` | 插件接口 | `IPlugin`、`PluginHost`、`PathFinder`、`PythonRunner`、`plugin_export.h`（宿主专用的 `PluginMeta.h` 已随 Module 层迁移删除，声明只在 `Dglab.Module:PluginMeta`） |
-| `ui/` | 界面层 | 桥接对象、`ThemeManager`、`QrImageProvider`、`UiConnector` |
+| `ui/` | 界面层 | **保持常规头文件形态**（16 个桥接类，不迁入模块）：MSVC 19.52 把 Q_OBJECT 桥接类导出为模块接口单元会崩 C1001，见 docs/architecture.md 分类台账第 8 条 |
 
 > 说明：`include/` 下除分类子目录外不再存放散落文件（仅保留本说明文件）。
 

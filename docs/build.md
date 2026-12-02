@@ -21,7 +21,7 @@
 
 ## C++20 模块
 
-源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 9：Core / Event / EventModel / Module / Rule / Wave / Ble / Device / Net 九个模块已迁移**（Core 12 个分区、Event 6 个、EventModel 1 个、Module 4 个、Rule 3 个、Wave 5 个、Ble 9 个、Device 1 个、Net 2 个；其中有 12 个 Q_OBJECT 分区，最后一个非 Q_OBJECT 的 Ui 层留到阶段 10）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，其它层尚未开始；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
+源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 11：迁移收尾完成**（9 个模块、43 个分区、15 个 Q_OBJECT 分区；Ui 层与两处工具链边界永久留在模块外）（Core 12 个分区、Event 6 个、EventModel 1 个、Module 4 个、Rule 3 个、Wave 5 个、Ble 9 个、Device 1 个、Net 2 个，合计 43 个，其中 15 个是 Q_OBJECT 分区；Ui 层 16 个类永久留在模块外）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，九层的模块化已定稿（Ui 层与两处工具链边界永久留在模块外）；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
 
 - **模块扫描开关**: `CMakeLists.txt` 里 `set(CMAKE_CXX_SCAN_FOR_MODULES ON)`。打开后构建系统为每个模块单元先编出 **IFC**（Interface File Content，编译器侧的二进制接口单元），引用方再拿 IFC 而不是头文件编译；这正是 CMake 抬到 >= 3.28、编译器抬到 GCC >= 14 / Clang(AppleClang) >= 16 / MSVC >= 19.4 的原因。尚无 `.cppm` 时开关不改变任何产物。
 - **Qt / 第三方 / 系统头放在 global module fragment**: 它们都不是模块单元，一律写在 `.cppm` 的 `module;` global module fragment 里 `#include`，本仓库不提供 `import Qt6.Core` 或 `import std`。
@@ -117,28 +117,18 @@ ctest -C Release --output-on-failure --test-dir build
 
 ### 新增一个带 moc 的分区（Q_OBJECT 类）
 
-Q_OBJECT 类进模块的接线已经在 `cmake/Modules.cmake` 里封成函数，新增一个分区照下面五步走（`UpdateManager`、`EventRuntime` 是两个已落地的样板）：
+Q_OBJECT 类进模块的接线已经在 `cmake/Modules.cmake` 里封成函数，新增一个分区照下面五步走（`UpdateManager`、`EventRuntime`、`ModuleManager`、`DataListener`、`RuleManager`、`WaveLibrary`、Ble 层 6 个都是已落地的样板）：
 
-1. **接口单元** `modules/<layer>/<Name>.cppm`：`module;` → GMF（只 include `"core/DglabCoreHeaders.hpp"`）→ `export module Dglab.<Layer>:<Name>;` → `export class <Name> : public QObject { Q_OBJECT ... };`。**只放声明**，信号/槽/`Q_PROPERTY` 原样保留。
-2. **实现单元** `src/<layer>/<Name>.cpp`：`module;` → GMF（`"core/DglabCoreHeaders.hpp"`、用到 `LOG_MODULE` 时再加 `"core/DebugLog_macros.hpp"`、moc 需要的 `<QObject> <QtCore/qmetatype.h> <QtCore/qtmochelpers.h> <QtCore/qxptype_traits.h> <memory>`、以及该单元自己用到的 Qt/标准库头）→ `module Dglab.<Layer>:<Name>;` → `import :<Name>;`（+ 用到的其它分区）→ 成员定义 → **文件末尾 `#include "moc_<Name>.inc"`**。
-3. **CMake**：两个文件都写进 `dglab_modules` 的 `FILE_SET CXX_MODULES`（接口与实现同一个文件集），并紧跟着调用接线函数：
-   ```cmake
-   dglab_add_module_moc(dglab_modules modules/core/<Name>.cppm moc_<Name>.inc)
-   ```
-   函数内部 `Qt6::moc -i <接口单元> -o <构建目录>/<inc>` + 建 `<目标>_moc_<名>` 自定义目标并挂依赖 + 把构建目录加进 `PUBLIC` 包含路径；它还会对接口单元设 `SKIP_AUTOMOC`（否则目标级 `CMAKE_AUTOMOC` 见到 `Q_OBJECT` 会要求该文件 include `<Name>.moc`，直接 `AutoMoc error`）。
-4. **GMF 头集合**：`include/core/DglabCoreHeaders.hpp` 是 `Dglab.Core` 的 GMF 头集合唯一来源。签名里出现的 Qt 类型（例如 `QNetworkAccessManager`）要加进这一份，并确认 `dglab_modules` 链接了对应 Qt 模块（本仓库因此把 `Qt::Network` 提成 `PUBLIC`，`Qt::Concurrent` 只在实现单元用、保持 `PRIVATE`）。
-5. **门面头**：原 `include/<layer>/<Name>.h` 若仍被未迁移的头/源包含，降级为门面头（`#pragma once` → `#include "DglabCoreHeaders.hpp"` → `import Dglab.Core;`）；只被 `.cpp` 包含则删除并改成 `import Dglab.Core;`。注意 **未迁移的头文件里不能再留 `class <Name>;` 前置声明**——它会遮蔽 import 带来的定义，报 `use of undefined type`（`include/ui/UpdateBridge.h` 就是这么改的）。
+1. **接口单元** `modules/<layer>/<Name>.cppm`：`module;` → GMF（只 include 本模块的 `include/<layer>/Dglab<Layer>Headers.hpp`）→ `export module Dglab.<Layer>:<Name>;` → `export class <Name> : public QObject { … };`（信号/槽/`Q_PROPERTY` 原样保留）。**不要**在 `.cppm` 里写 `Q_DECLARE_METATYPE`、`<QJSEngine>` 这类会让 MSVC 崩的头（见下方错误表）。
+2. **实现单元** `src/<layer>/<Name>.cpp`：`module;` → GMF（本模块头集合、`core/DglabCoreHeaders.hpp`、用到 `LOG_MODULE` 时加 `core/DebugLog_macros.hpp`、moc 需要的四个 Qt 头 + `<memory>`）→ `module Dglab.<Layer>:<Name>;` → `import :<Name>;`（+ 用到的其它分区/模块）→ 成员定义 → **文件末尾 `#include "moc_<Name>.inc"`**。
+3. **CMake**：两个文件写进 `dglab_modules` 的 `FILE_SET CXX_MODULES`，然后 `dglab_add_module_moc(dglab_modules modules/<layer>/<Name>.cppm moc_<Name>.inc)`。函数内部跑 `Qt6::moc -i`、建依赖目标、把构建目录推进包含路径、对接口单元设 `SKIP_AUTOMOC`。
+4. **GMF 头集合**：`include/<layer>/Dglab<Layer>Headers.hpp` 是该模块的唯一来源。签名里出现的 Qt 类型要加进这一份，并把对应 Qt 模块提到 `dglab_modules` 的 **PUBLIC** 链接（当类型出现在声明里）或 PRIVATE（只在实现单元用）。检查脚本会核对这条规则。
+5. **门面头**：原 `include/<layer>/<Name>.h` 若仍被未迁移的头/源包含，降级为门面头（`#include` 集合 → `import Dglab.<Layer>;`）；只被 `.cpp` 包含则删除并改成 import。**未迁移头里不要保留同名前置声明**（会遮蔽模块实体）。
 
-**常见错误对照**
+**GMF 头集合规则**（`scripts/check_module_gmf.py` 会自动核对）：① 每个模块单元都必须 include 自己模块的 `Dglab<Layer>Headers.hpp`（传递包含也算）；② 单元里 `import Dglab.X;` 就必须能到达 `DglabXHeaders.hpp`；③ 门面头（含 import 的头）绝不能出现在任何模块单元的 GMF 里。用法：`python scripts/check_module_gmf.py`（非 0 退出即违规，逐条打印文件与缺失的头）。它已是 `dglab_modules` 的构建依赖，三平台 CI 也各有一步显式执行。
 
-| 报错 | 成因 | 处理 |
-| --- | --- | --- |
-| `error C7620` | 实现单元（`module X:Y;` 的 `.cpp`）留在普通源列表里，被当成常规 TU 编译 | 接口单元与实现单元都写进同一个 `FILE_SET CXX_MODULES` |
-| `error C2653` / `'X': is not a class or namespace name` | 实现单元忘了 `import :<Name>;`（分区对接口分区没有隐式可见性） | 在 `module` 声明之后显式 `import :<Name>;` |
-| `error C2953` / `C2572`（头文件归属冲突） | moc 生成的 `.inc` 里 `#include` 的头没有先出现在 GMF 里，于是被“贴”到模块上 | GMF 先 include `<QObject> <QtCore/qmetatype.h> <QtCore/qtmochelpers.h> <QtCore/qxptype_traits.h> <memory>` |
-| `AutoMoc error: contains a "Q_OBJECT" macro, but does not include "X.moc"` | 目标级 `CMAKE_AUTOMOC` 扫到了接口单元 | `dglab_add_module_moc` 已对接口单元设 `SKIP_AUTOMOC`；手工接线时自行设置 |
-| `error C7684`（IFC 解析歧义）/ `C7621`（找不到分区） | 同一个 `.cpp` 既在 FILE_SET 里、又留在普通源分组里，被编两次 | 从 `CORE_*/UI_*` 等源码分组里删掉该 `.cpp`（`UpdateManager.cpp` 曾因此报错） |
-| `error C1001`（Internal compiler error，落在 `module/utilities.h`，位置指向实现单元 EOF） | GMF 里 include 了**模块不友好**的 Qt 头：实测 `<QJSEngine>`（Qt QML）会让 MSVC 19.52 在 IFC 收尾阶段崩溃；同理 `Q_DECLARE_METATYPE` 也会崩 `CL.exe` | 把用到该头的代码抽到**常规 TU**（普通头声明 + 常规 `.cpp` 实现），模块单元只调用普通函数——样板见 `include/rule/RuleExpression.hpp` + `src/rule/RuleExpression.cpp` |
+**两条不可迁边界**（详见 architecture.md 的分类台账）：`ModuleValue` 要随插件编译（永久桥接，保持普通头 + 常规 TU）；`RuleExpression`（`<QJSEngine>`）与整个 Ui 层会触发 MSVC `C1001`，因此留在模块外。
+
 ## 插件（可选构建）
 
 插件（`plugins/` 下的动态库）与应用是两条独立的构建线：每个插件自带 `plugins/<插件>/CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS` 控制是否随应用一起构建，**默认 OFF**。OFF 时根本不进 `plugins/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的目录与安装包里没有 `module/`——插件版本由 [distribution.md](distribution.md) 的插件线单独发布。
