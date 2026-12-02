@@ -69,9 +69,9 @@ DG-LAB-Client/
 
 ## 模块与分区
 
-**阶段 11：迁移收尾完成**——模块化落定为「核心半边进模块、界面半边保持常规头」的最终形态。进模块的 9 个模块共 **43 个分区**（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2），其中 **15 个 Q_OBJECT 分区（Core 1：UpdateManager；Event 1：EventRuntime；Module 2：ModuleManager / DataListener；Rule 1：RuleManager；Wave 1：WaveLibrary；Ble 6：IOutputDevice / CoyoteBleController / OpossumBleController / PawPrintsBleController / CivetBleController / BleDeviceManager；Device 1：DeviceValueBridge；Net 2：DglabRelayServer / IpSelector）**，各用一次 `dglab_add_module_moc`（moc 产物 15 个 .inc，与 Q_OBJECT 分区数一致）。不进模块的有三类：**Ui 层整层**（MSVC C1001，permanent）、**ModuleValue 永久桥接**（要随插件编译）、**RuleExpression 的 QJSEngine 求值**（MSVC C1001，permanent）。本轮还做了三件收尾：台账定稿（debt 全部清零，剩 11 条 permanent）、构建期两道防线（编译器门槛 + `scripts/check_module_gmf.py` 挂到 `dglab_modules` 依赖与三平台 CI）、宿主包含路径收窄（删掉 `include/net`、`include/device`）。以下为阶段 10 及更早的历史记录：
+**阶段 11：迁移收尾完成**——模块化落定为「核心半边进模块、界面半边保持常规头」的最终形态。进模块的 9 个模块共 **42 个分区**（Core 12 / Event 5 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2），其中 **15 个 Q_OBJECT 分区（Core 1：UpdateManager；Event 1：EventRuntime；Module 2：ModuleManager / DataListener；Rule 1：RuleManager；Wave 1：WaveLibrary；Ble 6：IOutputDevice / CoyoteBleController / OpossumBleController / PawPrintsBleController / CivetBleController / BleDeviceManager；Device 1：DeviceValueBridge；Net 2：DglabRelayServer / IpSelector）**，各用一次 `dglab_add_module_moc`（moc 产物 15 个 .inc，与 Q_OBJECT 分区数一致）。不进模块的有三类：**Ui 层整层**（MSVC C1001，permanent）、**ModuleValue 永久桥接**（要随插件编译）、**RuleExpression 的 QJSEngine 求值**（MSVC C1001，permanent）。本轮还做了三件收尾：台账定稿（debt 全部清零，剩 11 条 permanent）、构建期两道防线（编译器门槛 + `scripts/check_module_gmf.py` 挂到 `dglab_modules` 依赖与三平台 CI）、宿主包含路径收窄（删掉 `include/net`、`include/device`）。以下为阶段 10 及更早的历史记录：
 
-**阶段 10：Ui 层不迁入模块（MSVC 19.52 编译器阻断，permanent）**——`include/ui/` 的 16 个头与 `src/ui/` 的 16 个常规 TU **保持原样**，不建 `Dglab.Ui`。原因不是设计取舍，而是编译器崩溃：把 Ui 的 Q_OBJECT 类作为模块接口单元导出时，MSVC 19.52 报 `error C1001: Internal compiler error`（`module/utilities.h:51`，报错位置指向 `.cppm` 的 EOF，具误导性），且命中集合会随类内容扩张（至少 9 个类复现）。另一个结构性死结是：Ui 的类在声明里引用其它模块类型（`EventRuntime*`、`UpdateManager*`、`LogLevel`），而「re-export 头不能含 import」与「模块 GMF 不能含 import」互相矛盾，Ui 层不存在无 import 的 re-export 形态。**本条为 permanent，阶段 11 不得清零**，只在 MSVC 主版本升级后复测。详见下方「迁移遗留清单」的分类台账。已迁模块仍为 15 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2 个分区）。以下为阶段 9 及更早的历史记录：
+**阶段 10：Ui 层不迁入模块（MSVC 19.52 编译器阻断，permanent）**——`include/ui/` 的 16 个头与 `src/ui/` 的 16 个常规 TU **保持原样**，不建 `Dglab.Ui`。原因不是设计取舍，而是编译器崩溃：把 Ui 的 Q_OBJECT 类作为模块接口单元导出时，MSVC 19.52 报 `error C1001: Internal compiler error`（`module/utilities.h:51`，报错位置指向 `.cppm` 的 EOF，具误导性），且命中集合会随类内容扩张（至少 9 个类复现）。另一个结构性死结是：Ui 的类在声明里引用其它模块类型（`EventRuntime*`、`UpdateManager*`、`LogLevel`），而「re-export 头不能含 import」与「模块 GMF 不能含 import」互相矛盾，Ui 层不存在无 import 的 re-export 形态。**本条为 permanent，阶段 11 不得清零**，只在 MSVC 主版本升级后复测。详见下方「迁移遗留清单」的分类台账。已迁模块仍为 9 个（Core 12 / Event 5 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2 个分区）。以下为阶段 9 及更早的历史记录：
 
 **阶段 9：Device 与 Net 已迁移**——`Dglab.Device`（1 分区：DeviceValueBridge，Q_OBJECT）与 `Dglab.Net`（2 分区：DglabRelayServer、IpSelector，都是 Q_OBJECT）进模块，共 3 次 `dglab_add_module_moc`。Device 的声明直接用到 Ble/Event 类型（`PawPrintsBleController*`、`EventRuntime*`、`EventDefinition`、`ModuleValue`），因此接口 import `Dglab.Ble` + `Dglab.Event`；Net 的声明里出现 `QWebSocket*` / `QWebSocketServer*`，所以 **Qt::WebSockets 提为 PUBLIC**，Qt WebSockets 头进入 Net 的 GMF 头集合。三个头（`include/device/DeviceValueBridge.h`、`include/net/{DglabRelayServer,IpSelector}.h`）的包含者全是 .cpp/测试，因此直接删除、不留门面；未迁移头里的 3 条前向声明（`class DglabRelayServer; class IpSelector;` 等）一并清掉。已迁模块共 15 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2 个分区）。以下为阶段 8 及更早的历史记录：
 
@@ -129,7 +129,7 @@ DG-LAB-Client/
 - **~~规则层取数桥~~（已在阶段 6 清零）**：EventRuntime 现在作为实现单元直接 `import Dglab.Rule;`；原 `EventRuleBridge` 两文件已删除。另外规则表达式求值（`<QJSEngine>`）单独留在常规 TU `src/rule/RuleExpression.cpp`——它进模块单元的 GMF 会让 MSVC 19.52 崩在 IFC 收尾（`error C1001`）。
 - **宏只有一处定义**：`include/core/DebugLog_macros.hpp` 只放 `LOG_MODULE(...)`、不含任何 include，因此模块实现单元可以在 GMF 里 include 它（GMF 允许 `#include`，宏在模块 purview 里依然可见），门面头也只是 include 它。**不要在模块单元里手工展开宏体**——那会让日志判定出现第二份真相。
 - **宏不随模块导出，但要能在模块单元里用**：宏仍靠 `#include` 取得——`LOG_MODULE(...)` 走 `include/core/DebugLog_macros.hpp`（模块实现单元在 GMF 里 include 它），`BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 走 `AppConfig_utils.hpp`（该头因此保留）。
-- **moc / Q_OBJECT 已通过闸门**（`gate.status = passed`，实测 Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2）：Q_OBJECT 类可以作为分区导出，一个分区一对单元——`<Name>.cppm` 只放声明，`<Name>.cpp` 放成员定义并在末尾 `#include "moc_<Name>.inc"`（`moc -i` 的原始输出）。实现单元必须在 `module` 声明后显式 `import :<Name>;`，GMF 里必须先 include `<QObject>`、`<QtCore/qmetatype.h>`、`<QtCore/qtmochelpers.h>`、`<QtCore/qxptype_traits.h>`、`<memory>`，接口单元与实现单元都要写进同一个 `FILE_SET CXX_MODULES`。硬规则见 `module-graph.json` 的 `gate.rules`，尚未覆盖的形态见 `gate.untested`。落地封装是 `cmake/Modules.cmake` 的 `dglab_add_module_moc(<目标> <接口单元> <生成的 .inc>)`：它跑 `Qt6::moc -i`、建依赖目标、把构建目录推进包含路径，并对接口单元设 `SKIP_AUTOMOC`（否则目标级 `CMAKE_AUTOMOC` 会报 `AutoMoc error`）。首个使用者是 `Dglab.Core:UpdateManager`。新增步骤见 [build.md](build.md) 的「新增一个带 moc 的分区」。
+- **moc / Q_OBJECT 已通过闸门**（`gate.status = passed`，实测 Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2）：Q_OBJECT 类可以作为分区导出，一个分区一对单元——`<Name>.cppm` 只放声明，`<Name>.cpp` 放成员定义并在末尾 `#include "moc_<Name>.inc"`（`moc -i` 的原始输出）。实现单元必须在 `module` 声明后显式 `import :<Name>;`，GMF 里必须先 include `<QObject>`、`<QtCore/qmetatype.h>`、`<QtCore/qtmochelpers.h>`、`<QtCore/qxptype_traits.h>`、`<memory>`，接口单元与实现单元都要写进同一个 `FILE_SET CXX_MODULES`。硬规则与失败模式见 [build.md](build.md) 的「常见错误（C++20 模块）」与「新增一个带 moc 的分区」；不可迁的边界见下方「迁移遗留清单」。落地封装是 `cmake/Modules.cmake` 的 `dglab_add_module_moc(<目标> <接口单元> <生成的 .inc>)`：它跑 `Qt6::moc -i`、建依赖目标、把构建目录推进包含路径，并对接口单元设 `SKIP_AUTOMOC`（否则目标级 `CMAKE_AUTOMOC` 会报 `AutoMoc error`）。首个使用者是 `Dglab.Core:UpdateManager`。新增步骤见 [build.md](build.md) 的「新增一个带 moc 的分区」。
 - **第三方不动**：nlohmann/json、miniz、qrcodegen 仍按现有 include / 静态库方式使用，Qt 头同理，全部写在 `.cppm` 的 global module fragment 里。
 
 **阶段 1 实测到的四条 MSVC 约束**（Qt 6.9.3 + MSVC 19.52 + CMake 4.3.2，均为踩到后修正过）：
@@ -139,7 +139,7 @@ DG-LAB-Client/
 3. **模块实现单元里拿不到宏**：宏不随模块导出，`LOG_MODULE` 要在 GMF 里 `#include "core/DebugLog_macros.hpp"` 才拿得到（`Console.cpp` 即此用法）；手工展开宏体会让日志判定逻辑出现第二份真相。
 4. **`<windows.h>` 只进实现单元的 GMF**（`Console.cpp`、`DebugLog.cpp`）：实现单元不产出 BMI，宏与类型不外溢；接口单元只用 `#ifdef _WIN32` 保持同一套条件成员声明，`<iostream>` 同理。
 
-模块清单、分区到现有头文件的对应、层间依赖边与桥接清单都落在 [module-graph.json](module-graph.json)：`modules[]` 给模块与分区（含 `legacy`、`qobject`、`status`），`edges[]` 由 `include/<layer>/*.h`、`include/<layer>/*.hpp` 的 `#include "..."` 机械派生（只覆盖头文件可见的层间依赖，`.cpp` 侧的依赖在阶段 1 补齐），`bridges[]` 给上面的桥接条目。构建侧的门槛与开关见 [build.md](build.md) 的「C++20 模块」。
+模块与分区清单、模块间依赖边落在 [module-graph.json](module-graph.json)，它只做速查：`modules[]` 给模块名与分区名单，`edges[]` 给模块间依赖（仅实现级依赖标 `kind: impl`），另有 `excluded` / `permanent` / `knownIssues` 三个短块。桥接清单、判据与历史细节见本节正文与下方「迁移遗留清单」。构建侧的门槛与开关见 [build.md](build.md) 的「C++20 模块」。
 
 ### 迁移遗留清单（阶段性债）
 
@@ -334,5 +334,5 @@ DG-LAB-Client/
 - [build.md](build.md)：构建、测试、环境事实与验收清单
 - [faq.md](faq.md)：常见问题
 - [screenshots.md](screenshots.md)：截图清单
-- [module-graph.json](module-graph.json)：模块与分区清单、层间依赖边与桥接清单（阶段 0 骨架）
+- [module-graph.json](module-graph.json)：模块与分区清单、模块间依赖边（速查）
 - [../include/README.md](../include/README.md)、[../src/README.md](../src/README.md)、[../src/ui/README.md](../src/ui/README.md)：分层与界面控件契约

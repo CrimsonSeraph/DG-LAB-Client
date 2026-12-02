@@ -21,13 +21,13 @@
 
 ## C++20 模块
 
-源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 11：迁移收尾完成**（9 个模块、43 个分区、15 个 Q_OBJECT 分区；Ui 层与两处工具链边界永久留在模块外）（Core 12 个分区、Event 6 个、EventModel 1 个、Module 4 个、Rule 3 个、Wave 5 个、Ble 9 个、Device 1 个、Net 2 个，合计 43 个，其中 15 个是 Q_OBJECT 分区；Ui 层 16 个类永久留在模块外）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，九层的模块化已定稿（Ui 层与两处工具链边界永久留在模块外）；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
+源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 11：迁移收尾完成**（9 个模块、42 个分区、15 个 Q_OBJECT 分区；Ui 层与两处工具链边界永久留在模块外）（Core 12 个分区、Event 5 个、EventModel 1 个、Module 4 个、Rule 3 个、Wave 5 个、Ble 9 个、Device 1 个、Net 2 个，合计 43 个，其中 15 个是 Q_OBJECT 分区；Ui 层 16 个类永久留在模块外）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，九层的模块化已定稿（Ui 层与两处工具链边界永久留在模块外）；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
 
 - **模块扫描开关**: `CMakeLists.txt` 里 `set(CMAKE_CXX_SCAN_FOR_MODULES ON)`。打开后构建系统为每个模块单元先编出 **IFC**（Interface File Content，编译器侧的二进制接口单元），引用方再拿 IFC 而不是头文件编译；这正是 CMake 抬到 >= 3.28、编译器抬到 GCC >= 14 / Clang(AppleClang) >= 16 / MSVC >= 19.4 的原因。尚无 `.cppm` 时开关不改变任何产物。
 - **Qt / 第三方 / 系统头放在 global module fragment**: 它们都不是模块单元，一律写在 `.cppm` 的 `module;` global module fragment 里 `#include`，本仓库不提供 `import Qt6.Core` 或 `import std`。
 - **导出接口暴露外部类型时要自己 include**: 导出声明里出现 Qt 或 nlohmann 类型时，消费方需自行 `#include` 同版本头文件——模块只导出自己声明的实体，不替第三方向外传递声明；头文件版本与宿主不一致是 ODR 事故，不是编译错误。本仓库把这条落成了机制：`include/core/DglabCoreHeaders.hpp` 就是 `Dglab.Core` 的 GMF 头集合（含 `<nlohmann/json.hpp>`），任何 import `Dglab.Core` 的编译单元按硬规则先 include 它再 import，于是 `ConfigManager::update(const nlohmann::json&)`、`DefaultConfigs::get_default_config()` 这类签名里的 nlohmann 类型天然用的是同一份头文件。
 - **宏不随模块导出**: `#define` 没有模块语义，`LOG_MODULE()`、`BEGIN_FIELD_MAP()` 这类宏仍要靠 `#include` 桥接头取得，对应头文件在迁移后保留（清单见 `module-graph.json` 的 `bridges`）。
-- **Q_OBJECT 类的写法**: moc 不认模块，元对象代码由构建期 `Qt6::moc -i <Name>.cppm` 生成 `.inc`，再并入同名分区的实现单元。三条硬性要求（实测 Qt 6.9.3 + MSVC 19.52）：接口单元与实现单元都要进 `FILE_SET CXX_MODULES`（漏了实现单元会 `error C7620`）；实现单元显式 `import :<Name>;`（漏了会 `error C2653`）；GMF 先 include moc 需要的四个 Qt 头与 `<memory>`（漏了会 `error C2953/C2572` 头文件归属冲突）。另外不要在 `.cppm` 里写 `Q_DECLARE_METATYPE`——MSVC 19.52 会让 `CL.exe` 以 `0xC0000005` 崩溃。完整配方见 `module-graph.json` 的 `gate.recipe` / `gate.rules`，落地封装见 `cmake/Modules.cmake` 的 `dglab_add_module_moc()` 与下方「新增一个带 moc 的分区」。
+- **Q_OBJECT 类的写法**: moc 不认模块，元对象代码由构建期 `Qt6::moc -i <Name>.cppm` 生成 `.inc`，再并入同名分区的实现单元。三条硬性要求（实测 Qt 6.9.3 + MSVC 19.52）：接口单元与实现单元都要进 `FILE_SET CXX_MODULES`（漏了实现单元会 `error C7620`）；实现单元显式 `import :<Name>;`（漏了会 `error C2653`）；GMF 先 include moc 需要的四个 Qt 头与 `<memory>`（漏了会 `error C2953/C2572` 头文件归属冲突）。另外不要在 `.cppm` 里写 `Q_DECLARE_METATYPE`——MSVC 19.52 会让 `CL.exe` 以 `0xC0000005` 崩溃。完整配方见下方「新增一个带 moc 的分区」与 [architecture.md 的「迁移遗留清单」](architecture.md#迁移遗留清单阶段性债)，落地封装见 `cmake/Modules.cmake` 的 `dglab_add_module_moc()` 与下方「新增一个带 moc 的分区」。
 
 ## Python 包依赖
 

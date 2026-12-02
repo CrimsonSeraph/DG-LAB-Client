@@ -1,921 +1,209 @@
 {
-  "schemaVersion": 1,
-  "status": "phase-11-final",
-  "conventions": {
-    "naming": "一个层一个模块，命名 Dglab.<Layer>；接口单元在 modules/<layer>/，实现单元在 src/<layer>/",
-    "interfaceUnit": "modules/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
-    "partitionInterface": "modules/<layer>/<Name>.cppm —— export module Dglab.<Layer>:<Name>;",
-    "partitionImplementation": "src/<layer>/<Name>.cpp 与分区同名，写成 module Dglab.<Layer>:<Name>;",
-    "legacyHeaderPolicy": "分区迁完后删除 include/<layer>/<Name>.h；_impl.hpp（模板与内联实现）与 _utils.hpp（辅助模板）并入该分区的接口单元，不单独保留",
-    "globalModuleFragment": "Qt、第三方与系统头一律写在 .cppm 的 module; global module fragment 里 #include；导出接口暴露 Qt / nlohmann 类型时消费方自行 include 同版本头文件；#define 不随模块导出"
-  },
-  "gate": {
-    "id": "moc-qobject",
-    "status": "passed",
-    "question": "Q_OBJECT 类能否作为模块单元（分区接口 .cppm）编译并由 moc 处理，还是必须留在头文件里交给 AUTOMOC？",
-    "fallback": "不能进模块时：含 Q_OBJECT 的分区保留 include/<layer>/<Name>.h 交给 AUTOMOC，模块侧只包非 QObject 实体，该类不进 .cppm",
-    "affectedPartitions": [
-      "Dglab.Core:UpdateManager",
-      "Dglab.Event:EventRuntime",
-      "Dglab.Module:ModuleManager",
-      "Dglab.Module:DataListener",
-      "Dglab.Rule:RuleManager",
-      "Dglab.Wave:WaveLibrary",
-      "Dglab.Ble:IOutputDevice",
-      "Dglab.Ble:CoyoteBleController",
-      "Dglab.Ble:OpossumBleController",
-      "Dglab.Ble:PawPrintsBleController",
-      "Dglab.Ble:CivetBleController",
-      "Dglab.Ble:BleDeviceManager",
-      "Dglab.Device:DeviceValueBridge",
-      "Dglab.Net:DglabRelayServer",
-      "Dglab.Net:IpSelector"
-    ],
-    "verdict": "Q_OBJECT 类可以作为模块分区导出；moc 生成的元对象代码并入同名分区的实现单元。信号槽、qobject_cast、Q_PROPERTY/NOTIFY、Q_INVOKABLE 跨模块边界均实测正常。",
-    "recipe": {
-      "interfaceUnit": "export module Dglab.<Layer>:<Name>; —— 只放类声明；GMF 里 #include <QObject> 与本类签名用到的类型头",
-      "implementationUnit": "module Dglab.<Layer>:<Name>; —— 成员定义 + #include \"moc_<Name>.inc\"；GMF 必须包含 <QObject> <QtCore/qmetatype.h> <QtCore/qtmochelpers.h> <QtCore/qxptype_traits.h> <memory> 与签名类型头",
-      "explicitImport": "分区实现单元必须在 module 声明后显式 import :<Name>;（分区单元没有对接口分区的隐式可见性）",
-      "cmake": "add_custom_command(OUTPUT moc_<Name>.inc COMMAND Qt6::moc -i <interface>.cppm -o <inc>) + add_custom_target + add_dependencies(库 <target>) + target_include_directories(库 PUBLIC ${CMAKE_CURRENT_BINARY_DIR})；接口单元与实现单元都必须写进同一个 FILE_SET CXX_MODULES",
-      "fileSetRule": "模块单元（接口与实现）全部进 FILE_SET CXX_MODULES；实现单元留在普通源列表会 error C7620（CMake 只给文件集接线模块依赖元数据）"
-    },
-    "rules": [
-      "一分区 = 一对单元：<Name>.cppm（export module Dglab.<Layer>:<Name>;，只放声明）+ <Name>.cpp（module Dglab.<Layer>:<Name>;，定义 + moc .inc），两者都在同一个 FILE_SET CXX_MODULES 里",
-      "分区实现单元必须显式 import :<Name>;；主实现单元写 import Dglab.<Layer>; 等效，统一写显式 import 最省心",
-      "挂 moc .inc 的单元，GMF 必须含 <QObject>、<QtCore/qmetatype.h>、<QtCore/qtmochelpers.h>、<QtCore/qxptype_traits.h>、<memory>，否则重现 C2953/C2572 归属冲突",
-      "moc 用 Qt6::moc -i <接口>.cppm 生成 .inc，原始输出直接用，不需要裁剪",
-      "信号签名里出现其他分区的自定义类型时，挂 moc 的实现单元也要 import 那个分区",
-      "禁止在 .cppm 接口单元里写 Q_DECLARE_METATYPE：MSVC 19.52 会让 CL.exe 以 0xC0000005 崩溃（export 它则报 C7760）；需要时放实现单元，或干脆省略（Qt 6 按名字自动注册信号参数类型）"
-    ],
-    "verifiedOn": {
-      "qt": "6.9.3 msvc2022_64",
-      "msvc": "19.52.37029 (tools 14.52.37025)",
-      "cmake": "4.3.2",
-      "generator": "Visual Studio 18 2026"
-    },
-    "evidence": [
-      "C:/Users/LTYY/AppData/Local/Temp/dglab-moc-spike/REPORT.md",
-      "C:/Users/LTYY/AppData/Local/Temp/dglab-spike2/REPORT.md",
-      "e4_v2raw / p1 / p2 / p3 / p4e / p5 均由调度方独立复跑通过"
-    ],
-    "untested": [
-      "DLL 形态（SHARED）的模块库",
-      "GCC / Clang 交叉验证（当前 CI 的 Linux 构建尚未跑过模块）",
-      "QML 类型注册（QML_ELEMENT）——本仓库目前不用，仅 setContextProperty"
-    ],
-    "note": "阶段 10 起 Dglab.Ui 标 excluded（MSVC C1001），其 13 个原本列入闸门的分区已从 affectedPartitions 移除"
-  },
-  "bridges": [
-    {
-      "id": "plugin-c-abi",
-      "kind": "c-abi",
-      "paths": [
-        "include/plugin/plugin_export.h",
-        "include/plugin/IPlugin.h",
-        "include/plugin/PluginHost.h"
-      ],
-      "policy": "永久保留为头文件：插件由第三方独立编译，宿主与插件之间的二进制接口不随模块化改动"
-    },
-    {
-      "id": "macro-logging",
-      "kind": "macro",
-      "paths": [
-        "include/core/DebugLog.h"
-      ],
-      "macros": [
-        "LOG_MODULE"
-      ],
-      "policy": "宏没有模块语义，只作 global module fragment 桥接：模块单元与消费方都 #include 该头取宏，不导出"
-    },
-    {
-      "id": "macro-field-map",
-      "kind": "macro",
-      "paths": [
-        "include/core/AppConfig_utils.hpp"
-      ],
-      "macros": [
-        "BEGIN_FIELD_MAP",
-        "FIELD",
-        "END_FIELD_MAP"
-      ],
-      "policy": "字段映射宏只作 global module fragment 桥接，头文件保留；宏不导出，消费方自行 #include"
-    },
-    {
-      "id": "third-party",
-      "kind": "third-party",
-      "paths": [
-        "third_party/nlohmann",
-        "third_party/miniz",
-        "third_party/qrcodegen"
-      ],
-      "policy": "第三方不动：nlohmann/json 与 qrcodegen 仍按头文件 include、miniz 仍以静态库链接，全部只出现在 global module fragment 中"
-    },
-    {
-      "id": "facade-header",
-      "kind": "facade-header",
-      "paths": [
-        "include/core/DebugLog.h",
-        "include/core/DglabCoreHeaders.hpp",
-        "include/core/DebugLog_macros.hpp"
-      ],
-      "policy": "门面头 = #include \"DglabCoreHeaders.hpp\" + import Dglab.Core; + #include \"DebugLog_macros.hpp\"；未迁移的头/源文件因此不用改。绝不能被模块的 GMF include（GMF 内禁止 import），GMF 头集合必须写在 import 之前。阶段 10 起永久保留（permanent：最后消费者是永久不迁的 Ui 层与测试）"
-    }
-  ],
+  "schemaVersion": 2,
+  "about": "模块依赖速查：只回答「有哪些模块 / 每个模块含哪些分区 / 模块之间怎么依赖」。分层规则、桥接判据与迁移台账见 docs/architecture.md；环检查用 scripts/check_module_cycles.py。",
+  "layout": "接口单元 modules/<layer>/<Name>.cppm；聚合单元 modules/<layer>/Dglab.<Layer>.cppm 只做 export import；实现单元 src/<layer>/<Name>.cpp；GMF 头集合 include/<layer>/Dglab<Layer>Headers.hpp",
   "modules": [
-    {
-      "name": "Dglab.Core",
-      "layer": "core",
-      "interfaceUnit": "modules/core/Dglab.Core.cppm",
-      "dependsOn": [],
-      "partitions": [
-        {
-          "name": "AppConfig",
-          "interface": "modules/core/AppConfig.cppm",
-          "implementation": "src/core/AppConfig.cpp",
-          "legacy": [],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 2
-        },
-        {
-          "name": "AppConfigUtils",
-          "interface": "modules/core/AppConfigUtils.cppm",
-          "implementation": null,
-          "legacy": [],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 2,
-          "note": "纯模板/内联设施（ConfigValue / ConfigObject / FieldMap / ConfigBuilder …），没有实现单元"
-        },
-        {
-          "name": "ConfigManager",
-          "interface": "modules/core/ConfigManager.cppm",
-          "implementation": "src/core/ConfigManager.cpp",
-          "legacy": [],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 2
-        },
-        {
-          "name": "MultiConfigManager",
-          "interface": "modules/core/MultiConfigManager.cppm",
-          "implementation": "src/core/MultiConfigManager.cpp",
-          "legacy": [],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 2
-        },
-        {
-          "name": "ConfigStructs",
-          "interface": "modules/core/ConfigStructs.cppm",
-          "implementation": "src/core/ConfigStructs.cpp",
-          "legacy": [],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 2
-        },
-        {
-          "name": "DefaultConfigs",
-          "interface": "modules/core/DefaultConfigs.cppm",
-          "implementation": "src/core/DefaultConfigs.cpp",
-          "legacy": [],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 2
-        },
-        {
-          "name": "Console",
-          "interface": "modules/core/Console.cppm",
-          "implementation": "src/core/Console.cpp",
-          "legacy": [],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 1
-        },
-        {
-          "name": "DebugLog",
-          "interface": "modules/core/DebugLog.cppm",
-          "implementation": "src/core/DebugLog.cpp",
-          "legacy": [
-            "include/core/DebugLog.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 1,
-          "note": "include/core/DebugLog.h 降级为门面头（#include + import Dglab.Core + LOG_MODULE 宏），阶段 10 起永久保留（permanent：最后消费者是永久不迁的 Ui 层与测试）"
-        },
-        {
-          "name": "DebugLogUtils",
-          "interface": "modules/core/DebugLogUtils.cppm",
-          "implementation": "src/core/DebugLogUtils.cpp",
-          "legacy": [],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 1,
-          "note": "json_value_to_string / remove_newline 为 inline，should_log_once 的去重表（thread_local）放实现单元，规避 MSVC __tlregdtor 链接错误"
-        },
-        {
-          "name": "LogExporter",
-          "interface": "modules/core/LogExporter.cppm",
-          "implementation": "src/core/LogExporter.cpp",
-          "legacy": [
-            "include/core/LogExporter.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 2,
-          "note": "LogExporter.h 降级为门面头（未迁移的 include/ui/LogBridge.h 仍 include 它），阶段 10 起永久保留（permanent：最后消费者是永久不迁的 Ui 层与测试）"
-        },
-        {
-          "name": "ProcessChecker",
-          "interface": "modules/core/ProcessChecker.cppm",
-          "implementation": "src/core/ProcessChecker.cpp",
-          "legacy": [],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 1
-        },
-        {
-          "name": "UpdateManager",
-          "interface": "modules/core/UpdateManager.cppm",
-          "implementation": "src/core/UpdateManager.cpp",
-          "legacy": [
-            "include/core/UpdateManager.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 3,
-          "note": "首个 Q_OBJECT 分区：接口单元只放声明（含 Q_OBJECT/信号/槽/Q_PROPERTY），元对象由构建期 moc -i 生成 moc_UpdateManager.inc，由实现单元末尾 #include；include/core/UpdateManager.h 降级为门面头"
-        }
-      ]
-    },
-    {
-      "name": "Dglab.EventModel",
-      "layer": "event",
-      "dir": "modules/eventmodel",
-      "partitions": [
-        {
-          "name": "EventDefinition",
-          "interface": "modules/eventmodel/EventDefinition.cppm",
-          "implementation": "src/event/EventDefinition.cpp",
-          "legacy": [
-            "include/event/EventDefinition.h"
-          ],
-          "status": "migrated",
-          "phase": 5,
-          "note": "事件 schema 独立成模块：Dglab.Module:PluginMeta 与 Dglab.Event 的分区都只依赖它，从而断开 Module 与 Event 的代码环；原 include/event/EventDefinition.h 已删除"
-        }
-      ]
-    },
-    {
-      "name": "Dglab.Event",
-      "layer": "event",
-      "interfaceUnit": "modules/event/Dglab.Event.cppm",
-      "dependsOn": [],
-      "partitions": [
-        {
-          "name": "EventMapping",
-          "interface": "modules/event/EventMapping.cppm",
-          "implementation": "src/event/EventMapping.cpp",
-          "legacy": [
-            "include/event/EventMapping.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "note": "原头文件已删除（包含者均为 .cpp，已改为 import Dglab.Event）",
-          "phase": 4
-        },
-        {
-          "name": "EventConflict",
-          "interface": "modules/event/EventConflict.cppm",
-          "implementation": "src/event/EventConflict.cpp",
-          "legacy": [
-            "include/event/EventConflict.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "note": "原头文件已删除（包含者均为 .cpp，已改为 import Dglab.Event）",
-          "phase": 4
-        },
-        {
-          "name": "EventEngine",
-          "interface": "modules/event/EventEngine.cppm",
-          "implementation": "src/event/EventEngine.cpp",
-          "legacy": [
-            "include/event/EventEngine.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "note": "原头文件已删除（包含者均为 .cpp，已改为 import Dglab.Event）",
-          "phase": 4
-        },
-        {
-          "name": "EventMath",
-          "interface": "modules/event/EventMath.cppm",
-          "implementation": "src/event/EventMath.cpp",
-          "legacy": [
-            "include/event/EventMath.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "note": "include/event/EventMath.h 保留为门面头（未迁移的 include/ui/DeviceController.h 仍在用）",
-          "phase": 4
-        },
-        {
-          "name": "EventRuntime",
-          "interface": "modules/event/EventRuntime.cppm",
-          "implementation": "src/event/EventRuntime.cpp",
-          "legacy": [
-            "include/event/EventRuntime.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_EventRuntime.inc，实现单元末尾 include；规则层取数经 include/event/EventRuleBridge.hpp 的常规 TU 桥",
-          "phase": 4
-        }
-      ],
-      "note": "事件 schema 由 Dglab.EventModel 提供：主单元里是 export import Dglab.EventModel;（向后兼容）"
-    },
-    {
-      "name": "Dglab.Module",
-      "layer": "module",
-      "interfaceUnit": "modules/module/Dglab.Module.cppm",
-      "dependsOn": [
-        "Dglab.Event"
-      ],
-      "partitions": [
-        {
-          "name": "ModuleValue",
-          "interface": "modules/module/ModuleValue.cppm",
-          "implementation": "src/module/ModuleValue.cpp",
-          "legacy": [
-            "include/module/ModuleValue.h"
-          ],
-          "qobject": false,
-          "status": "permanentBridge",
-          "permanentBridge": true,
-          "note": "永久桥接：普通头 include/module/ModuleValue.h + 常规 TU src/module/ModuleValue.cpp，后者被 cmake/Plugins.cmake 编进每个插件；不进 FILE_SET、不迁进模块"
-        },
-        {
-          "name": "Module",
-          "interface": "modules/module/Module.cppm",
-          "implementation": "src/module/Module.cpp",
-          "legacy": [
-            "include/module/Module.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 5,
-          "note": "普通头 + 常规 TU 迁入模块分区"
-        },
-        {
-          "name": "ModuleManager",
-          "interface": "modules/module/ModuleManager.cppm",
-          "implementation": "src/module/ModuleManager.cpp",
-          "legacy": [
-            "include/module/ModuleManager.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 5,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_ModuleManager.inc，实现单元末尾 include"
-        },
-        {
-          "name": "DataListener",
-          "interface": "modules/module/DataListener.cppm",
-          "implementation": "src/module/DataListener.cpp",
-          "legacy": [
-            "include/module/DataListener.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 5,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_DataListener.inc，实现单元末尾 include"
-        },
-        {
-          "name": "PluginMeta",
-          "interface": "modules/module/PluginMeta.cppm",
-          "implementation": "src/module/PluginMeta.cpp",
-          "legacy": [
-            "include/plugin/PluginMeta.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "note": "import Dglab.EventModel 取事件 schema；头文件从 include/plugin/ 迁出（插件契约目录不再放宿主专用头）",
-          "phase": 5
-        }
-      ]
-    },
-    {
-      "name": "Dglab.Rule",
-      "layer": "rule",
-      "interfaceUnit": "modules/rule/Dglab.Rule.cppm",
-      "dependsOn": [],
-      "partitions": [
-        {
-          "name": "Rule",
-          "interface": "modules/rule/Rule.cppm",
-          "implementation": "src/rule/Rule.cpp",
-          "legacy": [
-            "include/rule/Rule.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 6,
-          "note": "原头文件已删除（包含者均为 .cpp/已迁移单元）"
-        },
-        {
-          "name": "RuleGraph",
-          "interface": "modules/rule/RuleGraph.cppm",
-          "implementation": "src/rule/RuleGraph.cpp",
-          "legacy": [
-            "include/rule/RuleGraph.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 6,
-          "note": "include/rule/RuleGraph.h 保留为门面头（未迁移的 include/ui/RuleGraphBridge.h 仍在用）；实现单元 import :RuleManager"
-        },
-        {
-          "name": "RuleManager",
-          "interface": "modules/rule/RuleManager.cppm",
-          "implementation": "src/rule/RuleManager.cpp",
-          "legacy": [
-            "include/rule/RuleManager.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 6,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_RuleManager.inc；接口里出现 std::shared_ptr<ConfigManager>，所以接口单元 import Dglab.Core；模板成员实现（原 RuleManager_impl.hpp）并入接口单元"
-        }
-      ]
-    },
-    {
-      "name": "Dglab.Wave",
-      "layer": "wave",
-      "interfaceUnit": "modules/wave/Dglab.Wave.cppm",
-      "dependsOn": [],
-      "partitions": [
-        {
-          "name": "Wave",
-          "interface": "modules/wave/Wave.cppm",
-          "implementation": "src/wave/Wave.cpp",
-          "legacy": [
-            "include/wave/Wave.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 7,
-          "note": "原头已删除（包含者均为 .cpp/已迁移单元）；实现单元 import :Wave"
-        },
-        {
-          "name": "TagCatalog",
-          "interface": "modules/wave/TagCatalog.cppm",
-          "implementation": "src/wave/TagCatalog.cpp",
-          "legacy": [
-            "include/wave/TagCatalog.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 7,
-          "note": "原头已删除（包含者均为 .cpp）"
-        },
-        {
-          "name": "TagRule",
-          "interface": "modules/wave/TagRule.cppm",
-          "implementation": "src/wave/TagRule.cpp",
-          "legacy": [
-            "include/wave/TagRule.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 7,
-          "note": "原头已删除（包含者均为 .cpp）"
-        },
-        {
-          "name": "WaveImportExport",
-          "interface": "modules/wave/WaveImportExport.cppm",
-          "implementation": "src/wave/WaveImportExport.cpp",
-          "legacy": [
-            "include/wave/WaveImportExport.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "phase": 7,
-          "note": "原头已删除；实现单元 GMF 单独 include <miniz.h>（C 头，不进共享头集合）"
-        },
-        {
-          "name": "WaveLibrary",
-          "interface": "modules/wave/WaveLibrary.cppm",
-          "implementation": "src/wave/WaveLibrary.cpp",
-          "legacy": [
-            "include/wave/WaveLibrary.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 7,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_WaveLibrary.inc；接口导出 4 个顶层类型（WaveConflictPolicy/WaveImportPlan/WaveImportResult/WaveTagCategory）+ 类；实现单元 import Dglab.Core 取 AppConfig"
-        }
-      ]
-    },
     {
       "name": "Dglab.Ble",
       "layer": "ble",
-      "interfaceUnit": "modules/ble/Dglab.Ble.cppm",
-      "dependsOn": [],
       "partitions": [
-        {
-          "name": "CivetFrames",
-          "interface": "modules/ble/CivetFrames.cppm",
-          "implementation": null,
-          "legacy": [
-            "include/ble/CivetFrames.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "note": "头文件即内联实现，只有接口单元（无实现单元）",
-          "phase": 8
-        },
-        {
-          "name": "OpossumFrames",
-          "interface": "modules/ble/OpossumFrames.cppm",
-          "implementation": null,
-          "legacy": [
-            "include/ble/OpossumFrames.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "note": "头文件即内联实现，只有接口单元（无实现单元）",
-          "phase": 8
-        },
-        {
-          "name": "PawFrames",
-          "interface": "modules/ble/PawFrames.cppm",
-          "implementation": null,
-          "legacy": [
-            "include/ble/PawFrames.h"
-          ],
-          "qobject": false,
-          "status": "migrated",
-          "note": "头文件即内联实现，只有接口单元（无实现单元）",
-          "phase": 8
-        },
-        {
-          "name": "IOutputDevice",
-          "interface": "modules/ble/IOutputDevice.cppm",
-          "implementation": "src/ble/IOutputDevice.cpp",
-          "legacy": [
-            "include/ble/IOutputDevice.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 8,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_IOutputDevice.inc，实现单元末尾 include；纯抽象接口，实现单元只承载元对象"
-        },
-        {
-          "name": "CoyoteBleController",
-          "interface": "modules/ble/CoyoteBleController.cppm",
-          "implementation": "src/ble/CoyoteBleController.cpp",
-          "legacy": [
-            "include/ble/CoyoteBleController.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 8,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_CoyoteBleController.inc，实现单元末尾 include"
-        },
-        {
-          "name": "OpossumBleController",
-          "interface": "modules/ble/OpossumBleController.cppm",
-          "implementation": "src/ble/OpossumBleController.cpp",
-          "legacy": [
-            "include/ble/OpossumBleController.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 8,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_OpossumBleController.inc，实现单元末尾 include"
-        },
-        {
-          "name": "PawPrintsBleController",
-          "interface": "modules/ble/PawPrintsBleController.cppm",
-          "implementation": "src/ble/PawPrintsBleController.cpp",
-          "legacy": [
-            "include/ble/PawPrintsBleController.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 8,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_PawPrintsBleController.inc，实现单元末尾 include"
-        },
-        {
-          "name": "CivetBleController",
-          "interface": "modules/ble/CivetBleController.cppm",
-          "implementation": "src/ble/CivetBleController.cpp",
-          "legacy": [
-            "include/ble/CivetBleController.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 8,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_CivetBleController.inc，实现单元末尾 include"
-        },
-        {
-          "name": "BleDeviceManager",
-          "interface": "modules/ble/BleDeviceManager.cppm",
-          "implementation": "src/ble/BleDeviceManager.cpp",
-          "legacy": [
-            "include/ble/BleDeviceManager.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 8,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_BleDeviceManager.inc，实现单元末尾 include；私有辅助 watch_coyote/watch_opossum 内联以断开与控制器分区的接口环"
-        }
+        "BleDeviceManager",
+        "CivetBleController",
+        "CivetFrames",
+        "CoyoteBleController",
+        "IOutputDevice",
+        "OpossumBleController",
+        "OpossumFrames",
+        "PawFrames",
+        "PawPrintsBleController"
+      ]
+    },
+    {
+      "name": "Dglab.Core",
+      "layer": "core",
+      "partitions": [
+        "AppConfig",
+        "AppConfigUtils",
+        "ConfigManager",
+        "ConfigStructs",
+        "Console",
+        "DebugLog",
+        "DebugLogUtils",
+        "DefaultConfigs",
+        "LogExporter",
+        "MultiConfigManager",
+        "ProcessChecker",
+        "UpdateManager"
       ]
     },
     {
       "name": "Dglab.Device",
       "layer": "device",
-      "interfaceUnit": "modules/device/Dglab.Device.cppm",
-      "dependsOn": [
-        "Dglab.Event",
-        "Dglab.Module"
-      ],
       "partitions": [
-        {
-          "name": "DeviceValueBridge",
-          "interface": "modules/device/DeviceValueBridge.cppm",
-          "implementation": "src/device/DeviceValueBridge.cpp",
-          "legacy": [
-            "include/device/DeviceValueBridge.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 9,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_DeviceValueBridge.inc，实现单元末尾 include"
-        }
+        "DeviceValueBridge"
+      ]
+    },
+    {
+      "name": "Dglab.Event",
+      "layer": "event",
+      "partitions": [
+        "EventConflict",
+        "EventEngine",
+        "EventMapping",
+        "EventMath",
+        "EventRuntime"
+      ]
+    },
+    {
+      "name": "Dglab.EventModel",
+      "layer": "eventmodel",
+      "partitions": [
+        "EventDefinition"
+      ]
+    },
+    {
+      "name": "Dglab.Module",
+      "layer": "module",
+      "partitions": [
+        "DataListener",
+        "Module",
+        "ModuleManager",
+        "PluginMeta"
       ]
     },
     {
       "name": "Dglab.Net",
       "layer": "net",
-      "interfaceUnit": "modules/net/Dglab.Net.cppm",
-      "dependsOn": [],
       "partitions": [
-        {
-          "name": "DglabRelayServer",
-          "interface": "modules/net/DglabRelayServer.cppm",
-          "implementation": "src/net/DglabRelayServer.cpp",
-          "legacy": [
-            "include/net/DglabRelayServer.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 9,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_DglabRelayServer.inc，实现单元末尾 include"
-        },
-        {
-          "name": "IpSelector",
-          "interface": "modules/net/IpSelector.cppm",
-          "implementation": "src/net/IpSelector.cpp",
-          "legacy": [
-            "include/net/IpSelector.h"
-          ],
-          "qobject": true,
-          "status": "migrated",
-          "phase": 9,
-          "note": "Q_OBJECT 分区：moc -i 生成 moc_IpSelector.inc，实现单元末尾 include"
-        }
+        "DglabRelayServer",
+        "IpSelector"
       ]
     },
     {
-      "name": "Dglab.Ui",
-      "layer": "ui",
-      "interfaceUnit": "modules/ui/Dglab.Ui.cppm",
-      "dependsOn": [
-        "Dglab.Core",
-        "Dglab.Event",
-        "Dglab.Rule",
-        "Dglab.Wave"
-      ],
+      "name": "Dglab.Rule",
+      "layer": "rule",
       "partitions": [
-        {
-          "name": "ThemeManager",
-          "legacy": [
-            "include/ui/ThemeManager.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/ThemeManager.h + src/ui/ThemeManager.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "AppBridge",
-          "legacy": [
-            "include/ui/AppBridge.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/AppBridge.h + src/ui/AppBridge.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "UiConnector",
-          "legacy": [
-            "include/ui/UiConnector.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/UiConnector.h + src/ui/UiConnector.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "TrayController",
-          "legacy": [
-            "include/ui/TrayController.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/TrayController.h + src/ui/TrayController.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "DeviceController",
-          "legacy": [
-            "include/ui/DeviceController.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/DeviceController.h + src/ui/DeviceController.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "HomeBridge",
-          "legacy": [
-            "include/ui/HomeBridge.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/HomeBridge.h + src/ui/HomeBridge.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "ModuleBridge",
-          "legacy": [
-            "include/ui/ModuleBridge.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/ModuleBridge.h + src/ui/ModuleBridge.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "MarketBridge",
-          "legacy": [
-            "include/ui/MarketBridge.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/MarketBridge.h + src/ui/MarketBridge.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "ModuleBannerImageProvider",
-          "legacy": [
-            "include/ui/ModuleBannerImageProvider.h"
-          ],
-          "qobject": false,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/ModuleBannerImageProvider.h + src/ui/ModuleBannerImageProvider.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "WaveBridge",
-          "legacy": [
-            "include/ui/WaveBridge.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/WaveBridge.h + src/ui/WaveBridge.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "QrImageProvider",
-          "legacy": [
-            "include/ui/QrImageProvider.h"
-          ],
-          "qobject": false,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/QrImageProvider.h + src/ui/QrImageProvider.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "RuleGraphBridge",
-          "legacy": [
-            "include/ui/RuleGraphBridge.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/RuleGraphBridge.h + src/ui/RuleGraphBridge.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "LogBridge",
-          "legacy": [
-            "include/ui/LogBridge.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/LogBridge.h + src/ui/LogBridge.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "EventBridge",
-          "legacy": [
-            "include/ui/EventBridge.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/EventBridge.h + src/ui/EventBridge.cpp（MSVC C1001，见台账第 8 条）"
-        },
-        {
-          "name": "UpdateBridge",
-          "legacy": [
-            "include/ui/UpdateBridge.h"
-          ],
-          "qobject": true,
-          "status": "excluded",
-          "note": "阶段 10 不迁入模块：保持 include/ui/UpdateBridge.h + src/ui/UpdateBridge.cpp（MSVC C1001，见台账第 8 条）"
-        }
-      ],
-      "excluded": true,
-      "exclusionReason": "MSVC ICE (error C1001, module/utilities.h:51) when exporting these Q_OBJECT classes from a module interface unit",
-      "retestWhen": "MSVC 主版本升级",
-      "note": "阶段 10 决定不迁：16 个桥接类保持头文件 + 常规 TU。命中清单（会随类内容扩张）：AppBridge/EventBridge/LogBridge/NoticeBridge/ThemeManager/UpdateBridge/MarketBridge/ModuleBridge/ModuleBannerImageProvider；另有结构性死结：Ui 类声明引用其它模块类型（EventRuntime*/UpdateManager*/LogLevel），re-export 头不能含 import 而 GMF 也不能含 import。详见 docs/architecture.md 分类台账第 8 条（permanent，阶段 11 不得清零）"
+        "Rule",
+        "RuleGraph",
+        "RuleManager"
+      ]
+    },
+    {
+      "name": "Dglab.Wave",
+      "layer": "wave",
+      "partitions": [
+        "TagCatalog",
+        "TagRule",
+        "Wave",
+        "WaveImportExport",
+        "WaveLibrary"
+      ]
     }
   ],
   "edges": [
     {
       "from": "Dglab.Device",
-      "to": "Dglab.Event",
-      "evidence": [
-        "DeviceValueBridge.h -> include/event/EventDefinition.h"
-      ]
+      "to": "Dglab.Ble"
+    },
+    {
+      "from": "Dglab.Device",
+      "to": "Dglab.Event"
+    },
+    {
+      "from": "Dglab.Event",
+      "to": "Dglab.EventModel"
+    },
+    {
+      "from": "Dglab.Module",
+      "to": "Dglab.EventModel"
+    },
+    {
+      "from": "Dglab.Rule",
+      "to": "Dglab.Core"
+    },
+    {
+      "from": "Dglab.Ble",
+      "to": "Dglab.Core",
+      "kind": "impl"
+    },
+    {
+      "from": "Dglab.Device",
+      "to": "Dglab.Core",
+      "kind": "impl"
     },
     {
       "from": "Dglab.Device",
       "to": "Dglab.Module",
-      "evidence": [
-        "DeviceValueBridge.h -> include/module/ModuleValue.h"
-      ]
+      "kind": "impl"
+    },
+    {
+      "from": "Dglab.Event",
+      "to": "Dglab.Core",
+      "kind": "impl"
+    },
+    {
+      "from": "Dglab.Event",
+      "to": "Dglab.Module",
+      "kind": "impl"
+    },
+    {
+      "from": "Dglab.Event",
+      "to": "Dglab.Rule",
+      "kind": "impl"
+    },
+    {
+      "from": "Dglab.Event",
+      "to": "Dglab.Wave",
+      "kind": "impl"
     },
     {
       "from": "Dglab.Module",
-      "to": "Dglab.Event",
-      "evidence": [
-        "include/plugin/PluginMeta.h -> include/event/EventDefinition.h"
-      ]
-    },
-    {
-      "from": "Dglab.Ui",
       "to": "Dglab.Core",
-      "evidence": [
-        "LogBridge.h -> include/core/DebugLog.h",
-        "LogBridge.h -> include/core/LogExporter.h"
-      ]
+      "kind": "impl"
     },
     {
-      "from": "Dglab.Ui",
-      "to": "Dglab.Event",
-      "evidence": [
-        "DeviceController.h -> include/event/EventMath.h"
-      ]
+      "from": "Dglab.Net",
+      "to": "Dglab.Core",
+      "kind": "impl"
     },
     {
-      "from": "Dglab.Ui",
-      "to": "Dglab.Rule",
-      "evidence": [
-        "RuleGraphBridge.h -> include/rule/RuleGraph.h"
-      ]
+      "from": "Dglab.Rule",
+      "to": "Dglab.Module",
+      "kind": "impl"
     },
     {
-      "from": "Dglab.Ui",
-      "to": "Dglab.Wave",
-      "evidence": [
-        "WaveBridge.h -> include/wave/Wave.h",
-        "WaveBridge.h -> include/wave/WaveLibrary.h"
-      ]
+      "from": "Dglab.Wave",
+      "to": "Dglab.Core",
+      "kind": "impl"
     }
   ],
-  "notes": [
-    "edges 由 include/<layer>/*.h 与 include/<layer>/*.hpp 的 #include 指令机械派生（映射到层、去掉同层自环与 include/plugin），每边给出最多 3 条「文件 -> 文件」证据；.cpp 侧的层间依赖在阶段 1 补齐",
-    "qobject 字段由 grep Q_OBJECT 在对应 legacy 头文件上判定",
-    "dglab_modules 静态库已在阶段 1 建立：FILE_SET CXX_MODULES 承载 Dglab.Core 的 4 个分区（Console / ProcessChecker / DebugLog / DebugLogUtils），宿主与 11 个单元测试目标都链接它",
-    "门面头（#include 里写 import）是本仓库对未迁移头的临时桥接，阶段 10 起永久保留（permanent：最后消费者是永久不迁的 Ui 层与测试）",
-    "MSVC 约束二：接口单元里的 thread_local 会被实例化进每个 import 方 TU，而 MSVC 不拉入 __tlregdtor，链接期 LNK2001；带线程局部状态的辅助函数改到实现单元定义",
-    "硬规则（MSVC）：任何 import Dglab.Core 的编译单元（含 Dglab.Core 自己的实现单元、含其它模块的单元）都必须先 include 该模块的 GMF 头集合 include/core/DglabCoreHeaders.hpp 再 import，否则同一头在 import 之后被文本包含会报 QTextStream / QCborTag / std::_Stop_callback_base 之类重定义",
-    "GMF 头集合只有一份（include/core/DglabCoreHeaders.hpp），新增分区要用的头加到这一份，不要另抄；LOG_MODULE 只在 include/core/DebugLog_macros.hpp 定义一次，模块单元在 GMF 里 include 它、禁止手工展开宏体",
-    "阶段 2 解耦：规则引导（RuleManager::instance().init() + load_rule_file）从 AppConfig::initialize 搬到 main.cpp 组合根，Dglab.Core 不再有任何指向 Dglab.Rule 的依赖；include/rule/RuleManager.h 的 ConfigManager 前置声明改为门面式（include 本模块 GMF 头集合 + import Dglab.Core），否则会与模块实体冲突（C7756）",
-    "阶段 2 的 7 个分区：AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / LogExporter（_impl.hpp 的模板成员定义并入对应接口单元，消费方实例化时可见）；UpdateManager 仍是 Q_OBJECT，留到阶段 3 连同 moc 接线",
-    "布局：接口单元（.cppm）在 modules/<layer>/，实现单元（.cpp）在 src/<layer>/，插件源目录为 plugins/（运行期插件目录仍是 <程序目录>/module/，改名另行提交）",
-    "插件元数据归位：include/module/PluginMeta.h → include/plugin/PluginMeta.h（包含者改成路径限定的 #include \"plugin/PluginMeta.h\"，不再依赖 include/module 与 include/plugin 同时挂在包含路径上）；术语规则见 docs/architecture.md 的「术语：插件与数值模块」",
-    "阶段 3：moc 接线封装为 cmake/Modules.cmake 的 dglab_add_module_moc(<目标> <接口单元> <生成的 .inc>)——Qt6::moc -i → 构建目录 .inc + 自定义目标依赖 + 构建目录进包含路径 + 对接口单元设 SKIP_AUTOMOC；首个使用者 Dglab.Core:UpdateManager。dglab_modules 因此把 Qt::Network 提成 PUBLIC（声明里有 QNetworkAccessManager/QNetworkReply），Qt::Concurrent 保持 PRIVATE",
-    "阶段 4：Event 层 6 个分区迁入 Dglab.Event，GMF 头集合是 include/event/DglabEventHeaders.hpp（唯一来源，被所有 Dglab.Event 单元、门面头与 import 方 include）。EventDefinition 为「根分区 re-export」：类型仍在普通头里（export using ::X），EventDefinition.cpp 保持常规 TU——PluginMeta.h/DeviceValueBridge.h 按值持有这些类型且前者会进入模块单元的 GMF。EventRuntime 是第二个 Q_OBJECT 分区，沿用 dglab_add_module_moc。规则层取数桥 include/event/EventRuleBridge.hpp + src/event/EventRuleBridge.cpp 隔离含 import 的 RuleManager.h。dglab_modules 的过渡包含路径新增 include/module 与 include/plugin、include/wave",
-    "迁移遗留清单（阶段性债）见 docs/architecture.md 的「模块与分区 → 迁移遗留清单（阶段性债）」：门面头 7 个、EventDefinition 的 re-export、EventRuleBridge、PluginMeta.h 的位置、dglab_modules 的过渡包含路径、未覆盖的 Linux/macOS 模块 CI，逐条给出解除条件与清零判据；阶段 11 收尾必须全部清零。本条只作指针，不重复正文",
-    "阶段 5：Module 层 4 个分区迁入 Dglab.Module（Module / PluginMeta / DataListener / ModuleManager，后两个是 Q_OBJECT，用 dglab_add_module_moc），ModuleValue 标 permanentBridge 不迁。同时把事件 schema 抽成第 10 个模块 Dglab.EventModel：Dglab.Module:PluginMeta 与 Dglab.Event 各分区都 import 它，Dglab.Module 的实现单元与 Dglab.Event 的实现单元分别 import 对方，接口层只有 EventModel 被两边依赖这一条方向，因此无环（Dglab.Event 的接口单元不 import Dglab.Module，只有实现单元 import，实现单元不产出 BMI）。GMF 头集合新增 include/event/DglabEventModelHeaders.hpp 与 include/module/DglabModuleHeaders.hpp；dglab_modules 过渡包含路径新增 third_party/miniz",
-    "阶段 6：Rule 层 3 个分区迁入 Dglab.Rule（Rule / RuleGraph / RuleManager，RuleManager 为 Q_OBJECT）。接口级依赖只有 Dglab.Rule → Dglab.Core（std::shared_ptr<ConfigManager>），Dglab.Rule → Dglab.Module 只出现在实现单元；EventRuleBridge 两文件删除，EventRuntime.cpp 直接 import Dglab.Rule；dglab_modules 过渡包含路径删掉 include/rule。新发现：<QJSEngine> 进模块单元 GMF 会让 MSVC 19.52 在 IFC 收尾崩 error C1001，规则表达式求值抽到常规 TU src/rule/RuleExpression.cpp",
-    "阶段 7：Wave 层 5 个分区迁入 Dglab.Wave（Wave / TagCatalog / TagRule / WaveImportExport / WaveLibrary，WaveLibrary 为 Q_OBJECT）。接口级零外部模块依赖，只有实现单元 WaveLibrary.cpp import Dglab.Core；miniz 只在 WaveImportExport.cpp 的 GMF。include/wave 只剩 GMF 头集合 + 两个门面头（Wave.h / WaveLibrary.h），TagCatalog/TagRule/WaveImportExport 三个头删除。dglab_modules 过渡包含路径删掉 include/wave。迁移遗留清单新增分类台账：ModuleValue 与 RuleExpression 标 permanent（阶段 11 不得清）",
-    "阶段 8：Ble 层 9 个分区迁入 Dglab.Ble，其中 6 个 Q_OBJECT（IOutputDevice/Coyote/Opossum/PawPrints/Civet/BleDeviceManager），6 次 dglab_add_module_moc；Qt Bluetooth 出现在声明里，dglab_modules 的 Qt::Bluetooth 提为 PUBLIC，另新增 PRIVATE Qt::Gui（CoyoteBleController.cpp 用 QGuiApplication）。接口级零外部模块依赖。为断环把 BleDeviceManager 的两个私有 connect 辅助按调用点内联（类成员与信号签名未变），并把 Coyote/PawPrints/Civet 的 import 从 BleDeviceManager 接口移到实现单元。三个 Frames 分区是纯头（无实现单元），IOutputDevice 新增了一个只承载元对象的实现单元。include/ble 只剩 GMF 头集合 + IOutputDevice.h 门面",
-    "阶段 9：Device（DeviceValueBridge）与 Net（DglabRelayServer / IpSelector）3 个 Q_OBJECT 分区迁入 Dglab.Device / Dglab.Net，3 次 dglab_add_module_moc。Device 接口 import Dglab.Ble + Dglab.Event（声明里有 PawPrintsBleController* / EventRuntime* / EventDefinition / ModuleValue）；Net 的声明里有 QWebSocket*/QWebSocketServer*，Qt WebSockets 头进入 Net 的 GMF 头集合且 dglab_modules 的 Qt::WebSockets 提为 PUBLIC。三个旧头的包含者全是 .cpp/测试 → 直接删除，未留门面；并清掉未迁移头里的 3 条前向声明。迁移台账新增第 7 条 debt（阶段 8 内联的两个 watch_* 私有辅助）",
-    "阶段 10：Ui 层不迁入模块（P1 裁决）。两次尝试均失败——① 直接做真分区：至少 9 个 Q_OBJECT 类在其接口单元里触发 MSVC 19.52 error C1001（module/utilities.h:51，位置指向 .cppm EOF），且命中集合随类内容扩张；② 方案 A 退回 re-export 也失败：Ui 类声明引用其它模块类型（EventRuntime*/UpdateManager*/LogLevel），而「re-export 头不能含 import」与「GMF 不能含 import」互相矛盾。结论记为 permanent，Dglab.Ui 标 excluded，阶段 11 不得清零，只在 MSVC 主版本升级后复测。功能/构建/QML 契约零影响",
-    "阶段 11：迁移收尾。最终形态 = 9 个模块 43 个分区（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2），15 个 Q_OBJECT 分区、15 个 moc .inc（一一对应）；Ui 层 16 个类永久留在模块外（excluded, MSVC C1001），ModuleValue 为永久桥接，RuleExpression 因 QJSEngine 留在常规 TU。收紧两处：① CMake 增加编译器门槛（GCC>=14 / Clang>=16 / MSVC>=19.4，含 AppleClang 口径）；② 新增 scripts/check_module_gmf.py 并挂到 dglab_modules 依赖与三平台 CI。台账定稿：debt 0 条、permanent 11 条（8 个门面头 + 3 条过渡包含路径改判 permanent，因为最后消费者是永久排除的 Ui 层与测试；未覆盖的 Linux/macOS 模块构建转 permanent；BleDeviceManager watch_* 已清零）"
+  "excluded": [
+    {
+      "name": "Dglab.Ui",
+      "reason": "MSVC C1001（导出这些 Q_OBJECT 类为模块接口单元时 ICE，module/utilities.h:51）",
+      "detail": "docs/architecture.md 迁移遗留清单第 8 条"
+    }
+  ],
+  "permanent": [
+    {
+      "item": "ModuleValue",
+      "reason": "插件契约：每个插件都编译 src/module/ModuleValue.cpp，迁入模块会让插件依赖宿主 BMI"
+    },
+    {
+      "item": "RuleExpression",
+      "reason": "<QJSEngine> 进模块单元 GMF 会触发 MSVC C1001，求值留在常规 TU"
+    },
+    {
+      "item": "Ui 层的 16 个桥接类",
+      "reason": "同上 C1001；Ui 是叶子层、无模块依赖它，收益最小"
+    }
+  ],
+  "knownIssues": [
+    {
+      "id": "ninja-module-cycles",
+      "summary": "3 组分区级环（Ble / Event / Rule），Ninja 生成器构建失败；VS 生成器不执行该检查",
+      "clearWhen": "scripts/check_module_cycles.py 返回 0 且 cmake -G Ninja 构建通过",
+      "detail": "docs/architecture.md 迁移遗留清单第 12 条"
+    }
   ]
 }
