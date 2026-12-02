@@ -19,7 +19,9 @@
 
 ### Fixed
 
-- **修复：合并 Ble / Event / Rule 的强耦合分区，消除 Ninja 生成器下的模块依赖环**。三组「同一模块内两个分区互相调用」的分区各并为一个：`CoyoteBleController`（含 `CoyoteBleDevice`）并入 `Dglab.Ble:BleDeviceManager`、`EventConflict` 并入 `Dglab.Event:EventMapping`、`RuleGraph` 并入 `Dglab.Rule:RuleManager`；接口单元的声明整体搬入并保持 `export`，同名实现单元一并合入。零语义改动：类、信号、函数签名一律不动。分区总数 42 → 39，Q_OBJECT 分区 15 → 14（Ble 一次 `moc -i` 出 3 个类的元对象）。`python scripts/check_module_cycles.py` 返回 0，`DGLAB_STRICT_MODULE_CYCLES` 默认改为 ON。注：Ninja 生成器本身仍不可用，原因是 CMake + MSVC 对「分区实现单元」的限制（与环无关），见 `docs/architecture.md` 分类台账第 13 条。
+- **修复：托盘图标看不到、以及关窗后进程残留**。Windows 11 对每条新的可执行文件路径默认把托盘图标收进任务栏 `^` 隐藏区，并按路径记住「是否常显」（`HKCU\Control Panel\NotifyIconSettings` 的 `IsPromoted`），应用没有可编程方式把图标移出来。原判据用 `QSystemTrayIcon::isSystemTrayAvailable()`——那只是「shell 有没有通知区域」（恒为真），于是把「用户看不到」当成「托盘可用」，窗口被藏进用户够不到的托盘，进程再也退不掉。改为用 `QSystemTrayIcon::geometry()` 判断图标是否真的可达：不可达时关窗即退出，并首次弹一次提示引导用户把图标从 `^` 拖到常显区（记录在 `app.ui.tray_hint_shown`）。实测：未拖出时关窗约 3 秒内退出；图标在常显区时关窗转为托盘常驻。
+
+- **修复：合并 Ble / Event / Rule 的强耦合分区，消除 Ninja 生成器下的模块依赖环**。三组「同一模块内两个分区互相调用」的分区各并为一个：`CoyoteBleController`（含 `CoyoteBleDevice`）并入 `Dglab.Ble:BleDeviceManager`、`EventConflict` 并入 `Dglab.Event:EventMapping`、`RuleGraph` 并入 `Dglab.Rule:RuleManager`；接口单元的声明整体搬入并保持 `export`，同名实现单元一并合入。零语义改动：类、信号、函数签名一律不动。分区总数 42 → 39，Q_OBJECT 分区 15 → 14（Ble 一次 `moc -i` 出 3 个类的元对象）。`python scripts/check_module_cycles.py` 返回 0，`DGLAB_STRICT_MODULE_CYCLES` 默认改为 ON。注：当时 Ninja 生成器仍不可用（CMake 对「分区实现单元」的限制，与环无关），该问题已在同版本内解决，见下方「分区实现单元改为主模块实现单元」。
 
 - **修复：`CoyoteBleController` 接口去类型化**。`attach_link_manager()` 的参数与 `manager_` 成员从 `BleDeviceManager*` 改为 `QObject*`，接口不再 `import :BleDeviceManager`；实现单元用局部 helper + `qobject_cast` 还原全部 29 处成员访问，空指针分支与行为不变。目的是消除「控制器接口 ↔ 链路管理器实现」的模块依赖环（Ninja 生成器会因此失败）。
 

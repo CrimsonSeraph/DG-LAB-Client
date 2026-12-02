@@ -32,9 +32,10 @@ public:
     /// @brief 系统托盘能力（shell 是否提供通知区域），不代表本应用图标真的显示在其中
     bool available() const { return available_; }
 
-    /// @brief 托盘图标是否真的落在通知区域里（而非被系统收进折叠区）
-    /// 判据是 shell 给出的图标矩形：图标在通知区域时非空，被收进折叠区时为空
+    /// @brief 托盘图标当前是否显示在常显区（false 表示被系统收进隐藏区）
+    /// Windows 11 按可执行文件路径把「是否常显」记在 HKCU 的 NotifyIconSettings，读 IsPromoted 判定
     bool reachable() const;
+
 
     /// @brief 托盘菜单项文本（启动日志与自检用）
     QStringList menu_texts() const;
