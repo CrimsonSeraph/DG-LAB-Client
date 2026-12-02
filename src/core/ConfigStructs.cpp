@@ -12,9 +12,9 @@ module;
 
 #include <string>
 
-module Dglab.Core:ConfigStructs;
+module Dglab.Core;
 
-// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区
+// 主模块实现单元对分区没有隐式可见性：自己的分区也要显式 import
 import :ConfigStructs;
 
 // MainConfig 方法实现

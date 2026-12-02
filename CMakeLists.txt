@@ -760,10 +760,12 @@ target_include_directories(${PROJECT_NAME}
 		${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
 )
 
-# C++20 模块库：Dglab.Core 的全部已迁移分区（配置 / 日志 / 工具类，清单见 docs/module-graph.json）
-# 接口单元在 modules/core/，同名实现单元仍在 src/core/
-# 所有模块单元——接口 .cppm 与实现 .cpp——必须写进同一个 FILE_SET CXX_MODULES：
-# 实现单元留在普通源列表会被当成普通 TU，MSVC 直接报 error C7620
+# C++20 模块库：全部模块的单元（清单见 docs/module-graph.json）
+# 接口单元在 modules/<层>/，同名实现单元仍在 src/<层>/
+# FILE_SET CXX_MODULES 只放接口单元（.cppm）：CMake 要求这个文件集里的每个文件都提供接口单元，
+# 实现单元放进去会被直接判错。实现单元写成主模块实现单元 module Dglab.<层>;，作为普通源文件编译，
+# 列在下方 target_sources(dglab_modules PRIVATE ...) 里。改回分区实现单元 module Dglab.<层>:<分区>;
+# 会让 Ninja 生成器报 circular dependency / multiple rules generate <分区>.ifc（详见 docs/build.md）。
 add_library(dglab_modules STATIC)
 target_sources(dglab_modules
 	PUBLIC
@@ -771,65 +773,38 @@ target_sources(dglab_modules
 		FILES
 			modules/core/Dglab.Core.cppm
 			modules/core/Console.cppm
-			src/core/Console.cpp
 			modules/core/ProcessChecker.cppm
-			src/core/ProcessChecker.cpp
 			modules/core/DebugLog.cppm
-			src/core/DebugLog.cpp
 			modules/core/DebugLogUtils.cppm
-			src/core/DebugLogUtils.cpp
 			modules/core/AppConfig.cppm
-			src/core/AppConfig.cpp
 			modules/core/AppConfigUtils.cppm
 			modules/core/ConfigManager.cppm
-			src/core/ConfigManager.cpp
 			modules/core/MultiConfigManager.cppm
-			src/core/MultiConfigManager.cpp
 			modules/core/ConfigStructs.cppm
-			src/core/ConfigStructs.cpp
 			modules/core/DefaultConfigs.cppm
-			src/core/DefaultConfigs.cpp
 			modules/core/LogExporter.cppm
-			src/core/LogExporter.cpp
 			modules/core/UpdateManager.cppm
-			src/core/UpdateManager.cpp
 			modules/eventmodel/Dglab.EventModel.cppm
 			modules/eventmodel/EventDefinition.cppm
-			src/event/EventDefinition.cpp
 			modules/event/Dglab.Event.cppm
 			modules/event/EventMapping.cppm
 			modules/event/EventMath.cppm
 			modules/event/EventEngine.cppm
 			modules/event/EventRuntime.cppm
-			src/event/EventMapping.cpp
-			src/event/EventMath.cpp
-			src/event/EventEngine.cpp
-			src/event/EventRuntime.cpp
 			modules/module/Dglab.Module.cppm
 			modules/module/Module.cppm
 			modules/module/PluginMeta.cppm
 			modules/module/DataListener.cppm
 			modules/module/ModuleManager.cppm
-			src/module/Module.cpp
-			src/module/PluginMeta.cpp
-			src/module/DataListener.cpp
-			src/module/ModuleManager.cpp
 			modules/rule/Dglab.Rule.cppm
 			modules/rule/Rule.cppm
 			modules/rule/RuleManager.cppm
-			src/rule/Rule.cpp
-			src/rule/RuleManager.cpp
 			modules/wave/Dglab.Wave.cppm
 			modules/wave/Wave.cppm
 			modules/wave/TagCatalog.cppm
 			modules/wave/TagRule.cppm
 			modules/wave/WaveImportExport.cppm
 			modules/wave/WaveLibrary.cppm
-			src/wave/Wave.cpp
-			src/wave/TagCatalog.cpp
-			src/wave/TagRule.cpp
-			src/wave/WaveImportExport.cpp
-			src/wave/WaveLibrary.cpp
 			modules/ble/Dglab.Ble.cppm
 			modules/ble/CivetFrames.cppm
 			modules/ble/OpossumFrames.cppm
@@ -839,20 +814,53 @@ target_sources(dglab_modules
 			modules/ble/PawPrintsBleController.cppm
 			modules/ble/CivetBleController.cppm
 			modules/ble/BleDeviceManager.cppm
-			src/ble/IOutputDevice.cpp
-			src/ble/OpossumBleController.cpp
-			src/ble/PawPrintsBleController.cpp
-			src/ble/CivetBleController.cpp
-			src/ble/BleDeviceManager.cpp
 			modules/device/Dglab.Device.cppm
 			modules/device/DeviceValueBridge.cppm
-			src/device/DeviceValueBridge.cpp
 			modules/net/Dglab.Net.cppm
 			modules/net/DglabRelayServer.cppm
 			modules/net/IpSelector.cppm
-			src/net/DglabRelayServer.cpp
-			src/net/IpSelector.cpp
 )
+# >>> dglab 模块实现单元（迁移脚本生成，勿手改） >>>
+# 实现单元一律是主模块实现单元（module Dglab.<层>;）：作为普通源文件编译，不进 FILE_SET。
+target_sources(dglab_modules
+	PRIVATE
+		src/core/AppConfig.cpp
+		src/core/ConfigManager.cpp
+		src/core/ConfigStructs.cpp
+		src/core/Console.cpp
+		src/core/DebugLog.cpp
+		src/core/DebugLogUtils.cpp
+		src/core/DefaultConfigs.cpp
+		src/core/LogExporter.cpp
+		src/core/MultiConfigManager.cpp
+		src/core/ProcessChecker.cpp
+		src/core/UpdateManager.cpp
+		src/event/EventDefinition.cpp
+		src/event/EventEngine.cpp
+		src/event/EventMapping.cpp
+		src/event/EventMath.cpp
+		src/event/EventRuntime.cpp
+		src/module/DataListener.cpp
+		src/module/Module.cpp
+		src/module/ModuleManager.cpp
+		src/module/PluginMeta.cpp
+		src/rule/Rule.cpp
+		src/rule/RuleManager.cpp
+		src/wave/TagCatalog.cpp
+		src/wave/TagRule.cpp
+		src/wave/Wave.cpp
+		src/wave/WaveImportExport.cpp
+		src/wave/WaveLibrary.cpp
+		src/ble/BleDeviceManager.cpp
+		src/ble/CivetBleController.cpp
+		src/ble/IOutputDevice.cpp
+		src/ble/OpossumBleController.cpp
+		src/ble/PawPrintsBleController.cpp
+		src/device/DeviceValueBridge.cpp
+		src/net/DglabRelayServer.cpp
+		src/net/IpSelector.cpp
+)
+# <<< dglab 模块实现单元 <<<
 # 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
 # Qt::Network 是 PUBLIC：UpdateManager 的声明里有 QNetworkAccessManager / QNetworkReply，
 # 门面头（= GMF 头集合）也包含它们，所有消费方都要有 Network 的包含路径；
@@ -917,6 +925,9 @@ add_dependencies(dglab_modules dglab_check_module_gmf)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)
+# 宿主的 Ui 桥接头（include/ui/*.h）里有 import：AUTOMOC 汇总出来的 mocs_compilation.cpp
+# 在 Ninja 下拿不到模块引用，见 cmake/Modules.cmake 的说明
+dglab_fix_automoc_module_import(${PROJECT_NAME} dglab_modules)
 
 # 插件 SDK：宿主与插件共用的 C ABI 动态库
 # 只导出 extern "C" 函数，不导出 C++ 类、不跨模块传 STL 容器，也不链接宿主内部实现
@@ -1119,6 +1130,9 @@ if(DGLAB_BUILD_TESTS)
 			${CMAKE_CURRENT_SOURCE_DIR}/include
 			${CMAKE_CURRENT_SOURCE_DIR}/include/ble
 	)
+	# StubOutputDevice 经门面头 include/ble/IOutputDevice.h（内含 import Dglab.Ble）取声明：
+	# 它的元对象同样落在 AUTOMOC 汇总单元里，Ninja 下要显式补模块查找路径
+	dglab_fix_automoc_module_import(device_link_test dglab_modules)
 	add_test(NAME device_link_test COMMAND device_link_test)
 
 	# 爪印无线按钮传感器 V1.1 输入侧（50 指令构造、51/5A/5B/5C/D0/F1 解析与 F1 的 /2 展示、数值钳制、

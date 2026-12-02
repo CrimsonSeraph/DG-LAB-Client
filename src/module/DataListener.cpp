@@ -25,9 +25,9 @@ module;
 
 #include <memory>
 
-module Dglab.Module:DataListener;
+module Dglab.Module;
 
-// 分区单元对其它分区/模块没有隐式可见性
+// 主模块实现单元对分区与其它模块没有隐式可见性
 import Dglab.Core;
 import :DataListener;
 

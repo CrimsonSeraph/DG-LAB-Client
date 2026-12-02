@@ -19,9 +19,9 @@ module;
 
 #include <memory>
 
-module Dglab.Ble:IOutputDevice;
+module Dglab.Ble;
 
-// 分区单元对其它分区没有隐式可见性
+// 主模块实现单元对分区没有隐式可见性
 import Dglab.Core;
 import :IOutputDevice;
 

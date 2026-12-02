@@ -21,10 +21,14 @@
 
 ## C++20 模块
 
-### Windows 上的生成器选择
+### 实现单元的形态（两种生成器都依赖）
 
-Windows 本地与 CI 都必须用 Visual Studio 生成器; CMake 的 Ninja 生成器配合 MSVC 无法构建带「分区实现单元」的模块工程（实现单元自 import 被判自环, 接口与实现重复产出同名 .ifc）, 已用最小工程复现, 详见 [architecture.md](architecture.md) 迁移遗留清单第 13 条
-Linux/macOS 的 CMake 生成器不受此限
+模块的**实现单元必须是主模块实现单元**：`src/<层>/*.cpp` 开头写 `module Dglab.<层>;`，而不是分区实现单元 `module Dglab.<层>:<分区>;`；它需要哪个分区的声明就自己 `import :<分区>;`（本分区的声明也要显式 import）。
+
+- 只有接口单元（`.cppm`）能进 `dglab_modules` 的 `FILE_SET CXX_MODULES`，实现单元是同一个目标的普通源文件；
+- 写成 `module Dglab.<层>:<分区>;` 时 Ninja 生成器会失败：CMake 判定「既提供该分区又 import 该分区」是自环（`Circular dependency detected…`）；不 import 又会让接口与实现重复产出同名 BMI（`multiple rules generate …<分区>.ifc`）。VS 生成器两种都能过，所以这类错误只有在 Ninja 下才暴露，**改完必须用 Ninja 验证一次**。
+
+Visual Studio 与 Ninja 生成器在本仓库都是受支持的配置，CI 的 Windows 任务用 VS 生成器，Linux/macOS 任务默认用 Ninja。
 
 
 源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 12：彻底消除模块依赖环**（9 个模块、39 个分区、14 个 Q_OBJECT 分区；Ui 层与两处工具链边界永久留在模块外）（Core 12 个分区、Event 4 个、EventModel 1 个、Module 4 个、Rule 2 个、Wave 5 个、Ble 8 个、Device 1 个、Net 2 个，合计 39 个，其中 14 个是 Q_OBJECT 分区；Ui 层 16 个类永久留在模块外）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，九层的模块化已定稿（Ui 层与两处工具链边界永久留在模块外）；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
@@ -139,12 +143,14 @@ Q_OBJECT 类进模块的接线已经在 `cmake/Modules.cmake` 里封成函数，
 
 | 现象 | 成因与解法 |
 | --- | --- |
-| `error C7620: some CMake module properties have not been filled` | 接口单元与实现单元**必须都在** `dglab_modules` 的 `FILE_SET CXX_MODULES` 里。漏掉实现单元时 CMake 认为分区「只有接口没有实现」，IFC 收尾阶段就报它 |
+| `error C7620: some CMake module properties have not been filled` | 接口单元（`.cppm`）**必须都在** `dglab_modules` 的 `FILE_SET CXX_MODULES` 里，实现单元（`.cpp`）**必须不在**里面、而是同一个目标的普通源文件。放错一侧时 CMake 认为分区「只有接口没有实现」或「实现没有接口」，IFC 收尾阶段就报它 |
 | `error C2653: '<名字>': is not a class or namespace name`（实现单元里） | 实现单元必须显式 `import :<Name>;` —— 分区单元对同模块的其它分区没有隐式可见性 |
 | `error C2953` / `C7756 'X': declaration attached to module … conflicts with … global module`（且定位到别的层） | 「删源后残留分组」：同一个 `.cpp` 既在 `FILE_SET` 又在普通源分组里，或旧的前置声明还在未迁移的头里。修 FILE_SET 尾部与 `set()` 括号，并删掉未迁移头里的同名前置声明 |
-| `error C7684` / `C7621`（同一文件被编两次） | 同 `C2953`：把被迁走的 `.cpp` 从 `add_executable` / 普通源分组里删掉，只留 `FILE_SET` |
-| `Circular dependency detected in the C++ module import graph`（Ninja 报，VS 生成器不报） | **成因**：CMake 的模块依赖图里一个分区名由**接口单元 + 实现单元两个提供者**共同提供，所以「A 的接口 `import :B`」会同时指向 B 的接口与实现：A.iface→B.impl 配上 B.impl→A.iface（甚至 A.impl↔B.impl 直接互调）就成环。**VS 生成器不执行依赖环检查，所以这类问题在 VS 下一直是绿的，只有 `-G Ninja` 才会在 `cmake_ninja_dyndep` 阶段报出来**。两条解法：① **合并强耦合分区**——impl⇄impl 互调只有这条路彻底；② **把具体类型从接口签名挪走**（参数改 `QObject*`，实现单元再 `qobject_cast` 还原，见阶段 11 的 `watch_coyote`）——只对「接口 → 对方」那一类边有效。**改完必须用 Ninja 验证一次**：`cmake -S . -B <dir> -G Ninja -DCMAKE_BUILD_TYPE=Release` + `cmake --build <dir>`；静态版本用 `python scripts/check_module_cycles.py`（已接进 `dglab_check_module_gmf` 与三平台 CI，见台账阶段 12 条目）。**本仓库已通过合并强耦合分区消除该问题；新增分区时若出现该报错，优先考虑合并或去类型化** |
-| `multiple rules generate CMakeFiles/…/Dglab.X-Y.ifc`（Ninja 报） | 与本仓库代码无关的**工具链限制**：MSVC 的 `/scanDependencies` 给分区的实现单元报出与接口单元同名的 BMI 输出，Ninja 因此认为两条规则生成同一个文件。两文件最小工程（分区接口单元 + 只写 `module M:A;` 的空实现单元）即可复现，CMake 4.3.2 与 VS 自带 4.3.1-msvc1 都一样。同一处还有第二个独立限制：实现单元必须 `import :<分区>`（否则看不到本分区声明，`error C2653`），CMake 会把「提供又 import 同一分区名」判成自环。**结论：矩阵里的 Ninja 生成器目前只对「分区不留实现单元」的工程可用**，本仓库验收一律以 VS 生成器为准；详见 `docs/architecture.md` 分类台账第 13 条 |
+| `error C7684` / `C7621`（同一文件被编两次） | 同 `C2953`：实现单元只能出现在 `dglab_modules` 的普通源列表里，别再让它同时进 `add_executable` / 普通源分组或 `FILE_SET` |
+| `Circular dependency detected in the C++ module import graph`（Ninja 报，VS 生成器不报） | **成因**：CMake 的模块依赖图按提供者单元建边，`import Dglab.X;` 指向模块 X 的**全部**单元（聚合接口 + 各分区接口 + 各实现单元）。于是 A 的某个单元 `import Dglab.B`、B 的某个单元又 `import Dglab.A` 就成环。**VS 生成器不执行依赖环检查，所以这类问题在 VS 下一直是绿的，只有 `-G Ninja` 才会在 `cmake_ninja_dyndep` 阶段报出来**。两条解法：① **合并强耦合分区**——impl⇄impl 互调只有这条路彻底；② **把具体类型从接口签名挪走**（参数改 `QObject*`，实现单元再 `qobject_cast` 还原，见阶段 11 的 `watch_coyote`）——只对「接口 → 对方」那一类边有效。静态版本用 `python scripts/check_module_cycles.py`（已接进 `dglab_check_module_gmf` 与三平台 CI，见台账阶段 12 条目）。**本仓库已通过合并强耦合分区消除该问题；新增分区时若出现该报错，优先考虑合并或去类型化** |
+| `multiple rules generate CMakeFiles/…/Dglab.X-Y.ifc`（Ninja 报） | **成因**：实现单元写成了分区实现单元 `module Dglab.X:Y;` 却没 `import :Y;`，MSVC 的 `/scanDependencies` 于是为分区的接口与实现各报一个同名 BMI，Ninja 认为两条规则生成同一个文件。**解法**：实现单元一律写成主模块实现单元 `module Dglab.X;` 并显式 `import :Y;` 取本分区声明（两文件最小工程即可复现，CMake 4.3.2 与 VS 自带 4.3.1-msvc1 一致） |
+| `error C2230: could not find module 'Dglab.X'`（只出现在 `_autogen/mocs_compilation.cpp`，Ninja 报，VS 生成器不报） | Ninja 生成器不扫描 AUTOGEN 产物（VS 生成器给所有文件都开 `ScanSourceForModuleDependencies`），而 Q_OBJECT 头（Ui 桥接头、`tests/StubOutputDevice.h`）里有 `import Dglab.X;`，汇总出来的 TU 就拿不到模块引用。**解法**：对该目标调用 `dglab_fix_automoc_module_import(<目标> dglab_modules)`（cmake/Modules.cmake）——它加 `/ifcSearchDir` 指向模块库的 IFC 目录并让模块库先构建 |
+
 | `error C1001: Internal compiler error`（落在 `module/utilities.h`，位置指向 `.cppm` 的 EOF，具误导性） | 编译器缺陷，与代码正确性无关。已复现的边界：`<QJSEngine>` 进模块 GMF（`RuleExpression`）、Ui 层 16 个 Q_OBJECT 桥接类作为模块接口单元、`Q_DECLARE_METATYPE` 类宏进 purview。这些结构一律留在模块外，详见 `docs/architecture.md` 分类台账 |
 | `error C1083: Cannot open include file: 'QBluetoothDeviceDiscoveryAgent'` 之类 | 声明里暴露了某 Qt 模块的类型，但 `dglab_modules` 只把该 Qt 模块作为 PRIVATE 链接。按「声明暴露 → PUBLIC / 仅实现用 → PRIVATE」把对应 Qt 模块提为 PUBLIC，并把它加进该层的 GMF 头集合 |
 | 构建能过但链接报 `cannot convert 'X *' to 'X *'`（同名类型两份） | 未迁移头里的**前置声明**遮蔽了模块实体。删掉前置声明，改成「GMF 头集合 include + `import`」 |

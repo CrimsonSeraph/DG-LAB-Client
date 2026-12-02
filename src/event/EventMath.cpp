@@ -14,9 +14,9 @@ module;
 #include <cstddef>
 #include <vector>
 
-module Dglab.Event:EventMath;
+module Dglab.Event;
 
-// 分区单元对接口分区没有隐式可见性，必须显式 import 自己的分区（以及用到的兄弟分区）
+// 主模块实现单元对分区没有隐式可见性：自己的分区与用到的兄弟分区都要显式 import
 import :EventMath;
 import :EventMapping;
 

@@ -29,9 +29,9 @@ module;
 #include <algorithm>
 #include <memory>
 
-module Dglab.Ble:BleDeviceManager;
+module Dglab.Ble;
 
-// 分区单元对其它分区/模块没有隐式可见性（CoyoteBleController 的声明在本分区接口单元里）
+// 主模块实现单元对分区与其它模块没有隐式可见性（CoyoteBleController 的声明在本分区接口单元里）
 import Dglab.Core;
 import :BleDeviceManager;
 import :IOutputDevice;

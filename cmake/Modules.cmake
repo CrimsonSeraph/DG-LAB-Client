@@ -37,3 +37,20 @@ function(dglab_add_module_moc _target _interface _inc_name)
 	# 实现单元里 #include "moc_<Name>.inc"：构建目录必须在包含路径里
 	target_include_directories(${_target} PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")
 endfunction()
+
+# dglab_fix_automoc_module_import(<目标> <模块库目标>)
+#  - Ninja 生成器不扫描 AUTOGEN 产物（VS 生成器给所有文件都开 ScanSourceForModuleDependencies），
+#    于是「Q_OBJECT 头里 import Dglab.X;」的类经 AUTOMOC 汇总进 _autogen/mocs_compilation.cpp 后
+#    拿不到模块引用，cl 报 error C2230: could not find module 'Dglab.X'。
+#  - 这里让 cl 按模块名到模块库的 IFC 输出目录里查找（/ifcSearchDir），并把 IFC 的产出排到编译之前
+#    （add_dependencies 保证依赖目标先构建完，再编本源）。
+#  - 只对 MSVC + Ninja 生效：VS 生成器本来就扫这些文件，其它生成器的模块查找机制不同。
+function(dglab_fix_automoc_module_import _target _modules)
+	if(NOT MSVC OR NOT CMAKE_GENERATOR MATCHES "Ninja")
+		return()
+	endif()
+	target_compile_options(${_target} PRIVATE
+		"/ifcSearchDir${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${_modules}.dir")
+	add_dependencies(${_target} ${_modules})
+endfunction()
+
