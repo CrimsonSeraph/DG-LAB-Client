@@ -336,3 +336,6 @@ void EventBridge::apply_change() {
     }
     runtime_->reload();
 }
+
+// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+#include "moc_EventBridge.inc"

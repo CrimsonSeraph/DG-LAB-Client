@@ -965,3 +965,6 @@ WaveSection* WaveBridge::selected_section() {
     }
     return &draft_sections_[static_cast<size_t>(selected_section_)];
 }
+
+// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+#include "moc_WaveBridge.inc"

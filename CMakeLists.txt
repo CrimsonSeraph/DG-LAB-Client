@@ -925,9 +925,46 @@ add_dependencies(dglab_modules dglab_check_module_gmf)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)
-# 宿主的 Ui 桥接头（include/ui/*.h）里有 import：AUTOMOC 汇总出来的 mocs_compilation.cpp
-# 在 Ninja 下拿不到模块引用，见 cmake/Modules.cmake 的说明
-dglab_fix_automoc_module_import(${PROJECT_NAME} dglab_modules)
+# 宿主的 Ui 桥接头（include/ui/*.h）不迁入模块，但每个都含 import：它们若交给 AUTOMOC，
+# 汇总出来的 _autogen/mocs_compilation.cpp 会间接引入 import，而 CMake 不扫描 AUTOGEN 产物，
+# Ninja 下这条 TU 拿不到模块搜索路径（cl: error C2230）。这里与模块分区用同一套配方：
+# moc -i 生成为构建目录里的 moc_<Name>.inc，由 src/ui/<Name>.cpp 末尾 #include 取 metaobject，
+# 桥接头本身 SKIP_AUTOMOC。列表必须覆盖 include/ui 下每一个 Q_OBJECT 类
+# （ModuleBannerImageProvider / QrImageProvider 是 QQuickImageProvider，没有 Q_OBJECT，不需要进）。
+set(_dglab_ui_moc_names
+	AppBridge
+	DeviceController
+	EventBridge
+	HomeBridge
+	LogBridge
+	MarketBridge
+	ModuleBridge
+	NoticeBridge
+	RuleGraphBridge
+	ThemeManager
+	TrayController
+	UiConnector
+	UpdateBridge
+	WaveBridge
+)
+foreach(_dglab_ui_moc_name IN LISTS _dglab_ui_moc_names)
+	dglab_add_module_moc(${PROJECT_NAME} include/ui/${_dglab_ui_moc_name}.h
+		moc_${_dglab_ui_moc_name}.inc
+	)
+endforeach()
+
+# 断言: include/ui 下每个写了 Q_OBJECT 的头都必须登记在上面，否则 AUTOMOC 会把它塞回 mocs_compilation.cpp，
+# 而该汇总单元不被模块扫描，GCC/AppleClang 下会报 module not found
+file(GLOB _dglab_ui_headers ${CMAKE_CURRENT_SOURCE_DIR}/include/ui/*.h)
+foreach(_dglab_ui_header IN LISTS _dglab_ui_headers)
+	file(READ ${_dglab_ui_header} _dglab_ui_text)
+	if(_dglab_ui_text MATCHES "Q_OBJECT")
+		get_filename_component(_dglab_ui_stem ${_dglab_ui_header} NAME_WE)
+		if(NOT _dglab_ui_stem IN_LIST _dglab_ui_moc_names)
+			message(FATAL_ERROR "include/ui/${_dglab_ui_stem}.h 含 Q_OBJECT 但未登记到自管 moc 列表，会重新触发 AUTOGEN import 问题")
+		endif()
+	endif()
+endforeach()
 
 # 插件 SDK：宿主与插件共用的 C ABI 动态库
 # 只导出 extern "C" 函数，不导出 C++ 类、不跨模块传 STL 容器，也不链接宿主内部实现
@@ -1130,9 +1167,10 @@ if(DGLAB_BUILD_TESTS)
 			${CMAKE_CURRENT_SOURCE_DIR}/include
 			${CMAKE_CURRENT_SOURCE_DIR}/include/ble
 	)
-	# StubOutputDevice 经门面头 include/ble/IOutputDevice.h（内含 import Dglab.Ble）取声明：
-	# 它的元对象同样落在 AUTOMOC 汇总单元里，Ninja 下要显式补模块查找路径
-	dglab_fix_automoc_module_import(device_link_test dglab_modules)
+	# StubOutputDevice 经门面头 include/ble/IOutputDevice.h（内含 import Dglab.Ble）取声明，
+	# 交给 AUTOMOC 会让汇总单元带进 import（Ninja 下报 C2230）：改为自管 moc，
+	# 元对象覆盖在测试 TU 末尾（见 cmake/Modules.cmake）
+	dglab_add_module_moc(device_link_test tests/StubOutputDevice.h moc_StubOutputDevice.inc)
 	add_test(NAME device_link_test COMMAND device_link_test)
 
 	# 爪印无线按钮传感器 V1.1 输入侧（50 指令构造、51/5A/5B/5C/D0/F1 解析与 F1 的 /2 展示、数值钳制、

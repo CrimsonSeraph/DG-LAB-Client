@@ -228,3 +228,6 @@ int main() {
     std::fprintf(stderr, "device_link_test: %d assertion(s) failed\n", failed);
     return 1;
 }
+
+// StubOutputDevice 的元对象（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+#include "moc_StubOutputDevice.inc"

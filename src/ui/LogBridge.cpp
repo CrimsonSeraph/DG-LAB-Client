@@ -220,3 +220,6 @@ void LogBridge::save_export_settings() {
     config.save_all();
     emit exportSettingsChanged();
 }
+
+// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+#include "moc_LogBridge.inc"

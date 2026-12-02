@@ -829,3 +829,6 @@ QPointF RuleGraphBridge::input_port_position(const GraphNode& node, int port) co
 QPointF RuleGraphBridge::output_port_position(const GraphNode& node) const {
     return QPointF(node.x + kNodeWidth, node.y + kHeaderHeight / 2.0);
 }
+
+// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+#include "moc_RuleGraphBridge.inc"

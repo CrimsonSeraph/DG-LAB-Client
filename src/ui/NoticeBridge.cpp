@@ -175,3 +175,6 @@ void NoticeBridge::load() {
     level_ = found_level;
     emit notice_changed();
 }
+
+// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+#include "moc_NoticeBridge.inc"
