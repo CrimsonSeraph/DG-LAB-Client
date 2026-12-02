@@ -1,6 +1,9 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "wave/DglabWaveHeaders.hpp"
+import Dglab.Wave;
+
 #include "WaveBridge.h"
 
 #include "DebugLog.h"

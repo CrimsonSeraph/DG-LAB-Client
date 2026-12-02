@@ -1,6 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "wave/DglabWaveHeaders.hpp"
+
 #include "rule/DglabRuleHeaders.hpp"
 
 #include "HomeBridge.h"
@@ -10,6 +12,7 @@
 #include "module/DglabModuleHeaders.hpp"
 
 import Dglab.Core;
+import Dglab.Wave;
 import Dglab.Rule;
 import Dglab.Module;
 #include "DebugLog.h"

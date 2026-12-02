@@ -12,10 +12,12 @@
 // （用例波形多为 1~2 帧、频率字节恒为 0x0A，判为「10 秒以下 / 纯高频 / 自定义波形」）。
 // 全部用例在临时目录内构造，不触碰仓库 config/
 
+#include "wave/DglabWaveHeaders.hpp"
+
 #include "core/DglabCoreHeaders.hpp"
 
 import Dglab.Core;
-#include "TagCatalog.h"
+import Dglab.Wave;
 #include "Wave.h"
 #include "WaveLibrary.h"
 

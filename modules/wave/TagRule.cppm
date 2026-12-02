@@ -1,11 +1,16 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/wave/TagRule.h 迁入模块。
+// 接口单元只放声明，实现单元在 src/wave/TagRule.cpp。
 
-#include <QString>
-#include <QStringList>
+module;
 
+#include "wave/DglabWaveHeaders.hpp"
+
+export module Dglab.Wave:TagRule;
+
+export {
 struct Wave;
 
 // TagRule - 内置标签的自动判定规则
@@ -25,3 +30,4 @@ namespace TagRule {
     bool is_auto_tag(const QString& tag);
 
 } // namespace TagRule
+}

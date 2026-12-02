@@ -69,6 +69,8 @@ DG-LAB-Client/
 
 ## 模块与分区
 
+**阶段 7：Wave 层已迁移**——波形层 5 个分区（Wave、TagCatalog、TagRule、WaveImportExport、WaveLibrary）进模块 `Dglab.Wave`，WaveLibrary 是第六个 Q_OBJECT 分区；**接口级零外部模块依赖**（不 import Core/Module/Rule/EventModel），只有实现单元 `WaveLibrary.cpp` import `Dglab.Core` 取 AppConfig，miniz（`<miniz.h>`）只出现在实现单元 `WaveImportExport.cpp` 的 GMF 里。已迁模块共 12 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 个分区）。以下为阶段 6 及更早的历史记录：
+
 **阶段 6：Rule 层已迁移**——规则层 3 个分区（Rule、RuleGraph、RuleManager）进模块 `Dglab.Rule`，RuleManager 是第五个 Q_OBJECT 分区。迁完后 **EventRuleBridge 已删除**：EventRuntime 的实现单元直接 `import Dglab.Rule;` 调 `RuleManager::instance()`；`dglab_modules` 的过渡包含路径也清掉了 `include/rule`。已迁模块共 11 个：Core 12 个分区、Event 6 个、EventModel 1 个、Module 4 个、Rule 3 个。一个额外发现：`<QJSEngine>` 不能进模块单元的 GMF（MSVC 19.52 在 IFC 收尾阶段 `error C1001`），规则表达式求值因此抽到常规 TU `src/rule/RuleExpression.cpp`。已迁移的分区由聚合单元 `modules/<层>/Dglab.<层>.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用模块里的类型。
 
 模块一层一个，层内一个类一个分区，接口单元按层汇总：
@@ -80,7 +82,7 @@ DG-LAB-Client/
 | `Dglab.Event` | `src/event` | 6 | 6 | EventMapping\*、EventConflict\*、EventMath\*、EventEngine\*、EventRuntime\*（Q_OBJECT）；事件 schema 由 `Dglab.EventModel` 转发导出（`export import Dglab.EventModel;`），`import Dglab.Event` 仍能拿到完整事件 API |
 | `Dglab.Module` | `src/module` | 5 | 4 | Module\*、PluginMeta\*、DataListener\*（Q_OBJECT）、ModuleManager\*（Q_OBJECT）；**ModuleValue = 永久桥接**（普通头 + 常规 TU，随插件一起编译，不迁） |
 | `Dglab.Rule` | `src/rule` | 3 | 3 | Rule\*、RuleGraph\*、RuleManager\*（Q_OBJECT）；表达式求值（QJSEngine）留在常规 TU `src/rule/RuleExpression.cpp` |
-| `Dglab.Wave` | `src/wave` | 5 | 0 | Wave、TagCatalog、TagRule、WaveImportExport、WaveLibrary |
+| `Dglab.Wave` | `src/wave` | 5 | 5 | Wave\*、TagCatalog\*、TagRule\*、WaveImportExport\*、WaveLibrary\*（Q_OBJECT）；miniz 只在实现单元 |
 | `Dglab.Ble` | `src/ble` | 9 | 0 | CivetFrames、OpossumFrames、PawFrames、IOutputDevice、CoyoteBleController、OpossumBleController、PawPrintsBleController、CivetBleController、BleDeviceManager |
 | `Dglab.Device` | `src/device` | 1 | 0 | DeviceValueBridge |
 | `Dglab.Net` | `src/net` | 2 | 0 | DglabRelayServer、IpSelector |
@@ -128,8 +130,22 @@ DG-LAB-Client/
 | 2 | ~~`EventDefinition` 的 re-export 形态~~ **已清零（阶段 5）** | 事件 schema 已独立成模块 `Dglab.EventModel`（`modules/eventmodel/{Dglab.EventModel,EventDefinition}.cppm` + `src/event/EventDefinition.cpp` 实现单元）：原来的 `include/event/EventDefinition.h` 普通头、`Dglab.Event:EventDefinition` 分区与 `export using` 形态都已删除。`Dglab.Module:PluginMeta` 直接 `import Dglab.EventModel;` 取类型，`Dglab.Event` 用 `export import Dglab.EventModel;` 保持「import Dglab.Event 就能拿到事件 schema」 | 为什么当初这么绕：`PluginMeta.h` 按值持有 `std::vector<EventDefinition>`，而它要经 `ModuleManager.h` 进模块单元的 GMF（GMF 不允许 import），所以 schema 只能留在全局模块 | 阶段 5 已完成 | `ls include/event/` 不再有 `EventDefinition.h`（已满足） |
 | 3 | ~~规则层取数桥 `include/event/EventRuleBridge.hpp` + `src/event/EventRuleBridge.cpp`~~ **已清零（阶段 6）** | 两个文件已删除；`src/event/EventRuntime.cpp` 作为实现单元直接 `import Dglab.Rule;` 并调用 `RuleManager::instance().get_cascade_enabled_events()` / `RuleManager::cascade_changed`，行为与原桥一致 | 为什么当初这么绕：`RuleManager.h` 是含 import 的门面，不能进模块单元的 GMF | 阶段 6 已完成 | 两个文件不存在、`grep -rn rule_cascade_enabled_events` 为空（已满足） |
 | 4 | ~~`include/plugin/PluginMeta.h` 的位置~~ **已清零（阶段 5）** | 该头已删除，`PluginMeta` 只作为 `Dglab.Module:PluginMeta` 分区存在（`modules/module/PluginMeta.cppm` + `src/module/PluginMeta.cpp`）。`include/plugin/` 现在只剩真正的插件契约：`IPlugin.h`、`PluginHost.h`、`PathFinder.h`、`PythonRunner.h`、`plugin_export.h` | 为什么当初这么绕：宿主专用的侧车元数据被放在插件 SDK 的 PUBLIC 包含目录里，沿用旧的「模块/插件」混称 | 阶段 5 已完成 | `ls include/plugin/` 不含 `PluginMeta.h`（已满足） |
-| 5 | `dglab_modules` 的过渡包含路径 | `target_include_directories(dglab_modules PUBLIC …)` 现只剩 4 条：`include/module`（永久桥接 `ModuleValue.h`）、`include/plugin`（`PluginHost.h` 内部的裸 `IPlugin.h`）、`include/wave`（`WaveLibrary.h` / `Wave.h`）、`third_party/miniz`（`ModuleManager.cpp` 的 GMF 用 `miniz.h` 解包） | 这几层的头用**裸文件名**互相包含，而模块单元的 GMF 需要能直接 include 它们；`include/rule` 已在阶段 6 删除 | 逐层删除：`include/wave` → 阶段 7；`third_party/miniz` → 阶段 11；`include/plugin`、`include/module` → 插件契约层与永久桥接决定其去留（阶段 11 复核） | 过渡项只剩 `include/module` 与 `include/plugin` |
+| 5 | `dglab_modules` 的过渡包含路径 | `target_include_directories(dglab_modules PUBLIC …)` 现只剩 3 条：`include/module`（永久桥接 `ModuleValue.h`）、`include/plugin`（`PluginHost.h` 内部的裸 `IPlugin.h`）、`third_party/miniz`（`ModuleManager.cpp` 与 `WaveImportExport.cpp` 的 GMF 用 `miniz.h`） | 这几层的头用**裸文件名**互相包含，模块单元的 GMF 需要能直接 include 它们；`include/wave` 已在阶段 7 删除 | `include/module`、`include/plugin` → 阶段 11 复核（插件契约层与永久桥接决定去留）；`third_party/miniz` → 阶段 11（两处使用随模块单元长期存在，可能转 permanent） | 过渡项只剩 `include/module`、`include/plugin`、`third_party/miniz` |
 | 6 | 未覆盖的 CI | Linux / macOS 上的模块构建从未实跑（`gate.untested` 记录的同一件事）；编译器门槛 GCC ≥ 14 / Clang ≥ 16 只写在 CMake 里，没有平台真正编过模块 | 本地只有 MSVC 19.52 + Qt 6.9.3；跨平台验证需要 CI 机器 | 阶段 11：三平台 CI 都要编过 `dglab_modules`（至少构建该目标，不必跑全部测试） | 三个 `build-*.yml` 都构建过 `dglab_modules` 且为绿 |
+
+
+**分类台账（debt vs permanent）**：阶段 11 只能清 **debt**；标注 **permanent** 的是长期结构，误删会破坏构建或插件契约，必须保留。
+
+| 项 | 分类 | 判据 |
+| --- | --- | --- |
+| 7 个门面头（见下表） | **debt** | 未迁移的头/源还在 `#include` 它们；对应层迁移后逐个删除 |
+| `EventDefinition` re-export 形态 | 已清零（阶段 5） | 事件 schema 已是独立模块 `Dglab.EventModel` |
+| `EventRuleBridge` 两文件 | 已清零（阶段 6） | EventRuntime 直接 `import Dglab.Rule;` |
+| `include/plugin/PluginMeta.h` 的位置 | 已清零（阶段 5） | 声明只在 `Dglab.Module:PluginMeta` |
+| `dglab_modules` 过渡包含路径（`include/module`、`include/plugin`、`third_party/miniz`） | **debt**（其中 `third_party/miniz` 可能转 permanent） | `include/module`/`include/plugin` 随插件契约层迁移消失；miniz 的两处使用（`ModuleManager.cpp`、`WaveImportExport.cpp`）都在模块单元里长期存在，阶段 11 复核后若确认无法移除即标 permanent |
+| 未覆盖的 Linux/macOS 模块 CI | **debt** | 阶段 11 让三平台 CI 都编过 `dglab_modules` |
+| **`ModuleValue`（永久桥接）** | **permanent** | `include/module/ModuleValue.h` + `src/module/ModuleValue.cpp` 必须与每个插件一起编译（`cmake/Plugins.cmake` 直接引用），插件侧构造数值要用它；迁进模块会让插件依赖宿主 BMI，与插件 C ABI 隔离原则冲突。**阶段 11 不得删除、不得迁移** |
+| **`include/rule/RuleExpression.hpp` + `src/rule/RuleExpression.cpp`** | **permanent** | `<QJSEngine>` 进模块单元的 GMF 会让 MSVC 19.52 崩在 IFC 收尾（`error C1001`，见 [build.md](build.md) 常见错误表）；只要编译器/Qt 现状不变，表达式求值就必须留在常规 TU。阶段 11 只能复核「是否已有新编译器修复」，不能直接搬进模块 |
 
 **第 1 条逐条展开（门面头与它的包含者）**
 
@@ -142,6 +158,9 @@ DG-LAB-Client/
 | `include/device/DeviceValueBridge.h` | 无（只被 5 个 `.cpp` 包含） | — | Device 层迁移（阶段 9）：设备桥进模块并 `import Dglab.Event;`；它现在带 import 只是为了安置 `EventRuntime` 的前置声明 | 该文件不存在 |
 | `include/ui/EventBridge.h` | 无（只被 2 个 `.cpp` 包含） | — | Ui 层迁移（阶段 10），同上 | 该文件不存在 |
 | `include/event/EventMath.h` | `include/ui/DeviceController.h` | 3 个测试 `.cpp` | Ui 层（`DeviceController`）迁移（阶段 10）后删除；测试改成 `import Dglab.Event;` | 该文件不存在，`modules/event/` 仍导出 `:EventMath` |
+| `include/rule/RuleGraph.h` | `include/ui/RuleGraphBridge.h` | 3 个测试 `.cpp` | Ui 层迁移（阶段 10） | 该文件不存在 |
+| `include/wave/Wave.h` | `include/ui/WaveBridge.h` | 4 个测试 `.cpp` | Ui 层迁移（阶段 10） | 该文件不存在 |
+| `include/wave/WaveLibrary.h` | `include/ui/WaveBridge.h` | `src/ui/{DeviceController,HomeBridge,WaveBridge}.cpp`、`main.cpp`、4 个测试 | Ui 层迁移（阶段 10） | 该文件不存在 |
 
 不变式（与第 1 条同生共死）：**门面头永远不能被任何模块单元的 GMF include**——GMF 里出现 import 就不是可移植的 C++20（实测 GCC 也不报语言错误，编译器不会替你兜底，只能靠规则和 CI）。
 

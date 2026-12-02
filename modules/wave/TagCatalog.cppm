@@ -1,13 +1,16 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/wave/TagCatalog.h 迁入模块。
+// 接口单元只放声明，实现单元在 src/wave/TagCatalog.cpp。
 
-#include <QString>
-#include <QStringList>
+module;
 
-#include <vector>
+#include "wave/DglabWaveHeaders.hpp"
 
+export module Dglab.Wave:TagCatalog;
+
+export {
 /// @brief 内置分类定义：分类名与该分类下的内置标签（列表顺序即展示顺序）
 struct TagCategoryDef {
     QString name;     ///< 分类名（内置分类名不可改）
@@ -39,3 +42,4 @@ public:
     /// @brief 官方波形按内置表自动挂载的标签（表中没有该波形时返回空列表）
     static QStringList builtin_tags_of_official_wave(const QString& wave_name);
 };
+}

@@ -1,16 +1,19 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/wave/WaveImportExport.h 迁入模块。
+// 接口单元只放声明，实现单元在 src/wave/WaveImportExport.cpp。
 
-#include "Wave.h"
+module;
 
-#include <QByteArray>
-#include <QString>
-#include <QStringList>
+#include "wave/DglabWaveHeaders.hpp"
 
-#include <vector>
+export module Dglab.Wave:WaveImportExport;
 
+// 分区单元对其它分区/模块没有隐式可见性，用到的要显式 import
+import :Wave;
+
+export {
 // 波形导入导出：JSON（单个波形对象或波形数组）、.pulse（单波形纯文本）与 zip（多波形归档）
 // 三套格式的解析与生成，本模块只做文本 / 字节与数据结构之间的转换，不读写文件、不判定名称冲突；
 // 文件读写与冲突策略落在 WaveLibrary（plan_import / apply_import / export_json / export_pulse / export_zip）
@@ -77,3 +80,4 @@ namespace wave_io {
     bool build_zip(const std::vector<ZipEntry>& entries, QByteArray& out, QString& error);
 
 } // namespace wave_io
+}

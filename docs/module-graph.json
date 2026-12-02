@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "phase-6-rule",
+  "status": "phase-7-wave",
   "conventions": {
     "naming": "一个层一个模块，命名 Dglab.<Layer>；接口单元在 modules/<layer>/，实现单元在 src/<layer>/",
     "interfaceUnit": "modules/<layer>/Dglab.<Layer>.cppm —— export module Dglab.<Layer>; 内部只有 export import :<Name>; 汇总本层全部分区",
@@ -476,7 +476,9 @@
             "include/wave/Wave.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 7,
+          "note": "原头已删除（包含者均为 .cpp/已迁移单元）；实现单元 import :Wave"
         },
         {
           "name": "TagCatalog",
@@ -486,7 +488,9 @@
             "include/wave/TagCatalog.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 7,
+          "note": "原头已删除（包含者均为 .cpp）"
         },
         {
           "name": "TagRule",
@@ -496,7 +500,9 @@
             "include/wave/TagRule.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 7,
+          "note": "原头已删除（包含者均为 .cpp）"
         },
         {
           "name": "WaveImportExport",
@@ -506,7 +512,9 @@
             "include/wave/WaveImportExport.h"
           ],
           "qobject": false,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 7,
+          "note": "原头已删除；实现单元 GMF 单独 include <miniz.h>（C 头，不进共享头集合）"
         },
         {
           "name": "WaveLibrary",
@@ -516,7 +524,9 @@
             "include/wave/WaveLibrary.h"
           ],
           "qobject": true,
-          "status": "planned"
+          "status": "migrated",
+          "phase": 7,
+          "note": "Q_OBJECT 分区：moc -i 生成 moc_WaveLibrary.inc；接口导出 4 个顶层类型（WaveConflictPolicy/WaveImportPlan/WaveImportResult/WaveTagCategory）+ 类；实现单元 import Dglab.Core 取 AppConfig"
         }
       ]
     },
@@ -900,6 +910,7 @@
     "阶段 4：Event 层 6 个分区迁入 Dglab.Event，GMF 头集合是 include/event/DglabEventHeaders.hpp（唯一来源，被所有 Dglab.Event 单元、门面头与 import 方 include）。EventDefinition 为「根分区 re-export」：类型仍在普通头里（export using ::X），EventDefinition.cpp 保持常规 TU——PluginMeta.h/DeviceValueBridge.h 按值持有这些类型且前者会进入模块单元的 GMF。EventRuntime 是第二个 Q_OBJECT 分区，沿用 dglab_add_module_moc。规则层取数桥 include/event/EventRuleBridge.hpp + src/event/EventRuleBridge.cpp 隔离含 import 的 RuleManager.h。dglab_modules 的过渡包含路径新增 include/module 与 include/plugin、include/wave",
     "迁移遗留清单（阶段性债）见 docs/architecture.md 的「模块与分区 → 迁移遗留清单（阶段性债）」：门面头 7 个、EventDefinition 的 re-export、EventRuleBridge、PluginMeta.h 的位置、dglab_modules 的过渡包含路径、未覆盖的 Linux/macOS 模块 CI，逐条给出解除条件与清零判据；阶段 11 收尾必须全部清零。本条只作指针，不重复正文",
     "阶段 5：Module 层 4 个分区迁入 Dglab.Module（Module / PluginMeta / DataListener / ModuleManager，后两个是 Q_OBJECT，用 dglab_add_module_moc），ModuleValue 标 permanentBridge 不迁。同时把事件 schema 抽成第 10 个模块 Dglab.EventModel：Dglab.Module:PluginMeta 与 Dglab.Event 各分区都 import 它，Dglab.Module 的实现单元与 Dglab.Event 的实现单元分别 import 对方，接口层只有 EventModel 被两边依赖这一条方向，因此无环（Dglab.Event 的接口单元不 import Dglab.Module，只有实现单元 import，实现单元不产出 BMI）。GMF 头集合新增 include/event/DglabEventModelHeaders.hpp 与 include/module/DglabModuleHeaders.hpp；dglab_modules 过渡包含路径新增 third_party/miniz",
-    "阶段 6：Rule 层 3 个分区迁入 Dglab.Rule（Rule / RuleGraph / RuleManager，RuleManager 为 Q_OBJECT）。接口级依赖只有 Dglab.Rule → Dglab.Core（std::shared_ptr<ConfigManager>），Dglab.Rule → Dglab.Module 只出现在实现单元；EventRuleBridge 两文件删除，EventRuntime.cpp 直接 import Dglab.Rule；dglab_modules 过渡包含路径删掉 include/rule。新发现：<QJSEngine> 进模块单元 GMF 会让 MSVC 19.52 在 IFC 收尾崩 error C1001，规则表达式求值抽到常规 TU src/rule/RuleExpression.cpp"
+    "阶段 6：Rule 层 3 个分区迁入 Dglab.Rule（Rule / RuleGraph / RuleManager，RuleManager 为 Q_OBJECT）。接口级依赖只有 Dglab.Rule → Dglab.Core（std::shared_ptr<ConfigManager>），Dglab.Rule → Dglab.Module 只出现在实现单元；EventRuleBridge 两文件删除，EventRuntime.cpp 直接 import Dglab.Rule；dglab_modules 过渡包含路径删掉 include/rule。新发现：<QJSEngine> 进模块单元 GMF 会让 MSVC 19.52 在 IFC 收尾崩 error C1001，规则表达式求值抽到常规 TU src/rule/RuleExpression.cpp",
+    "阶段 7：Wave 层 5 个分区迁入 Dglab.Wave（Wave / TagCatalog / TagRule / WaveImportExport / WaveLibrary，WaveLibrary 为 Q_OBJECT）。接口级零外部模块依赖，只有实现单元 WaveLibrary.cpp import Dglab.Core；miniz 只在 WaveImportExport.cpp 的 GMF。include/wave 只剩 GMF 头集合 + 两个门面头（Wave.h / WaveLibrary.h），TagCatalog/TagRule/WaveImportExport 三个头删除。dglab_modules 过渡包含路径删掉 include/wave。迁移遗留清单新增分类台账：ModuleValue 与 RuleExpression 标 permanent（阶段 11 不得清）"
   ]
 }

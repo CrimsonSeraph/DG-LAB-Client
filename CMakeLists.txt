@@ -265,18 +265,12 @@ set(NET
 )
 
 # 波形（wave）
+# 波形层：5 个分区已迁到模块 Dglab.Wave（见 CXX_MODULES 文件集）。
+# 这里只留 GMF 头集合与两个门面头（include/ui/WaveBridge.h 等未迁移代码仍在用）。
 set(WAVE
-	# 源文件
-	src/wave/TagCatalog.cpp
-	src/wave/TagRule.cpp
-	src/wave/Wave.cpp
-	src/wave/WaveImportExport.cpp
-	src/wave/WaveLibrary.cpp
 	# 头文件
-	include/wave/TagCatalog.h
-	include/wave/TagRule.h
+	include/wave/DglabWaveHeaders.hpp
 	include/wave/Wave.h
-	include/wave/WaveImportExport.h
 	include/wave/WaveLibrary.h
 )
 
@@ -810,6 +804,17 @@ target_sources(dglab_modules
 			src/rule/Rule.cpp
 			src/rule/RuleGraph.cpp
 			src/rule/RuleManager.cpp
+			modules/wave/Dglab.Wave.cppm
+			modules/wave/Wave.cppm
+			modules/wave/TagCatalog.cppm
+			modules/wave/TagRule.cppm
+			modules/wave/WaveImportExport.cppm
+			modules/wave/WaveLibrary.cppm
+			src/wave/Wave.cpp
+			src/wave/TagCatalog.cpp
+			src/wave/TagRule.cpp
+			src/wave/WaveImportExport.cpp
+			src/wave/WaveLibrary.cpp
 )
 # 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
 # Qt::Network 是 PUBLIC：UpdateManager 的声明里有 QNetworkAccessManager / QNetworkReply，
@@ -824,14 +829,12 @@ target_include_directories(dglab_modules
 		${CMAKE_CURRENT_SOURCE_DIR}/include
 		# AppVersion.h：AppConfig / DefaultConfigs 的 GMF 要用（构建期由 config/main.json 生成）
 		${DGLAB_GENERATED_DIR}
-		# 过渡用（模块层 / 波形层尚未迁移，它们的头用裸文件名互相包含）：
+		# 过渡用（模块层尚未迁移，它们的头用裸文件名互相包含）：
 		#   include/module —— ModuleValue.h（永久桥接）
 		#   include/plugin —— PluginHost.h 内部的裸 IPlugin.h
-		#   include/wave   —— WaveLibrary.h / Wave.h
-		#   third_party/miniz —— ModuleManager.cpp 的 GMF 用到 miniz.h（插件包解压）
+		#   third_party/miniz —— ModuleManager.cpp 与 WaveImportExport.cpp 的 GMF 用到 miniz.h
 		${CMAKE_CURRENT_SOURCE_DIR}/include/module
 		${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
-		${CMAKE_CURRENT_SOURCE_DIR}/include/wave
 		${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
 		# moc 生成的 .inc 落在构建目录：接口单元与实现单元都要能找到（见下方 dglab_add_module_moc）
 		${CMAKE_CURRENT_BINARY_DIR}
@@ -843,6 +846,7 @@ dglab_add_module_moc(dglab_modules modules/event/EventRuntime.cppm moc_EventRunt
 dglab_add_module_moc(dglab_modules modules/module/ModuleManager.cppm moc_ModuleManager.inc)
 dglab_add_module_moc(dglab_modules modules/module/DataListener.cppm moc_DataListener.inc)
 dglab_add_module_moc(dglab_modules modules/rule/RuleManager.cppm moc_RuleManager.inc)
+dglab_add_module_moc(dglab_modules modules/wave/WaveLibrary.cppm moc_WaveLibrary.inc)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)

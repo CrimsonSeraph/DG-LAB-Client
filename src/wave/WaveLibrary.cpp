@@ -1,23 +1,39 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "WaveLibrary.h"
+// WaveLibrary 分区的实现单元（模块 Dglab.Wave）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
+// 项目头、Qt 头与标准库头全部留在 GMF。
 
+module;
+
+#include "wave/DglabWaveHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
-import Dglab.Core;
-#include "DebugLog.h"
-#include "TagCatalog.h"
-#include "TagRule.h"
-#include "WaveImportExport.h"
+// moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QObject>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+#include <memory>
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
-
 #include <exception>
 #include <fstream>
+
+module Dglab.Wave:WaveLibrary;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import Dglab.Core;
+import :WaveLibrary;
+import :Wave;
+import :TagCatalog;
+import :TagRule;
+import :WaveImportExport;
 
 namespace {
 
@@ -1711,3 +1727,6 @@ QStringList WaveLibrary::builtin_tags_of_wave(const std::string& wave_name) cons
     }
     return Wave::normalize_tags(result);
 }
+
+// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+#include "moc_WaveLibrary.inc"

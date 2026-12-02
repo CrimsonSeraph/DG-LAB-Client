@@ -1,16 +1,28 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "WaveImportExport.h"
+// WaveImportExport 分区的实现单元（模块 Dglab.Wave）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）：
+// 项目头、Qt 头与标准库头全部留在 GMF。
+
+module;
+
+#include "wave/DglabWaveHeaders.hpp"
 
 // miniz 3.0.2（MIT，third_party/miniz）：仅使用内存 zip 读写 API
 #include <miniz.h>
-#include <nlohmann/json.hpp>
 
+#include <nlohmann/json.hpp>
 #include <cstring>
 #include <exception>
 #include <string>
 #include <vector>
+
+module Dglab.Wave:WaveImportExport;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import :WaveImportExport;
+import :Wave;
 
 namespace {
 

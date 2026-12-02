@@ -8,7 +8,7 @@
 | `event/` | 事件引擎 | 已迁到模块 `Dglab.Event` + `Dglab.EventModel`：只剩两份 GMF 头集合（`DglabEventHeaders.hpp`、`DglabEventModelHeaders.hpp`）、门面头 `EventMath.h`、规则层取数桥 `EventRuleBridge.hpp`；其余事件头（含 `EventDefinition.h`）全部删除 |
 | `rule/` | 规则引擎 | 已迁到模块 `Dglab.Rule`：只剩 GMF 头集合 `DglabRuleHeaders.hpp`、门面头 `RuleGraph.h`、QJSEngine 求值桥 `RuleExpression.hpp`（常规 TU，不能进模块）；`Rule` / `RuleManager` 的头与 `RuleManager_impl.hpp` 已删除 |
 | `module/` | 数值模块 | 已迁到模块 `Dglab.Module`：只剩 GMF 头集合 `DglabModuleHeaders.hpp` 与**永久桥接** `ModuleValue.h`（普通头，随插件一起编译）；`Module` / `ModuleManager` / `DataListener` 的头已删除 |
-| `wave/` | 波形 | `Wave` 与 `WaveLibrary` |
+| `wave/` | 波形 | 已迁到模块 `Dglab.Wave`：只剩 GMF 头集合 `DglabWaveHeaders.hpp` 与两个门面头 `Wave.h` / `WaveLibrary.h`；TagCatalog / TagRule / WaveImportExport 的头已删除 |
 | `ble/` | 蓝牙 | `IOutputDevice`（输出设备接口）、`CoyoteBleController`（兼扫描入口）、`OpossumBleController` |
 | `net/` | 网络 | `DglabRelayServer`、`IpSelector` |
 | `plugin/` | 插件接口 | `IPlugin`、`PluginHost`、`PathFinder`、`PythonRunner`、`plugin_export.h`（宿主专用的 `PluginMeta.h` 已随 Module 层迁移删除，声明只在 `Dglab.Module:PluginMeta`） |
