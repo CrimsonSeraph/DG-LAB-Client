@@ -133,6 +133,16 @@ jobs:
         run: python3 scripts/check_module_cycles.py
 
 
+      - name: 安装 LLVM Clang
+        shell: bash
+        run: |
+          set -euo pipefail
+          # AppleClang 在 CMake 里没有模块扫描（CMake 只认 Clang 这个 ID），必须换成 Homebrew 的 LLVM
+          brew install llvm
+          LLVM_PREFIX="$(brew --prefix llvm)"
+          "$LLVM_PREFIX/bin/clang++" --version
+          echo "CC=$LLVM_PREFIX/bin/clang" >> "$GITHUB_ENV"
+          echo "CXX=$LLVM_PREFIX/bin/clang++" >> "$GITHUB_ENV"
       - name: 配置 CMake（Ninja，通用二进制，Release）
         shell: bash
         run: |

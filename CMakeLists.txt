@@ -28,6 +28,13 @@ if(_dglab_mod_min GREATER 0)
 			"C++20 模块需要 ${_dglab_mod_min_desc} 或更高，当前是 ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}。\n"
 			"见 docs/build.md 的「C++20 模块」一节（含各平台工具链版本与安装方式）。")
 	endif()
+	if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
+		# CMake 的 C++20 模块扫描只认 Clang / GCC / MSVC 三个 ID，AppleClang 不在其中
+		message(FATAL_ERROR
+			"AppleClang 不支持 CMake 的 C++20 模块扫描（CMake 只认 Clang / GCC / MSVC 三个编译器 ID）。"
+			"macOS 请改用 Homebrew 的 LLVM Clang：brew install llvm 后把 CC / CXX 指到 "
+			"$(brew --prefix llvm)/bin/clang(++)。详见 docs/build.md 的「C++20 模块」一节。")
+	endif()
 	if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 		# MSVC 的工具集版本要单独看：19.4 门槛对应 _MSC_VER >= 1940，实测 14.52 工具集（cl 19.52）可用
 		if(MSVC_TOOLSET_VERSION AND MSVC_TOOLSET_VERSION LESS 144)

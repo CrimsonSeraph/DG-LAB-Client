@@ -29,6 +29,16 @@
 - 写成 `module Dglab.<层>:<分区>;` 时 Ninja 生成器会失败：CMake 判定「既提供该分区又 import 该分区」是自环（`Circular dependency detected…`）；不 import 又会让接口与实现重复产出同名 BMI（`multiple rules generate …<分区>.ifc`）。VS 生成器两种都能过，所以这类错误只有在 Ninja 下才暴露，**改完必须用 Ninja 验证一次**。
 
 Visual Studio 与 Ninja 生成器在本仓库都是受支持的配置，CI 的 Windows 任务用 VS 生成器，Linux/macOS 任务默认用 Ninja。
+### 编译器（各平台）
+
+| 平台 | 编译器 | 说明 |
+| --- | --- | --- |
+| Windows | MSVC 19.4+（14.4x 工具集） | VS 与 Ninja 生成器都可用 |
+| Linux | LLVM Clang 18+ | GCC 14 有模块缺陷（gcc bug 118049，`conflicting global module declaration`），暂不可用 |
+| macOS | Homebrew LLVM Clang | AppleClang 不支持：CMake 的模块扫描只认 Clang / GCC / MSVC 三个编译器 ID，用 AppleClang 会在 `find_package(Qt6)` 阶段就报「compiler does not provide a way to discover the import graph dependencies」，CMakeLists 已对此显式报错 |
+
+CI 的 Linux 任务装 `clang-18` 并设 `CC/CXX`，macOS 任务 `brew install llvm` 后把 `CC/CXX` 指到 `$(brew --prefix llvm)/bin/clang(++)`。
+
 
 
 源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 12：彻底消除模块依赖环**（9 个模块、39 个分区、14 个 Q_OBJECT 分区；Ui 层与两处工具链边界永久留在模块外）（Core 12 个分区、Event 4 个、EventModel 1 个、Module 4 个、Rule 2 个、Wave 5 个、Ble 8 个、Device 1 个、Net 2 个，合计 39 个，其中 14 个是 Q_OBJECT 分区；Ui 层 16 个类永久留在模块外）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，九层的模块化已定稿（Ui 层与两处工具链边界永久留在模块外）；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
