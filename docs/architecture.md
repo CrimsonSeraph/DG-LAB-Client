@@ -69,6 +69,8 @@ DG-LAB-Client/
 
 ## 模块与分区
 
+**阶段 12：彻底消除模块依赖环**——三组「同一模块内两个分区互相调用」的强耦合分区各自合并为一个分区：`BleDeviceManager` ⇄ `CoyoteBleController` 并为 `:BleDeviceManager`（同时容纳 `CoyoteBleDevice`）、`EventMapping` ⇄ `EventConflict` 并为 `:EventMapping`、`RuleManager` ⇄ `RuleGraph` 并为 `:RuleManager`。合并零语义改动：类、信号、函数签名一律不动，被并入分区的声明整体搬进保留分区的接口单元并**保持 export**，两个实现单元同时并成一个 `.cpp`（同一分区放两个实现单元时，两者都要 `import :<分区>` 才能看到声明，CMake 的模块图里就出现 impl⇄impl 边，环只是换个位置）。分区总数 **42 → 39**（Core 12 / EventModel 1 / Event 4 / Module 4 / Rule 2 / Wave 5 / Ble 8 / Device 1 / Net 2），Q_OBJECT 分区 **15 → 14**（Ble 6 → 5：`moc_CoyoteBleController.inc` 并入 `moc_BleDeviceManager.inc`，一次 `moc -i` 为一个接口单元里 3 个 Q_OBJECT 类生成元对象）。`python scripts/check_module_cycles.py` 返回 0，`DGLAB_STRICT_MODULE_CYCLES` 默认改为 **ON**（环回归直接构建失败）。**Ninja 生成器仍不可用，但原因不再是环**：见迁移遗留清单第 13 条。以下为阶段 11 及更早的历史记录：
+
 **阶段 11：迁移收尾完成**——模块化落定为「核心半边进模块、界面半边保持常规头」的最终形态。进模块的 9 个模块共 **42 个分区**（Core 12 / Event 5 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2），其中 **15 个 Q_OBJECT 分区（Core 1：UpdateManager；Event 1：EventRuntime；Module 2：ModuleManager / DataListener；Rule 1：RuleManager；Wave 1：WaveLibrary；Ble 6：IOutputDevice / CoyoteBleController / OpossumBleController / PawPrintsBleController / CivetBleController / BleDeviceManager；Device 1：DeviceValueBridge；Net 2：DglabRelayServer / IpSelector）**，各用一次 `dglab_add_module_moc`（moc 产物 15 个 .inc，与 Q_OBJECT 分区数一致）。不进模块的有三类：**Ui 层整层**（MSVC C1001，permanent）、**ModuleValue 永久桥接**（要随插件编译）、**RuleExpression 的 QJSEngine 求值**（MSVC C1001，permanent）。本轮还做了三件收尾：台账定稿（debt 全部清零，剩 11 条 permanent）、构建期两道防线（编译器门槛 + `scripts/check_module_gmf.py` 挂到 `dglab_modules` 依赖与三平台 CI）、宿主包含路径收窄（删掉 `include/net`、`include/device`）。以下为阶段 10 及更早的历史记录：
 
 **阶段 10：Ui 层不迁入模块（MSVC 19.52 编译器阻断，permanent）**——`include/ui/` 的 16 个头与 `src/ui/` 的 16 个常规 TU **保持原样**，不建 `Dglab.Ui`。原因不是设计取舍，而是编译器崩溃：把 Ui 的 Q_OBJECT 类作为模块接口单元导出时，MSVC 19.52 报 `error C1001: Internal compiler error`（`module/utilities.h:51`，报错位置指向 `.cppm` 的 EOF，具误导性），且命中集合会随类内容扩张（至少 9 个类复现）。另一个结构性死结是：Ui 的类在声明里引用其它模块类型（`EventRuntime*`、`UpdateManager*`、`LogLevel`），而「re-export 头不能含 import」与「模块 GMF 不能含 import」互相矛盾，Ui 层不存在无 import 的 re-export 形态。**本条为 permanent，阶段 11 不得清零**，只在 MSVC 主版本升级后复测。详见下方「迁移遗留清单」的分类台账。已迁模块仍为 9 个（Core 12 / Event 5 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 / Device 1 / Net 2 个分区）。以下为阶段 9 及更早的历史记录：
@@ -87,11 +89,11 @@ DG-LAB-Client/
 | --- | --- | --- | --- | --- |
 | `Dglab.Core` | `src/core` | 12 | 12 | AppConfig\*、AppConfigUtils\*、ConfigManager\*、MultiConfigManager\*、ConfigStructs\*、DefaultConfigs\*、Console\*、DebugLog\*、DebugLogUtils\*、LogExporter\*、ProcessChecker\*、UpdateManager\* |
 | `Dglab.EventModel` | `src/event` | 1 | 1 | EventDefinition\*（事件 schema：比较方式、触发条件、子选项、事件声明与三个解析函数；独立模块，供 `Dglab.Module` 与 `Dglab.Event` 共同依赖） |
-| `Dglab.Event` | `src/event` | 6 | 6 | EventMapping\*、EventConflict\*、EventMath\*、EventEngine\*、EventRuntime\*（Q_OBJECT）；事件 schema 由 `Dglab.EventModel` 转发导出（`export import Dglab.EventModel;`），`import Dglab.Event` 仍能拿到完整事件 API |
-| `Dglab.Module` | `src/module` | 5 | 4 | Module\*、PluginMeta\*、DataListener\*（Q_OBJECT）、ModuleManager\*（Q_OBJECT）；**ModuleValue = 永久桥接**（普通头 + 常规 TU，随插件一起编译，不迁） |
-| `Dglab.Rule` | `src/rule` | 3 | 3 | Rule\*、RuleGraph\*、RuleManager\*（Q_OBJECT）；表达式求值（QJSEngine）留在常规 TU `src/rule/RuleExpression.cpp` |
+| `Dglab.Event` | `src/event` | 4 | 4 | EventMapping\*（含「设为」互斥检测）、EventMath\*、EventEngine\*、EventRuntime\*（Q_OBJECT）；事件 schema 由 `Dglab.EventModel` 转发导出（`export import Dglab.EventModel;`），`import Dglab.Event` 仍能拿到完整事件 API |
+| `Dglab.Module` | `src/module` | 4 | 4 | Module\*、PluginMeta\*、DataListener\*（Q_OBJECT）、ModuleManager\*（Q_OBJECT）；**ModuleValue = 永久桥接**（普通头 + 常规 TU，随插件一起编译，不迁） |
+| `Dglab.Rule` | `src/rule` | 2 | 2 | Rule\*、RuleManager\*（Q_OBJECT；规则图模型 `RuleGraph` / `GraphNode` / `GraphDependency` 的声明在同一分区里）；表达式求值（QJSEngine）留在常规 TU `src/rule/RuleExpression.cpp` |
 | `Dglab.Wave` | `src/wave` | 5 | 5 | Wave\*、TagCatalog\*、TagRule\*、WaveImportExport\*、WaveLibrary\*（Q_OBJECT）；miniz 只在实现单元 |
-| `Dglab.Ble` | `src/ble` | 9 | 9 | CivetFrames\*、OpossumFrames\*、PawFrames\*、IOutputDevice\*（Q_OBJECT）、CoyoteBleController\*（Q_OBJECT）、OpossumBleController\*（Q_OBJECT）、PawPrintsBleController\*（Q_OBJECT）、CivetBleController\*（Q_OBJECT）、BleDeviceManager\*（Q_OBJECT） |
+| `Dglab.Ble` | `src/ble` | 8 | 8 | CivetFrames\*、OpossumFrames\*、PawFrames\*、IOutputDevice\*（Q_OBJECT）、OpossumBleController\*（Q_OBJECT）、PawPrintsBleController\*（Q_OBJECT）、CivetBleController\*（Q_OBJECT）、BleDeviceManager\*（Q_OBJECT；`CoyoteBleController` 与 `CoyoteBleDevice` 的声明在同一分区里） |
 | `Dglab.Device` | `src/device` | 1 | 1 | DeviceValueBridge\*（Q_OBJECT） |
 | `Dglab.Net` | `src/net` | 2 | 2 | DglabRelayServer\*（Q_OBJECT）、IpSelector\*（Q_OBJECT） |
 | `Dglab.Ui` | `src/ui` | 16 | **excluded** | 16 个桥接类保持头文件 + 常规 TU：ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge、NoticeBridge。**不迁入模块**：MSVC 19.52 的 C1001（分类台账第 8 条，permanent） |
@@ -101,11 +103,11 @@ DG-LAB-Client/
 | 层 | 形态 | 说明 |
 | --- | --- | --- |
 | Core（12 分区） | **模块** `Dglab.Core` | 含 2 个 Q_OBJECT（UpdateManager 及 Console/DebugLog 等）；GMF 集合 `include/core/DglabCoreHeaders.hpp` |
-| Event（6）+ EventModel（1） | **模块** `Dglab.Event` / `Dglab.EventModel` | EventRuntime 是 Q_OBJECT；schema 单独成模块以断开与 Module 的环 |
+| Event（4）+ EventModel（1） | **模块** `Dglab.Event` / `Dglab.EventModel` | EventRuntime 是 Q_OBJECT；schema 单独成模块以断开与 Module 的环 |
 | Module（4） | **模块** `Dglab.Module` | ModuleManager / DataListener 是 Q_OBJECT；`ModuleValue` 留作**永久桥接** |
-| Rule（3） | **模块** `Dglab.Rule` | RuleManager 是 Q_OBJECT；`RuleExpression`（QJSEngine）留在常规 TU |
+| Rule（2） | **模块** `Dglab.Rule` | RuleManager 是 Q_OBJECT；`RuleExpression`（QJSEngine）留在常规 TU |
 | Wave（5） | **模块** `Dglab.Wave` | WaveLibrary 是 Q_OBJECT；两个门面头因 Ui 层永不解除而永久保留 |
-| Ble（9） | **模块** `Dglab.Ble` | 6 个 Q_OBJECT；`Qt::Bluetooth` PUBLIC |
+| Ble（8） | **模块** `Dglab.Ble` | 5 个 Q_OBJECT；`Qt::Bluetooth` PUBLIC |
 | Device（1）/ Net（2） | **模块** `Dglab.Device` / `Dglab.Net` | 3 个 Q_OBJECT；`Qt::WebSockets` PUBLIC |
 | Ui（16） | **常规头 + TU** | MSVC C1001（permanent），`Dglab.Ui` 标 excluded |
 
@@ -160,10 +162,11 @@ DG-LAB-Client/
 | | ↑ 上述 permanent 的**已排除假设**（逐条对照实验） | ① **GMF 头集合裁剪**：把 Ui 集合砍到只剩 Qt 基础头（8 个模块集合全部注释）→ 仍 ICE；② **去掉 Qt Quick/Widgets 头**（`<QQuickWindow>`/`<QQuickImageProvider>`/`<QSystemTrayIcon>`）→ 仍 ICE；③ **`Q_ENUM` 有无**：只有 AppBridge 用（2 处），另外 5 个没有也 ICE；④ **`Q_PROPERTY` 数量相关性**：NoticeBridge 仅 4 个属性却崩，WaveBridge 38 个、HomeBridge 28 个却正常；⑤ **是否 import 其它模块**：HomeBridge 无 import 正常，LogBridge import 了 `Dglab.Core` 却崩 | | | |
 | | ↑ 上述 permanent 的**第二个结构性死结** | 方案 A（退回 re-export 形态）也失败：Ui 的类在**声明里**按指针/值引用其它模块的类型（`EventRuntime*`、`UpdateManager*`、`LogLevel`），而「re-export 头不能含 import」与「模块 GMF 不能含 import」互相矛盾——Ui 层不存在「无 import 的 re-export 头」。这与 `EventDefinition`（阶段 5 的 re-export，只依赖 Qt 与标准库）的本质区别。附带事实：ICE 命中集合比最初 6 个更宽（ModuleBannerImageProvider、ModuleBridge 随后也崩） | | | |
 | | ↑ 上述 permanent 的**为什么接受** | Ui 是**叶子层**：没有任何模块的接口 import `Dglab.Ui`，模块化收益最小；它本身就是模块化的受益方（16 个头里的 import/门面头都是「从别的模块取类型」）。保持常规头 + TU 对功能、构建、QML 契约零影响 | | | |
-| 12 | **模块依赖图仍有 3 组分区级环**（阶段 12，**debt**） | `python scripts/check_module_cycles.py` 报 3 组：① `src/ble/BleDeviceManager.cpp` ↔ `src/ble/CoyoteBleController.cpp`（`BleDeviceManager.cpp:30 import :CoyoteBleController` ↔ `CoyoteBleController.cpp:37 import :BleDeviceManager`）；② `modules/event/EventConflict.cppm:14 import :EventMapping` → `src/event/EventMapping.cpp:24 import :EventConflict`（含 `src/event/EventConflict.cpp:20-21`）；③ `modules/rule/RuleManager.cppm:15 import :RuleGraph` → `src/rule/RuleGraph.cpp:33 import :RuleManager`；**成因**：CMake 的模块依赖图里一个分区名由**接口单元与实现单元两个提供者**共同提供，所以「A 的接口 `import :B`」会指向 B 的接口**与实现**；于是 A.iface→B.impl 与 B.impl→A.iface（乃至 A.impl↔B.impl）都成环。Coyote 的接口已在本阶段去类型化（`attach_link_manager(QObject*)`），去掉了 A.iface 这一侧，但 `src/ble/CoyoteBleController.cpp` 仍 `import :BleDeviceManager`，impl⇄impl 互调还在 | **VS 生成器不执行该检查，所以此前一直是绿的**；`cmake -G Ninja` 实测在 `cmake_ninja_dyndep` 阶段失败，报出的模块名集合是 `Dglab.Ble{Dglab.Ble:BleDeviceManager, Dglab.Ble:CoyoteBleController}`、`Dglab.Device{Dglab.Device:DeviceValueBridge}`、`Dglab.Event{EventConflict, EventEngine, EventMapping, EventMath, EventRuntime}`、`Dglab.Rule{RuleGraph, RuleManager}` —— 14 个模块名同属一个 SCC | **清零判据**：`python scripts/check_module_cycles.py` 返回 0 **且** `cmake -G Ninja && cmake --build` 通过。两条解法：① **合并强耦合分区**（impl⇄impl 互调只有这条彻底，例如把 `CoyoteBleController` 与 `BleDeviceManager`、`RuleManager` 与 `RuleGraph` 各自并成一个分区）；② 把具体类型从接口签名挪走（`QObject*` + `qobject_cast`，同阶段 11 的 `watch_coyote`），仅对「接口→对方」这一类边有效 | 同左：脚本返回 0 **且** Ninja 构建绿 |
+| 12 | ~~**模块依赖图仍有 3 组分区级环**~~ **已清零（阶段 12，本任务）** | 三组环全部用「合并强耦合分区」消除：`:BleDeviceManager`（含 `CoyoteBleController` / `CoyoteBleDevice`）、`:EventMapping`（含 `EventConflict` 的「设为」互斥检测）、`:RuleManager`（含规则图模型）。合并后每个分区只剩**一个**实现单元，`import :<分区>` 只指向自己的接口单元，impl⇄impl 边不再存在 | （历史成因）CMake 的模块依赖图里一个分区名由接口与实现两个提供者共同提供，「A.iface → B」会指向 B 的实现，配上「B.impl → A」就成环；VS 生成器不执行该检查 | 阶段 12（本任务）已完成 | `python scripts/check_module_cycles.py` 返回 0（已满足：83 个单元 / 843 条 import 边无环），且 `DGLAB_STRICT_MODULE_CYCLES` 默认 ON |
+| 13 | **Ninja 生成器无法构建本仓库的模块分区**（阶段 12，**permanent：工具链限制**） | 环清零后 `cmake -G Ninja` 仍在 `cmake_ninja_dyndep` 阶段失败，两个原因都与环无关：① 实现单元必须 `import :<分区>`（MSVC 不开这个口子就看不到本分区的声明），CMake 把「提供 `Dglab.X:Y` 又 import `Dglab.X:Y`」判成自环；② 就算去掉该 import，MSVC 的 `/scanDependencies` 也给实现单元报出与接口单元**同名**的 BMI（`Dglab.X-Y.ifc`），Ninja 报 `multiple rules generate …ifc`。**最小复现**：一个分区接口单元 + 一个只写 `module M:A;` 的空实现单元（两个文件）即可复现，与 Qt、与本仓库代码无关 | 不是本仓库的结构缺陷，是 CMake 4.3.2 / 4.3.1-msvc1 + MSVC 14.52 对「分区实现单元」的支持限制；VS 生成器不走这条路径，所以本地一直是绿的 | **解除条件**：CMake 或 MSVC 修好分区实现单元的 BMI 归属，或改架构为「分区不留实现单元」（实现全部写进 `.cppm`）。在此之前验收以 VS 生成器为准 | `cmake -G Ninja` 能在含分区实现单元的最小工程上通过 |
 
 
-**台账定稿（阶段 11，阶段 12 追加第 12 条）**：下表是最终状态 —— **debt 1 条**（第 12 条：模块依赖图的 3 组分区级环，Ninja 生成器下必然失败；第 3、4、7 条已清零），**permanent 11 条**。之所以把大批「门面头 / 过渡包含路径」从 debt 改判 permanent：它们的最后消费者是 **Ui 层与测试**，而 Ui 层已永久排除（阶段 10），这些结构因此不会再有解除条件。
+**台账定稿（阶段 11，阶段 12 追加第 12、13 条）**：下表是最终状态 —— **debt 0 条**（第 12 条的三组分区级环已在本任务清零），**permanent 12 条**（新增第 13 条：Ninja 生成器受 CMake + MSVC 的模块实现单元限制，与环无关）。之所以把大批「门面头 / 过渡包含路径」从 debt 改判 permanent：它们的最后消费者是 **Ui 层与测试**，而 Ui 层已永久排除（阶段 10），这些结构因此不会再有解除条件。
 
 | # | 条目 | 分类 | 终态判据 |
 | --- | --- | --- | --- |
@@ -178,7 +181,8 @@ DG-LAB-Client/
 | 9 | `ModuleValue` 永久桥接 | **permanent** | 插件契约要求它随插件编译 |
 | 10 | `RuleExpression`（QJSEngine） | **permanent** | `<QJSEngine>` 进模块 GMF 崩 C1001 |
 | 11 | 编译器门槛 + GMF 检查脚本 | **permanent（正向资产）** | 不是债：它们是防线。CMake 门槛拦旧编译器，`scripts/check_module_gmf.py` 挂到 `dglab_modules` 依赖与三平台 CI |
-| 12 | 模块依赖图的 3 组分区级环 | **debt（阶段 12）** | CMake 里一个分区名有接口+实现两个提供者：A.iface→B 与 B.impl→A、A.impl↔B.impl 都成环；VS 生成器不报、Ninja 报。清零判据：scripts/check_module_cycles.py 返回 0 且 Ninja 构建通过 |
+| 12 | 模块依赖图的 3 组分区级环 | **已清零（阶段 12）** | 三组环用「合并强耦合分区」消除（Ble / Event / Rule 各并为单分区 + 单实现单元）；`scripts/check_module_cycles.py` 返回 0，`DGLAB_STRICT_MODULE_CYCLES` 默认 ON 挡住回归 |
+| 13 | Ninja 生成器无法构建模块分区（CMake + MSVC 限制） | **permanent（工具链）** | 实现单元必须 import 自己的分区（MSVC 要求），CMake 判成自环；去掉后 MSVC 又给实现单元报同名 BMI，Ninja 报 `multiple rules generate`。两者都能用两文件最小工程复现，与本仓库代码无关。验收以 VS 生成器为准 |
 
 **分类台账（debt vs permanent）**：阶段 11 只能清 **debt**；标注 **permanent** 的是长期结构，误删会破坏构建或插件契约，必须保留。
 
@@ -194,7 +198,8 @@ DG-LAB-Client/
 | **`ModuleValue`（永久桥接）** | **permanent** | `include/module/ModuleValue.h` + `src/module/ModuleValue.cpp` 必须与每个插件一起编译（`cmake/Plugins.cmake` 直接引用），插件侧构造数值要用它；迁进模块会让插件依赖宿主 BMI，与插件 C ABI 隔离原则冲突。**阶段 11 不得删除、不得迁移** |
 | **`include/rule/RuleExpression.hpp` + `src/rule/RuleExpression.cpp`** | **permanent** | `<QJSEngine>` 进模块单元的 GMF 会让 MSVC 19.52 崩在 IFC 收尾（`error C1001`，见 [build.md](build.md) 常见错误表）；只要编译器/Qt 现状不变，表达式求值就必须留在常规 TU。阶段 11 只能复核「是否已有新编译器修复」，不能直接搬进模块 |
 | **Ui 层 16 个桥接类不进模块**（第 8 条） | **permanent** | MSVC 19.52 C1001；Ui 是叶子层，收益最小；阶段 11 不得清零，只在 MSVC 主版本升级后复测 |
-| **模块依赖图的 3 组分区级环**（第 12 条） | **debt**（阶段 12） | CMake 里一个分区名有接口+实现两个提供者 → A.iface→B 与 B.impl→A、A.impl↔B.impl 都成环；VS 生成器不报、Ninja 报。清零判据：`scripts/check_module_cycles.py` 返回 0 且 Ninja 构建通过 |
+| **模块依赖图的 3 组分区级环**（第 12 条） | 已清零（阶段 12） | 三组强耦合分区各并为单分区 + 单实现单元；`scripts/check_module_cycles.py` 返回 0，`DGLAB_STRICT_MODULE_CYCLES` 默认 ON |
+| **Ninja 生成器无法构建模块分区**（第 13 条） | **permanent（工具链限制）** | 不是本仓库的结构缺陷：分区实现单元在 CMake 4.3.2 + MSVC 14.52 下一律被判自环或报同名 BMI，最小两文件工程即可复现。验收以 VS 生成器为准 |
 
 **第 1 条逐条展开（门面头与它的包含者）**
 

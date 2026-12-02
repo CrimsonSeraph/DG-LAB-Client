@@ -261,7 +261,7 @@ set(EVENT
 
 # 蓝牙（ble）：扫描入口（CoyoteBleController）、郊狼 V3 / 负鼠 V1 输出驱动、
 # 爪印 V1.1 与灵猫 V1 输入侧直连，以及按 MAC 登记输出驱动的链路管理器（BleDeviceManager）
-# 蓝牙层：9 个分区已迁到模块 Dglab.Ble（见 CXX_MODULES 文件集）。
+# 蓝牙层：8 个分区已迁到模块 Dglab.Ble（见 CXX_MODULES 文件集）。
 # 这里只留 GMF 头集合与门面头 IOutputDevice.h（tests/StubOutputDevice.h 仍在用）。
 set(BLE
 	# 头文件
@@ -798,12 +798,10 @@ target_sources(dglab_modules
 			src/event/EventDefinition.cpp
 			modules/event/Dglab.Event.cppm
 			modules/event/EventMapping.cppm
-			modules/event/EventConflict.cppm
 			modules/event/EventMath.cppm
 			modules/event/EventEngine.cppm
 			modules/event/EventRuntime.cppm
 			src/event/EventMapping.cpp
-			src/event/EventConflict.cpp
 			src/event/EventMath.cpp
 			src/event/EventEngine.cpp
 			src/event/EventRuntime.cpp
@@ -818,10 +816,8 @@ target_sources(dglab_modules
 			src/module/ModuleManager.cpp
 			modules/rule/Dglab.Rule.cppm
 			modules/rule/Rule.cppm
-			modules/rule/RuleGraph.cppm
 			modules/rule/RuleManager.cppm
 			src/rule/Rule.cpp
-			src/rule/RuleGraph.cpp
 			src/rule/RuleManager.cpp
 			modules/wave/Dglab.Wave.cppm
 			modules/wave/Wave.cppm
@@ -839,13 +835,11 @@ target_sources(dglab_modules
 			modules/ble/OpossumFrames.cppm
 			modules/ble/PawFrames.cppm
 			modules/ble/IOutputDevice.cppm
-			modules/ble/CoyoteBleController.cppm
 			modules/ble/OpossumBleController.cppm
 			modules/ble/PawPrintsBleController.cppm
 			modules/ble/CivetBleController.cppm
 			modules/ble/BleDeviceManager.cppm
 			src/ble/IOutputDevice.cpp
-			src/ble/CoyoteBleController.cpp
 			src/ble/OpossumBleController.cpp
 			src/ble/PawPrintsBleController.cpp
 			src/ble/CivetBleController.cpp
@@ -893,7 +887,6 @@ dglab_add_module_moc(dglab_modules modules/module/DataListener.cppm moc_DataList
 dglab_add_module_moc(dglab_modules modules/rule/RuleManager.cppm moc_RuleManager.inc)
 dglab_add_module_moc(dglab_modules modules/wave/WaveLibrary.cppm moc_WaveLibrary.inc)
 dglab_add_module_moc(dglab_modules modules/ble/IOutputDevice.cppm moc_IOutputDevice.inc)
-dglab_add_module_moc(dglab_modules modules/ble/CoyoteBleController.cppm moc_CoyoteBleController.inc)
 dglab_add_module_moc(dglab_modules modules/ble/OpossumBleController.cppm moc_OpossumBleController.inc)
 dglab_add_module_moc(dglab_modules modules/ble/PawPrintsBleController.cppm moc_PawPrintsBleController.inc)
 dglab_add_module_moc(dglab_modules modules/ble/CivetBleController.cppm moc_CivetBleController.inc)
@@ -905,9 +898,9 @@ dglab_add_module_moc(dglab_modules modules/net/IpSelector.cppm moc_IpSelector.in
 # GMF 头集合约定检查（scripts/check_module_gmf.py）：构建 dglab_modules 前先跑，
 # 违规会以非 0 退出并打印「哪个单元缺哪个头集合 / 哪个门面头混进了 GMF」。
 # 规则说明见 docs/build.md 的「GMF 头集合规则」。
-# 环检查的严格度：默认只告警（本地 VS 生成器构建不被已知的环卡住），CI 传 ON 时失败。
-# 已知环与清零判据见 docs/architecture.md 的分类台账（阶段 12 条目）。
-option(DGLAB_STRICT_MODULE_CYCLES "模块依赖图出现环时让 dglab_check_module_gmf 失败" OFF)
+# 环检查的严格度：默认 ON（环已清零，回归即构建失败）。改用 OFF 只用于临时排查。
+# 环的成因、清零判据与台账见 docs/architecture.md 的分类台账（阶段 12 条目）。
+option(DGLAB_STRICT_MODULE_CYCLES "模块依赖图出现环时让 dglab_check_module_gmf 失败" ON)
 
 add_custom_target(dglab_check_module_gmf
 	COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_module_gmf.py

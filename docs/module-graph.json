@@ -10,7 +10,6 @@
         "BleDeviceManager",
         "CivetBleController",
         "CivetFrames",
-        "CoyoteBleController",
         "IOutputDevice",
         "OpossumBleController",
         "OpossumFrames",
@@ -47,7 +46,6 @@
       "name": "Dglab.Event",
       "layer": "event",
       "partitions": [
-        "EventConflict",
         "EventEngine",
         "EventMapping",
         "EventMath",
@@ -84,7 +82,6 @@
       "layer": "rule",
       "partitions": [
         "Rule",
-        "RuleGraph",
         "RuleManager"
       ]
     },
@@ -196,14 +193,6 @@
     {
       "item": "Ui 层的 16 个桥接类",
       "reason": "同上 C1001；Ui 是叶子层、无模块依赖它，收益最小"
-    }
-  ],
-  "knownIssues": [
-    {
-      "id": "ninja-module-cycles",
-      "summary": "3 组分区级环（Ble / Event / Rule），Ninja 生成器构建失败；VS 生成器不执行该检查",
-      "clearWhen": "scripts/check_module_cycles.py 返回 0 且 cmake -G Ninja 构建通过",
-      "detail": "docs/architecture.md 迁移遗留清单第 12 条"
     }
   ]
 }

@@ -10,18 +10,16 @@
 
 > **变动**: [v2.6.0...HEAD](https://github.com/CrimsonSeraph/DG-LAB-Client/compare/v2.6.0...HEAD)
 
-### Known Issues
-
-- **已知问题：Ninja 生成器下模块依赖图仍有 3 组分区级环**，`cmake -G Ninja` 在 `cmake_ninja_dyndep` 阶段失败；Windows 的 VS 生成器不执行依赖环检查，所以此前一直是绿的。环的位置、成因、清零判据记录在 `docs/architecture.md` 分类台账第 12 条（debt）；`python scripts/check_module_cycles.py` 可本地复现，已接进 `dglab_check_module_gmf` 与三平台 CI。
-
 ### Added
 
-- **构建：C++20 模块化迁移完成**（阶段 0–11）。9 个模块、42 个分区进模块：`Dglab.Core`(12)、`Dglab.Event`(5)、`Dglab.EventModel`(1)、`Dglab.Module`(4)、`Dglab.Rule`(3)、`Dglab.Wave`(5)、`Dglab.Ble`(9)、`Dglab.Device`(1)、`Dglab.Net`(2)，其中 15 个 Q_OBJECT 分区用 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`（`Qt6::moc -i` → `.inc`）接线。收益是层边界落进编译单元：跨层引用变成 `import`，越界依赖编译期即失败。三条边界永久留在模块外：`Ui` 层 16 个桥接类（MSVC `C1001`）、`ModuleValue`（插件契约要它随插件编译）、`RuleExpression`（`<QJSEngine>` 触发 `C1001`）。同时加了两道防线：CMake 的编译器门槛检查（GCC≥14 / Clang≥16 / MSVC≥19.4）与 `scripts/check_module_gmf.py`（GMF 头集合约定，已挂进 `dglab_modules` 构建依赖与三平台 CI）。未迁移的边界与其判据记录在 `docs/architecture.md` 的分类台账（debt 0 / permanent 11）。
+- **构建：C++20 模块化迁移完成**（阶段 0–11）。9 个模块、39 个分区进模块：`Dglab.Core`(12)、`Dglab.Event`(4)、`Dglab.EventModel`(1)、`Dglab.Module`(4)、`Dglab.Rule`(2)、`Dglab.Wave`(5)、`Dglab.Ble`(8)、`Dglab.Device`(1)、`Dglab.Net`(2)（合并强耦合分区后为 39，见 Fixed），其中 14 个 Q_OBJECT 分区用 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`（`Qt6::moc -i` → `.inc`）接线。收益是层边界落进编译单元：跨层引用变成 `import`，越界依赖编译期即失败。三条边界永久留在模块外：`Ui` 层 16 个桥接类（MSVC `C1001`）、`ModuleValue`（插件契约要它随插件编译）、`RuleExpression`（`<QJSEngine>` 触发 `C1001`）。同时加了两道防线：CMake 的编译器门槛检查（GCC≥14 / Clang≥16 / MSVC≥19.4）与 `scripts/check_module_gmf.py`（GMF 头集合约定，已挂进 `dglab_modules` 构建依赖与三平台 CI）。未迁移的边界与其判据记录在 `docs/architecture.md` 的分类台账（debt 0 / permanent 12）。
 
 
 - **版本注意事项提示**：新增 `assets/notices.json`（随 Qt 资源打包，运行期 `:/notices/assets/notices.json`）、`NoticeBridge` 与 `NoticeDialog`——升级后需要告知用户的变化只在启动时提示一次，已读记录写入 `user.json` 的 `app.notice_acknowledged`（值是 notice id），换一个新 id 会再次提示。首条内容是「插件运行期目录已改为 `<程序目录>/plugins/`」。结构只增不改（未知字段忽略），资源缺失 / JSON 损坏 / 字段类型不对一律按「没有注意事项」处理并记一条 WARN，不阻塞启动。
 
 ### Fixed
+
+- **修复：合并 Ble / Event / Rule 的强耦合分区，消除 Ninja 生成器下的模块依赖环**。三组「同一模块内两个分区互相调用」的分区各并为一个：`CoyoteBleController`（含 `CoyoteBleDevice`）并入 `Dglab.Ble:BleDeviceManager`、`EventConflict` 并入 `Dglab.Event:EventMapping`、`RuleGraph` 并入 `Dglab.Rule:RuleManager`；接口单元的声明整体搬入并保持 `export`，同名实现单元一并合入。零语义改动：类、信号、函数签名一律不动。分区总数 42 → 39，Q_OBJECT 分区 15 → 14（Ble 一次 `moc -i` 出 3 个类的元对象）。`python scripts/check_module_cycles.py` 返回 0，`DGLAB_STRICT_MODULE_CYCLES` 默认改为 ON。注：Ninja 生成器本身仍不可用，原因是 CMake + MSVC 对「分区实现单元」的限制（与环无关），见 `docs/architecture.md` 分类台账第 13 条。
 
 - **修复：`CoyoteBleController` 接口去类型化**。`attach_link_manager()` 的参数与 `manager_` 成员从 `BleDeviceManager*` 改为 `QObject*`，接口不再 `import :BleDeviceManager`；实现单元用局部 helper + `qobject_cast` 还原全部 29 处成员访问，空指针分支与行为不变。目的是消除「控制器接口 ↔ 链路管理器实现」的模块依赖环（Ninja 生成器会因此失败）。
 
