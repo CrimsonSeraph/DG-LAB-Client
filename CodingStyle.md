@@ -206,7 +206,7 @@ public: → protected: → private: → signals: → private slots:
 - 头文件使用 `#pragma once` 进行防止重复包含。
 - 未在本规范中明确提及的内容（如 switch 语句格式、异常处理方式等），可保持个人习惯，后续逐步补充。
 - 模板成员的定义并入所属分区的接口单元 (`modules/<layer>/<Name>.cppm`)。
-- 模块、分区与 GMF 头集合的约定见 [docs/architecture.md](docs/architecture.md) 与 [docs/build.md](docs/build.md)。
+- 模块、分区与 GMF 头集合的约定见 [docs/architecture.md](docs/architecture.md#分层与模块)。
 
 ### 11. 自动格式化（VS Code / Prettier / clang-format）
 
@@ -250,7 +250,7 @@ public: → protected: → private: → signals: → private slots:
 
 ## 模块与分区约定（C++20 模块）
 
-核心半边（Core / Event / EventModel / Module / Rule / Wave / Ble / Device / Net）使用 C++20 模块；**Ui 层保持常规头文件 + TU 形态**（原因见 `docs/architecture.md` 的分类台账）。改动时按下面约定：
+核心半边（Core / Event / EventModel / Module / Rule / Wave / Ble / Device / Net）使用 C++20 模块；**Ui 层保持常规头文件 + TU 形态**（见 `docs/architecture.md` 的「分层与模块」）。改动时按下面约定：
 
 - **文件放哪**：接口单元 `modules/<层>/<Name>.cppm`，实现单元 `src/<层>/<Name>.cpp`，两者**必须都在** `dglab_modules` 的 `FILE_SET CXX_MODULES` 里，也**不能**再出现在普通源分组里（否则同一个 .cpp 被编两次 → `C7684`/`C7621`）。每层一个聚合单元 `modules/<层>/Dglab.<层>.cppm`，只写 `export import :<分区>;`。
 - **命名**：模块 `Dglab.<层>`（首字母大写），分区 `<Name>` 与类同名；一个类一个分区。
@@ -260,4 +260,4 @@ public: → protected: → private: → signals: → private slots:
 - **宏 / 第三方 / Qt**：宏不随模块导出（`LOG_MODULE` 等仍靠 `core/DebugLog_macros.hpp` 这类零 include 的宏头）；三方与 Qt 头只放 GMF；门面头（内含 `import`）绝不能被 GMF include。
 - **moc**：Q_OBJECT 分区用 `dglab_add_module_moc(dglab_modules modules/<层>/<Name>.cppm moc_<Name>.inc)`，实现单元末尾 `#include "moc_<Name>.inc"`。不要手工跑 moc。
 
-细节与常见错误见 `docs/build.md` 的「C++20 模块」一节。
+细节与常见错误见 `docs/architecture.md` 的「C++20 模块」一节。

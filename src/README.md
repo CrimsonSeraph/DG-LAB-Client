@@ -32,11 +32,11 @@ src/
 
 > 模块化迁移后，接口单元（`.cppm`）在 `modules/<层>/`，本目录下同名的 `.cpp` 是它们的实现单元（`module Dglab.<层>:<Name>;`）。当前已迁移 **core 全部 12 个分区**、**event 6 个分区**、**事件 schema 模块 `Dglab.EventModel`**、**module 4 个分区**、**rule 3 个分区**（`modules/rule/`）、**wave 5 个分区**（`modules/wave/`，模块 `Dglab.Wave`）、**ble 9 个分区**（`modules/ble/`，模块 `Dglab.Ble`，6 个 Q_OBJECT）、**device 1 个 + net 2 个分区**（`modules/device/`、`modules/net/`，模块 `Dglab.Device` / `Dglab.Net`，3 个 Q_OBJECT）（`modules/core/`、`modules/event/`、`modules/eventmodel/`、`modules/module/`）；其余层仍是一对一 `.h`（`include/`）+ `.cpp`（本目录）。
 >
-> event 层没有例外了：阶段 6 删除了 `EventRuleBridge`，`EventRuntime.cpp` 直接 `import Dglab.Rule;`。规则层唯一的例外是 `src/rule/RuleExpression.cpp`——`<QJSEngine>` 进模块单元 GMF 会让 MSVC 崩 `error C1001`，所以表达式求值留在常规 TU。
+> event 层没有例外：`EventRuntime.cpp` 直接 `import Dglab.Rule;`。规则层唯一的例外是 `src/rule/RuleExpression.cpp`——`<QJSEngine>` 进模块单元 GMF 会让 MSVC 崩 `error C1001`，所以表达式求值留在常规 TU。
 >
 > `ModuleValue` 是**永久桥接**：`src/module/ModuleValue.cpp` 保持常规 TU（`cmake/Plugins.cmake` 会把它编进每个插件），不迁进模块；`src/module/` 下其余 4 个 `.cpp` 已改为模块实现单元。
 >
-> `src/ui/` 与 `include/ui/` **保持常规头文件 + TU 形态，不迁入模块**：MSVC 19.52 把 Ui 的 Q_OBJECT 桥接类导出为模块接口单元会崩 `error C1001`（命中集合随类内容扩张），退回 re-export 又受「头不能含 import / GMF 不能含 import」限制。结论见 docs/architecture.md 分类台账第 8 条（permanent，阶段 11 不得清零）
+> `src/ui/` 与 `include/ui/` **保持常规头文件 + TU 形态，不迁入模块**：MSVC 19.52 把 Ui 的 Q_OBJECT 桥接类导出为模块接口单元会崩 `error C1001`（命中集合随类内容扩张），退回 re-export 又受「头不能含 import / GMF 不能含 import」限制。结论见 docs/architecture.md 的「分层与模块」
 
 ## 分层与依赖方向
 
@@ -95,7 +95,7 @@ ui     ->  core, module, rule, wave, net, ble
 
 | 文件 | 描述 |
 | --- | --- |
-| `Wave.cpp` | 波形模型：`name` / `source` / `raw` / `sections` 与 V2、V3 两套帧；段落（起止频率/强度）生成 V3 帧、HEX 规范化与校验、JSON 互转。字段与规范见 [docs/wave-data.md](../docs/wave-data.md) |
+| `Wave.cpp` | 波形模型：`name` / `source` / `raw` / `sections` 与 V2、V3 两套帧；段落（起止频率/强度）生成 V3 帧、HEX 规范化与校验、JSON 互转。字段与规范见 [docs/reference.md](../docs/reference.md#波形数据) |
 | `WaveLibrary.cpp` | 波形库（`config/waves/waves.json`）：列表/保存/删除、A/B 通道当前波形；启动加载只读资源 `assets/waves/official_waves.json` 的 16 个官方波形（不可删除 / 改名 / 覆盖），发送帧按 `app.wave.protocol`（v2 / v3，缺省 v3）选择 |
 
 ## 五、ble/ 与 device/ —— 蓝牙直连与设备数值桥

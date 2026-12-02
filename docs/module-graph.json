@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "about": "模块依赖速查：只回答「有哪些模块 / 每个模块含哪些分区 / 模块之间怎么依赖」。分层规则、桥接判据与迁移台账见 docs/architecture.md；环检查用 scripts/check_module_cycles.py。",
+  "about": "模块依赖速查：只回答「有哪些模块 / 每个模块含哪些分区 / 模块之间怎么依赖」。分层规则与桥接判据见 docs/architecture.md；环检查用 scripts/check_module_cycles.py。",
   "layout": "接口单元 modules/<layer>/<Name>.cppm；聚合单元 modules/<layer>/Dglab.<Layer>.cppm 只做 export import；实现单元 src/<layer>/<Name>.cpp；GMF 头集合 include/<layer>/Dglab<Layer>Headers.hpp",
   "modules": [
     {
@@ -178,7 +178,7 @@
     {
       "name": "Dglab.Ui",
       "reason": "MSVC C1001（导出这些 Q_OBJECT 类为模块接口单元时 ICE，module/utilities.h:51）",
-      "detail": "docs/architecture.md 迁移遗留清单第 8 条"
+      "detail": "docs/architecture.md 的「分层与模块」一节"
     }
   ],
   "permanent": [

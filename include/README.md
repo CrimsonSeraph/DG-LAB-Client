@@ -13,7 +13,7 @@
 | `device/` | 设备数值桥 | 已迁到模块 `Dglab.Device`：只剩 GMF 头集合 `DglabDeviceHeaders.hpp`（原 `DeviceValueBridge.h` 已删除） |
 | `net/` | 网络 | 已迁到模块 `Dglab.Net`：只剩 GMF 头集合 `DglabNetHeaders.hpp`（`DglabRelayServer/IpSelector` 头已删除） |
 | `plugin/` | 插件接口 | `IPlugin`、`PluginHost`、`PathFinder`、`PythonRunner`、`plugin_export.h`（宿主专用的 `PluginMeta.h` 已随 Module 层迁移删除，声明只在 `Dglab.Module:PluginMeta`） |
-| `ui/` | 界面层 | **保持常规头文件形态**（16 个桥接类，不迁入模块）：MSVC 19.52 把 Q_OBJECT 桥接类导出为模块接口单元会崩 C1001，见 docs/architecture.md 分类台账第 8 条 |
+| `ui/` | 界面层 | **保持常规头文件形态**（16 个桥接类，不迁入模块）：MSVC 19.52 把 Q_OBJECT 桥接类导出为模块接口单元时报 C1001，见 docs/architecture.md 的「分层与模块」 |
 
 > 说明：`include/` 下除分类子目录外不再存放散落文件（仅保留本说明文件）。
 
@@ -198,7 +198,7 @@ include/
 | `pluginOutput` | 插件输出节点：只在总规则图出现、无输入端口，带 `pluginId`（归属插件）与 `references`（恒为一条 `plugin:<插件标识>`），取值 = 对应插件图默认输出的求值结果 |
 | `defaultOutput` | 默认输出节点：每个插件规则图恰好一个、单输入（本图唯一出口），带 `pluginId` 与 `references`（引用它的图标识，如 `["top"]`） |
 
-求值顺序为先插件图（默认输出节点的上游子图）、后总规则图（插件输出节点 → 通道节点，通道启用时下发绝对强度）；口径与规则节点的 `valuePattern` 一致，详见 [docs/rule-graph.md](../docs/rule-graph.md)。
+求值顺序为先插件图（默认输出节点的上游子图）、后总规则图（插件输出节点 → 通道节点，通道启用时下发绝对强度）；口径与规则节点的 `valuePattern` 一致，详见 [docs/reference.md](../docs/reference.md#规则图)。
 
 连线方向为「源（输出）→ 消费端（输入端口）」。规则节点被其它节点引用时写为 `{rule:序号}`，模块源节点写为 `{id:值ID(名称)}`，运算符/高级节点生成 JS 子表达式（`valuePattern` 由 QJSEngine 求值，天然支持 `Math.*`）。
 

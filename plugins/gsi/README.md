@@ -71,7 +71,7 @@ CS2 的 GSI 里有若干字符串/布尔字段，规则与事件只能吃整数�
 
 ## 事件
 
-侧车 `meta/plugin.json` 按 [`docs/event-mapping.md`](../../docs/event-mapping.md) 的契约声明事件，`trigger.value` 全部命中上表注册的数值 ID，25 个数值每一个至少被一个事件引用。
+侧车 `meta/plugin.json` 按 [`docs/reference.md`](../../docs/reference.md#事件声明与映射) 的契约声明事件，`trigger.value` 全部命中上表注册的数值 ID，25 个数值每一个至少被一个事件引用。
 
 | 事件 ID | 展示名 | 触发条件 | 子选项 |
 | --- | --- | --- | --- |
@@ -107,7 +107,7 @@ CS2 的 GSI 里有若干字符串/布尔字段，规则与事件只能吃整数�
 | `activity_change` | 游戏活动变化 | `activity` `any` | `menu` 主菜单 / `playing` 对局中 / `textinput` 输入中 |
 | `team_switch` | 阵营变化 | `team_num` `any` | `ctside` CT 阵营 / `tside` T 阵营 |
 
-触发判定按 `EventEngine` 的实现，与 `docs/event-mapping.md` 一致：
+触发判定按 `EventEngine` 的实现，与 `docs/reference.md` 的「触发判定」一致：
 
 - `any`：数值发生变化即触发（同值重发不触发）。
 - `increase` / `decrease`：变化量不小于 `amount` 才触发，`amount ≤ 0` 按 1 处理。

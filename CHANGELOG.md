@@ -12,29 +12,21 @@
 
 ### Added
 
-- **构建：C++20 模块化迁移完成**（阶段 0–11）。9 个模块、39 个分区进模块：`Dglab.Core`(12)、`Dglab.Event`(4)、`Dglab.EventModel`(1)、`Dglab.Module`(4)、`Dglab.Rule`(2)、`Dglab.Wave`(5)、`Dglab.Ble`(8)、`Dglab.Device`(1)、`Dglab.Net`(2)（合并强耦合分区后为 39，见 Fixed），其中 14 个 Q_OBJECT 分区用 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`（`Qt6::moc -i` → `.inc`）接线。收益是层边界落进编译单元：跨层引用变成 `import`，越界依赖编译期即失败。三条边界永久留在模块外：`Ui` 层 16 个桥接类（MSVC `C1001`）、`ModuleValue`（插件契约要它随插件编译）、`RuleExpression`（`<QJSEngine>` 触发 `C1001`）。同时加了两道防线：CMake 的编译器门槛检查（GCC≥14 / Clang≥16 / MSVC≥19.4）与 `scripts/check_module_gmf.py`（GMF 头集合约定，已挂进 `dglab_modules` 构建依赖与三平台 CI）。未迁移的边界与其判据记录在 `docs/architecture.md` 的分类台账（debt 0 / permanent 12）。
-
-
-- **版本注意事项提示**：新增 `assets/notices.json`（随 Qt 资源打包，运行期 `:/notices/assets/notices.json`）、`NoticeBridge` 与 `NoticeDialog`——升级后需要告知用户的变化只在启动时提示一次，已读记录写入 `user.json` 的 `app.notice_acknowledged`（值是 notice id），换一个新 id 会再次提示。首条内容是「插件运行期目录已改为 `<程序目录>/plugins/`」。结构只增不改（未知字段忽略），资源缺失 / JSON 损坏 / 字段类型不对一律按「没有注意事项」处理并记一条 WARN，不阻塞启动。
-
-### Fixed
-
-- **修复：托盘图标看不到、以及关窗后进程残留**。Windows 11 对每条新的可执行文件路径默认把托盘图标收进任务栏 `^` 隐藏区，并按路径记住「是否常显」（`HKCU\Control Panel\NotifyIconSettings` 的 `IsPromoted`），应用没有可编程方式把图标移出来。原判据用 `QSystemTrayIcon::isSystemTrayAvailable()`——那只是「shell 有没有通知区域」（恒为真），于是把「用户看不到」当成「托盘可用」，窗口被藏进用户够不到的托盘，进程再也退不掉。改为用 `QSystemTrayIcon::geometry()` 判断图标是否真的可达：不可达时关窗即退出，并首次弹一次提示引导用户把图标从 `^` 拖到常显区（记录在 `app.ui.tray_hint_shown`）。实测：未拖出时关窗约 3 秒内退出；图标在常显区时关窗转为托盘常驻。
-
-- **修复：合并 Ble / Event / Rule 的强耦合分区，消除 Ninja 生成器下的模块依赖环**。三组「同一模块内两个分区互相调用」的分区各并为一个：`CoyoteBleController`（含 `CoyoteBleDevice`）并入 `Dglab.Ble:BleDeviceManager`、`EventConflict` 并入 `Dglab.Event:EventMapping`、`RuleGraph` 并入 `Dglab.Rule:RuleManager`；接口单元的声明整体搬入并保持 `export`，同名实现单元一并合入。零语义改动：类、信号、函数签名一律不动。分区总数 42 → 39，Q_OBJECT 分区 15 → 14（Ble 一次 `moc -i` 出 3 个类的元对象）。`python scripts/check_module_cycles.py` 返回 0，`DGLAB_STRICT_MODULE_CYCLES` 默认改为 ON。注：当时 Ninja 生成器仍不可用（CMake 对「分区实现单元」的限制，与环无关），该问题已在同版本内解决，见下方「分区实现单元改为主模块实现单元」。
-
-- **修复：`CoyoteBleController` 接口去类型化**。`attach_link_manager()` 的参数与 `manager_` 成员从 `BleDeviceManager*` 改为 `QObject*`，接口不再 `import :BleDeviceManager`；实现单元用局部 helper + `qobject_cast` 还原全部 29 处成员访问，空指针分支与行为不变。目的是消除「控制器接口 ↔ 链路管理器实现」的模块依赖环（Ninja 生成器会因此失败）。
-
-- 修复各平台更新脚本的安装路径、回滚清理与启动问题：Windows 装回原目录并校验；macOS 正确识别最外层 `.app`、DMG 缺失回滚；Linux 校验可执行权限并避免 SIGHUP。
-- 修复更新失败后的残留与递归风险：清理 `.bak`、卸载临时挂载点、`rollback` 先关闭 `ERR` 陷阱。
+- 版本注意事项提示：升级后需要告知的变化在启动时提示一次，已读记录写入 `user.json` 的 `app.notice_acknowledged`
+- 核心层（Core / Event / EventModel / Module / Rule / Wave / Ble / Device / Net）以 C++20 模块提供，Ui 层保持常规头文件
 
 ### Changed
 
-- 调整各平台安装/提权/启动实现：Windows 改用 PowerShell 调用 NSIS；macOS 普通权限优先 + `osascript`、`ditto`、`open -n`；Linux 使用 `pkexec`、`nohup`；统一 shell 转义。
-- **破坏性变更**：插件运行期目录由 `<程序目录>/module/` 改为 `<程序目录>/plugins/`——`app.module.path` 默认值与 `config/main.json` 一并改为 `./plugins`，宿主**不再扫描旧目录**，构建/安装落点、三个 app 工作流的反向断言、插件发布工作流的打包路径同步更新。升级后旧 `module/` 下的插件不会被加载，需要把插件（或从插件发布页重新下载的 zip）解压到 `plugins/` 下；插件市场的安装目标同样改为 `plugins/`。
-- 命名：插件元数据归位——`include/module/PluginMeta.h` 移到 `include/plugin/PluginMeta.h`（包含者改为路径限定的 `#include "plugin/PluginMeta.h"`），并在 [docs/architecture.md](docs/architecture.md) 新增「术语：插件与数值模块」说明两者边界；无行为变更。
-- 布局：模块接口单元统一移到 `modules/<layer>/`，插件源目录 `module/` 改名为 `plugins/`——`dglab_modules` 的 `FILE_SET CXX_MODULES`、插件扫描 glob、发布工作流与全部文档路径同步更新；纯布局改动，不改任何 C++ 语义，运行期插件目录仍是 `<程序目录>/module/`。
-- 构建：插件改为独立构建单元——每个插件自带 `module/<插件>/CMakeLists.txt`，根脚本用 `DGLAB_BUILD_PLUGINS`（默认 OFF）扫描 `module/*/CMakeLists.txt` 加入；app 安装包与压缩包因此不再含插件，三个 app 工作流改为反向断言「安装目录与包内没有 `module/`」，插件发布工作流显式打开该开关。
+- 插件运行期目录由 `<程序目录>/module/` 改为 `<程序目录>/plugins/`，`app.module.path` 默认值为 `./plugins`
+- 插件独立构建与发布：每个插件自带 `CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS`（默认 OFF）扫描加入；应用安装包不含插件
+- 模块接口单元统一放在 `modules/<层>/`，插件源码目录由 `module/` 改为 `plugins/`
+- 注释与文档改为描述式表述
+
+### Fixed
+
+- 托盘图标不可达时关窗即退出，不再留下无窗口进程
+- 各平台更新脚本的安装路径、回滚清理与启动问题
+- 更新失败后的残留清理（`.bak`、临时挂载点）
 
 ## [v2.6.0] - 2026-11-23
 
@@ -96,7 +88,7 @@
 - **默认主题改为 classic**: 默认配置、出厂 `user.json` 与主题回退值统一为 `classic`，未知主题也落到该预设。
 - **自动更新链路补全**: 检查、下载、SHA256 校验与脚本安装重启链路补全，客户端拉取按平台生成并内嵌下载地址的 manifest，可跳转发布页查看完整说明。
 - **「已连接设备 ×N」改为真实链路数**: 看板设备卡、左下角面板与状态栏三处按真实蓝牙链路数加中转客户端数计数，蓝牙分项统一为「蓝牙链路 N 条」；设备管理页的已连接列表也把输入设备实例算进去（行内带实例模块名）。
-- **界面等高与待实机验证清单**: 插件中心卡片统一为同一高度、首页看板改成逐行左右等高，插件详情页头补上规则入口（位置在启停按钮左侧）；文档侧新增[待实机验证清单](docs/devices.md#待实机验证清单)，逐条写明缺什么证据、拿到什么硬件或条件才能验证，未验证项不再与已验证行为混在一处。
+- **界面等高与待实机验证清单**: 插件中心卡片统一为同一高度、首页看板改成逐行左右等高，插件详情页头补上规则入口（位置在启停按钮左侧）；文档侧新增[待实机验证清单](docs/todo.md#实机验证)，逐条写明缺什么证据、拿到什么硬件或条件才能验证，未验证项不再与已验证行为混在一处。
 - **插件详情精简与规则入口**: 每个已启用插件卡在启停按钮旁多一个规则入口——没有 `config/rules/plugin_<插件标识>.json` 时显示「创建规则」、有则「编辑规则」，点开编辑器直接停在该插件图，首次保存才落盘，未启用插件不显示该按钮；通道上限与安全上限从插件详情迁到设备管理页的「通道级回退值」卡（设备未单独设置时使用），插件详情只剩「触发事件」「数值」两个页签。
 
 ### Fixed

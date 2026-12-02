@@ -59,7 +59,7 @@ docs/community_plugin_template/
 }
 ```
 
-`compare` 取 `any` / `increase` / `decrease` / `cross_above` / `cross_below`，`compare=any` 时 `amount` 忽略；`increase` / `decrease` 的 `amount` 是最小变化量，`cross_above` / `cross_below` 为严格穿越（等于阈值或首次写入都不触发）。事件如何映射到输出通道、输出强度如何合成，见 [事件与映射配置](../event-mapping.md)。
+`compare` 取 `any` / `increase` / `decrease` / `cross_above` / `cross_below`，`compare=any` 时 `amount` 忽略；`increase` / `decrease` 的 `amount` 是最小变化量，`cross_above` / `cross_below` 为严格穿越（等于阈值或首次写入都不触发）。事件如何映射到输出通道、输出强度如何合成，见 [事件与映射](../reference.md#事件声明与映射)。
 
 ## CMake 注册
 

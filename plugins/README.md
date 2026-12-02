@@ -78,7 +78,7 @@ dgl_add_plugin(dgl_warthunder_plugin
 
 头图有两种来源。侧车同目录的普通图片文件放进 `plugins/<插件名>/meta/` 就会随整目录一起部署到 `<exe>/plugins/<目标名>/`（`copy_directory` 复制的是目录内容，不只 `plugin.json`），侧车只写文件名，宿主用 `image://modulebanner/<插件文件名>/<banner>` 读取；或者侧车写绝对 http(s) URL，宿主直接把 URL 当 `Image.source` 联网加载，不经过该提供器。文件缺失、不是图片、`banner` 里带路径分隔符或 URL 不是 http(s) 时按无图处理（插件卡与详情页都保持空态）。
 
-本仓库不自带第三方游戏封面：CS2 与战争雷霆的头图由 [DG-LAB-Client-Plugin](https://github.com/CrimsonSeraph/DG-LAB-Client-Plugin) 仓库的 `banners/` 分发，侧车只写 URL；版权归属见 [../assets/banners/NOTICE.md](../assets/banners/NOTICE.md)。
+本仓库不自带第三方游戏封面：CS2 与战争雷霆的头图由 [DG-LAB-Client-Plugin](https://github.com/CrimsonSeraph/DG-LAB-Client-Plugin) 仓库的 `banners/` 分发，侧车只写 URL；版权归属见 [NOTICE.md](../NOTICE.md)。
 
 ### 事件声明（events）
 
@@ -109,7 +109,7 @@ dgl_add_plugin(dgl_warthunder_plugin
 }
 ```
 
-触发判定（`increase` / `decrease` 比较最小变化量，`cross_above` / `cross_below` 为严格穿越且首次写入不触发）、映射结构与输出合成规则见 [`docs/event-mapping.md`](../docs/event-mapping.md)。
+触发判定（`increase` / `decrease` 比较最小变化量，`cross_above` / `cross_below` 为严格穿越且首次写入不触发）、映射结构与输出合成规则见 [`docs/reference.md`](../docs/reference.md#事件声明与映射)。
 
 ## 插件快速上手
 
