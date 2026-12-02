@@ -1,11 +1,15 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/ble/CivetFrames.h 迁入模块。
 
-#include <QByteArray>
-#include <QtGlobal>
+module;
 
+#include "ble/DglabBleHeaders.hpp"
+
+export module Dglab.Ble:CivetFrames;
+
+export {
 // CivetFrames - 灵猫边缘控制传感器 V1 的指令构造与气压消息解析（纯函数）
 // GATT：服务 0x180C / 写 0x150A / 通知 0x150B，电量 0x180A / 0x1500（广播名 47L124000）；
 // 字节布局取自上游 DG-LAB-OPENSOURCE/civet-edging-sensor/README_CN.md
@@ -153,3 +157,4 @@ namespace civet_frames {
     }
 
 } // namespace civet_frames
+}

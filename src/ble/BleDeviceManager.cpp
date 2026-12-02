@@ -1,15 +1,35 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "BleDeviceManager.h"
+// BleDeviceManager 分区的实现单元（模块 Dglab.Ble）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
 
-#include "CivetBleController.h"
-#include "CoyoteBleController.h"
-#include "DebugLog.h"
-#include "OpossumBleController.h"
-#include "PawPrintsBleController.h"
+module;
+
+#include "ble/DglabBleHeaders.hpp"
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
+
+// moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QObject>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+#include <memory>
 
 #include <QBluetoothDeviceInfo>
+
+module Dglab.Ble:BleDeviceManager;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import Dglab.Core;
+import :BleDeviceManager;
+import :IOutputDevice;
+import :OpossumBleController;
+// 接口里不点名的控制器（只需完整类型的构造/连接）在实现单元 import
+import :CoyoteBleController;
+import :PawPrintsBleController;
+import :CivetBleController;
 
 BleDeviceManager::BleDeviceManager(QObject* parent)
     : QObject(parent) {
@@ -49,7 +69,19 @@ IOutputDevice* BleDeviceManager::open_link(const QBluetoothDeviceInfo& info, con
     if (request.type == QStringLiteral("coyote")) {
         auto* coyote = new CoyoteBleDevice(this);
         watch_link(coyote, mac);
-        watch_coyote(coyote, mac);
+        // 原 watch_coyote：订阅郊狼实例状态文案（内联，见接口单元的说明）
+        {
+            const QString key = LinkRegistry::normalize(mac);
+            connect(coyote, &CoyoteBleDevice::statusChanged, this, [this, coyote, key]() {
+                status_text_.insert(key, coyote->status());
+                emit linkStatusChanged(coyote);
+            });
+            connect(coyote, &QObject::destroyed, this, [this, key]() {
+                registry_.remove(key);
+                status_text_.remove(key);
+                screen_sync_.remove(key);
+            });
+        }
         coyote->connect_device(info, request.model, request.label);
         link = coyote;
     }
@@ -57,7 +89,22 @@ IOutputDevice* BleDeviceManager::open_link(const QBluetoothDeviceInfo& info, con
         auto* opossum = new OpossumBleController(this);
         opossum->initialize();
         watch_link(opossum, mac);
-        watch_opossum(opossum, mac);
+        // 原 watch_opossum：订阅负鼠实例状态文案与屏幕同步（内联，见接口单元的说明）
+        {
+            const QString key = LinkRegistry::normalize(mac);
+            connect(opossum, &OpossumBleController::statusChanged, this, [this, opossum, key]() {
+                status_text_.insert(key, opossum->status());
+                emit linkStatusChanged(opossum);
+            });
+            connect(opossum, &OpossumBleController::screenSyncChanged, this, [this, opossum, key]() {
+                screen_sync_.insert(key, opossum->screen_sync_available());
+            });
+            connect(opossum, &QObject::destroyed, this, [this, key]() {
+                registry_.remove(key);
+                status_text_.remove(key);
+                screen_sync_.remove(key);
+            });
+        }
         opossum->connect_device(info);
         link = opossum;
     }
@@ -248,41 +295,6 @@ void BleDeviceManager::watch_link(IOutputDevice* device, const QString& mac) {
     });
 }
 
-void BleDeviceManager::watch_coyote(CoyoteBleDevice* device, const QString& mac) {
-    if (device == nullptr) {
-        return;
-    }
-    const QString key = LinkRegistry::normalize(mac);
-    connect(device, &CoyoteBleDevice::statusChanged, this, [this, device, key]() {
-        status_text_.insert(key, device->status());
-        emit linkStatusChanged(device);
-    });
-    connect(device, &QObject::destroyed, this, [this, key]() {
-        registry_.remove(key);
-        status_text_.remove(key);
-        screen_sync_.remove(key);
-    });
-}
-
-void BleDeviceManager::watch_opossum(OpossumBleController* device, const QString& mac) {
-    if (device == nullptr) {
-        return;
-    }
-    const QString key = LinkRegistry::normalize(mac);
-    connect(device, &OpossumBleController::statusChanged, this, [this, device, key]() {
-        status_text_.insert(key, device->status());
-        emit linkStatusChanged(device);
-    });
-    connect(device, &OpossumBleController::screenSyncChanged, this, [this, device, key]() {
-        screen_sync_.insert(key, device->screen_sync_available());
-    });
-    connect(device, &QObject::destroyed, this, [this, key]() {
-        registry_.remove(key);
-        status_text_.remove(key);
-        screen_sync_.remove(key);
-    });
-}
-
 void BleDeviceManager::sync_input_link_state(const QString& mac) {
     const QString key = LinkRegistry::normalize(mac);
     InputLink* link = input_links_.value(key, nullptr);
@@ -334,3 +346,6 @@ void BleDeviceManager::sync_input_link_status(const QString& mac) {
     }
     emit inputLinkStatusChanged(link);
 }
+
+// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+#include "moc_BleDeviceManager.inc"

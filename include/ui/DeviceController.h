@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "ble/DglabBleHeaders.hpp"
+import Dglab.Ble;
 #include "EventMath.h"
 
 #include <QDateTime>
@@ -16,7 +18,6 @@
 #include <QVariantMap>
 
 class DglabRelayServer;
-class IOutputDevice;
 class IpSelector;
 class QrImageProvider;
 class QQuickImageProvider;

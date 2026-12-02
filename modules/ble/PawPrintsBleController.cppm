@@ -1,22 +1,17 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/ble/PawPrintsBleController.h 迁入模块。
 
-#include "PawFrames.h"
+module;
 
-#include <QBluetoothDeviceInfo>
-#include <QBluetoothUuid>
-#include <QLowEnergyCharacteristic>
-#include <QLowEnergyService>
-#include <QObject>
-#include <QString>
-#include <QVariantList>
+#include "ble/DglabBleHeaders.hpp"
 
-#include <memory>
+export module Dglab.Ble:PawPrintsBleController;
 
-class QLowEnergyController;
-class QTimer;
+// 分区单元对其它分区没有隐式可见性，用到的要显式 import
+import :IOutputDevice;
+import :PawFrames;
 
 // PawPrintsBleController - 爪印无线按钮传感器 V1.1 的输入侧蓝牙直连
 // GATT 与郊狼 V3 相同（服务 0x180C / 写 0x150A / 通知 0x150B），没有 0x180A 电量服务，
@@ -24,7 +19,7 @@ class QTimer;
 // 纯输入设备：不继承 IOutputDevice，不参与输出下发与默认设备评选；
 // 连接建立后立即写 50 指令（协议要求，否则设备可能断开），写入失败重试一次并记录
 // 无实机验证：驱动按实验性上线
-class PawPrintsBleController : public QObject {
+export class PawPrintsBleController : public QObject {
     Q_OBJECT
 
 public:

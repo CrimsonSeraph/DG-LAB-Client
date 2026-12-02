@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "ble/DglabBleHeaders.hpp"
+import Dglab.Ble;
 #include "event/DglabEventModelHeaders.hpp"
 #include "module/ModuleValue.h"
 
@@ -17,8 +19,6 @@
 
 import Dglab.Event;
 
-class CivetBleController;
-class PawPrintsBleController;
 
 // paw_values - 爪印在数值模块 `paw` 下的数值定义（驱动、桥接与单元测试共用）
 namespace paw_values {

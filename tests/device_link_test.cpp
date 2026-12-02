@@ -6,7 +6,9 @@
 // 多链路设备登记与默认设备评选（MAC 登记表增删、用户覆盖、同类型先连接者优先、
 // 断开一台不影响其它）：纯逻辑用例，用合成输出设备（StubOutputDevice）驱动，不连接真实蓝牙
 
-#include "BleDeviceManager.h"
+#include "ble/DglabBleHeaders.hpp"
+import Dglab.Ble;
+
 #include "StubOutputDevice.h"
 
 #include <QString>

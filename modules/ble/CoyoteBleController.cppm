@@ -1,33 +1,27 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/ble/CoyoteBleController.h 迁入模块。
 
-#include "BleDeviceManager.h"
-#include "IOutputDevice.h"
+module;
 
-#include <QBluetoothDeviceInfo>
-#include <QBluetoothUuid>
-#include <QHash>
-#include <QLowEnergyCharacteristic>
-#include <QLowEnergyService>
-#include <QObject>
-#include <QString>
-#include <QStringList>
-#include <QVariantList>
+#include "ble/DglabBleHeaders.hpp"
 
-#include <memory>
+export module Dglab.Ble:CoyoteBleController;
 
-class QLowEnergyController;
-class QBluetoothDeviceDiscoveryAgent;
-class QTimer;
+// 分区单元对其它分区没有隐式可见性，用到的要显式 import
+import :IOutputDevice;
+// BleDeviceManager 与 4 个控制器在头文件时代是互相 include 的（指针成员 + attach_link_manager 参数），
+// 迁进模块后保持同一形态：两个分区互相 import。标准不鼓励接口级环，但编译器接受，
+// 且这是保持原类布局与签名不变的唯一选择（前向声明会让 MSVC 把同名类型算成两个实体）。
+import :BleDeviceManager;
 
 // CoyoteBleController - 蓝牙扫描入口与默认设备的只读快照（QML 上下文属性 ble）
 // 扫描是唯一入口：按 MAC 去重、按「MAC 记忆 → 蓝牙名」识别型号，再交给 BleDeviceManager 建实例
 // 本类不持有设备状态：连接状态、电量、强度与波形都按设备从链路取，界面读到的是
 // 默认设备（用户覆盖 → 郊狼 > 负鼠 → 先连接者）的一份只读快照，多台设备不会互相覆盖
 // 输入设备（爪印 / 灵猫）同样按 MAC 由 BleDeviceManager 按需实例化，本类只做入口与只读快照
-class CoyoteBleController : public QObject {
+export class CoyoteBleController : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool scanning READ scanning NOTIFY stateChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY stateChanged)
@@ -183,7 +177,7 @@ private:
 // CoyoteBleDevice - 郊狼 V3 蓝牙直连驱动（每台设备一个实例，按 MAC 登记在 BleDeviceManager）
 // GATT 服务与 B0 / BF / B1 指令格式见 include/README.md 的「关键协议与约定」
 // 连接状态、电量、强度回执与通道波形进度都是本实例自己的状态，多台互不覆盖
-class CoyoteBleDevice : public IOutputDevice {
+export class CoyoteBleDevice : public IOutputDevice {
     Q_OBJECT
 
 public:

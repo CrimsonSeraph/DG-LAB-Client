@@ -9,13 +9,14 @@
 #include <QQuickWindow>
 #include <QSet>
 #include <QString>
+#include "ble/DglabBleHeaders.hpp"
+import Dglab.Ble;
 #include <QTimer>
 
 #include <functional>
 
 class AppBridge;
 class QColor;
-class CoyoteBleController;
 class DeviceController;
 class HomeBridge;
 class IpSelector;

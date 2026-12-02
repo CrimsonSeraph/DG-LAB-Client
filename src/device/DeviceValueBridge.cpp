@@ -1,6 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "ble/DglabBleHeaders.hpp"
+
 #include "DeviceValueBridge.h"
 
 #include "core/DglabCoreHeaders.hpp"
@@ -10,11 +12,10 @@
 #include "event/DglabEventHeaders.hpp"
 
 import Dglab.Core;
+import Dglab.Ble;
 import Dglab.Module;
 import Dglab.Event;
-#include "CivetBleController.h"
 #include "DebugLog.h"
-#include "PawPrintsBleController.h"
 
 namespace {
 

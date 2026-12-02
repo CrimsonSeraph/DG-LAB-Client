@@ -1,6 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "ble/DglabBleHeaders.hpp"
+
 #include "wave/DglabWaveHeaders.hpp"
 
 #include "rule/DglabRuleHeaders.hpp"
@@ -12,10 +14,10 @@
 #include "event/DglabEventHeaders.hpp"
 
 import Dglab.Core;
+import Dglab.Ble;
 import Dglab.Wave;
 import Dglab.Rule;
 import Dglab.Event;
-#include "BleDeviceManager.h"
 #include "DebugLog.h"
 #include "DglabRelayServer.h"
 #include "IOutputDevice.h"

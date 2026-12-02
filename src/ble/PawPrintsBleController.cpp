@@ -1,9 +1,21 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "PawPrintsBleController.h"
+// PawPrintsBleController 分区的实现单元（模块 Dglab.Ble）。
+// 模块声明之后不再出现 #include（末尾的 metaobject .inc 除外）。
 
-#include "DebugLog.h"
+module;
+
+#include "ble/DglabBleHeaders.hpp"
+#include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
+
+// moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
+#include <QObject>
+#include <QtCore/qmetatype.h>
+#include <QtCore/qtmochelpers.h>
+#include <QtCore/qxptype_traits.h>
+#include <memory>
 
 #include <QBluetoothDeviceInfo>
 #include <QLowEnergyController>
@@ -11,8 +23,15 @@
 #include <QLowEnergyService>
 #include <QTimer>
 #include <QVariant>
-
 #include <algorithm>
+
+module Dglab.Ble:PawPrintsBleController;
+
+// 分区单元对其它分区/模块没有隐式可见性
+import Dglab.Core;
+import :PawPrintsBleController;
+import :IOutputDevice;
+import :PawFrames;
 
 namespace {
 
@@ -292,3 +311,6 @@ void PawPrintsBleController::set_status(const QString& text) {
     status_ = text;
     emit statusChanged();
 }
+
+// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+#include "moc_PawPrintsBleController.inc"

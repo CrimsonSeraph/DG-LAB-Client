@@ -69,6 +69,8 @@ DG-LAB-Client/
 
 ## 模块与分区
 
+**阶段 8：Ble 层已迁移**——蓝牙层 9 个分区（CivetFrames、OpossumFrames、PawFrames、IOutputDevice、CoyoteBleController、OpossumBleController、PawPrintsBleController、CivetBleController、BleDeviceManager）进模块 `Dglab.Ble`，其中 **6 个是 Q_OBJECT**（IOutputDevice / 4 个控制器 / BleDeviceManager），共 6 次 `dglab_add_module_moc`；Qt Bluetooth 类型出现在声明里，`dglab_modules` 的 **Qt::Bluetooth 是 PUBLIC**。接口级零外部模块依赖，只有实现单元 import `Dglab.Core`。为断开 BleDeviceManager ↔ CoyoteBleController/OpossumBleController 的接口环，把两个只在本类里用的私有辅助 `watch_coyote` / `watch_opossum`（各两条 `connect`）按调用点内联，类成员与信号签名未变。已迁模块共 13 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 / Ble 9 个分区）。以下为阶段 7 及更早的历史记录：
+
 **阶段 7：Wave 层已迁移**——波形层 5 个分区（Wave、TagCatalog、TagRule、WaveImportExport、WaveLibrary）进模块 `Dglab.Wave`，WaveLibrary 是第六个 Q_OBJECT 分区；**接口级零外部模块依赖**（不 import Core/Module/Rule/EventModel），只有实现单元 `WaveLibrary.cpp` import `Dglab.Core` 取 AppConfig，miniz（`<miniz.h>`）只出现在实现单元 `WaveImportExport.cpp` 的 GMF 里。已迁模块共 12 个（Core 12 / Event 6 / EventModel 1 / Module 4 / Rule 3 / Wave 5 个分区）。以下为阶段 6 及更早的历史记录：
 
 **阶段 6：Rule 层已迁移**——规则层 3 个分区（Rule、RuleGraph、RuleManager）进模块 `Dglab.Rule`，RuleManager 是第五个 Q_OBJECT 分区。迁完后 **EventRuleBridge 已删除**：EventRuntime 的实现单元直接 `import Dglab.Rule;` 调 `RuleManager::instance()`；`dglab_modules` 的过渡包含路径也清掉了 `include/rule`。已迁模块共 11 个：Core 12 个分区、Event 6 个、EventModel 1 个、Module 4 个、Rule 3 个。一个额外发现：`<QJSEngine>` 不能进模块单元的 GMF（MSVC 19.52 在 IFC 收尾阶段 `error C1001`），规则表达式求值因此抽到常规 TU `src/rule/RuleExpression.cpp`。已迁移的分区由聚合单元 `modules/<层>/Dglab.<层>.cppm` 汇总、由静态库 `dglab_modules`（`FILE_SET CXX_MODULES`）承载；其它层仍是 `.h`/`.hpp` + `.cpp`，通过门面头（见下方「桥接路径」）继续使用模块里的类型。
@@ -83,7 +85,7 @@ DG-LAB-Client/
 | `Dglab.Module` | `src/module` | 5 | 4 | Module\*、PluginMeta\*、DataListener\*（Q_OBJECT）、ModuleManager\*（Q_OBJECT）；**ModuleValue = 永久桥接**（普通头 + 常规 TU，随插件一起编译，不迁） |
 | `Dglab.Rule` | `src/rule` | 3 | 3 | Rule\*、RuleGraph\*、RuleManager\*（Q_OBJECT）；表达式求值（QJSEngine）留在常规 TU `src/rule/RuleExpression.cpp` |
 | `Dglab.Wave` | `src/wave` | 5 | 5 | Wave\*、TagCatalog\*、TagRule\*、WaveImportExport\*、WaveLibrary\*（Q_OBJECT）；miniz 只在实现单元 |
-| `Dglab.Ble` | `src/ble` | 9 | 0 | CivetFrames、OpossumFrames、PawFrames、IOutputDevice、CoyoteBleController、OpossumBleController、PawPrintsBleController、CivetBleController、BleDeviceManager |
+| `Dglab.Ble` | `src/ble` | 9 | 9 | CivetFrames\*、OpossumFrames\*、PawFrames\*、IOutputDevice\*（Q_OBJECT）、CoyoteBleController\*（Q_OBJECT）、OpossumBleController\*（Q_OBJECT）、PawPrintsBleController\*（Q_OBJECT）、CivetBleController\*（Q_OBJECT）、BleDeviceManager\*（Q_OBJECT） |
 | `Dglab.Device` | `src/device` | 1 | 0 | DeviceValueBridge |
 | `Dglab.Net` | `src/net` | 2 | 0 | DglabRelayServer、IpSelector |
 | `Dglab.Ui` | `src/ui` | 15 | 0 | ThemeManager、AppBridge、UiConnector、TrayController、DeviceController、HomeBridge、ModuleBridge、MarketBridge、ModuleBannerImageProvider、WaveBridge、QrImageProvider、RuleGraphBridge、LogBridge、EventBridge、UpdateBridge |
@@ -161,6 +163,7 @@ DG-LAB-Client/
 | `include/rule/RuleGraph.h` | `include/ui/RuleGraphBridge.h` | 3 个测试 `.cpp` | Ui 层迁移（阶段 10） | 该文件不存在 |
 | `include/wave/Wave.h` | `include/ui/WaveBridge.h` | 4 个测试 `.cpp` | Ui 层迁移（阶段 10） | 该文件不存在 |
 | `include/wave/WaveLibrary.h` | `include/ui/WaveBridge.h` | `src/ui/{DeviceController,HomeBridge,WaveBridge}.cpp`、`main.cpp`、4 个测试 | Ui 层迁移（阶段 10） | 该文件不存在 |
+| `include/ble/IOutputDevice.h` | `tests/StubOutputDevice.h`（测试用合成设备） | `src/ui/DeviceController.cpp` | Ui 层迁移（阶段 10）后删除；测试改成 `import Dglab.Ble;` | 该文件不存在 |
 
 不变式（与第 1 条同生共死）：**门面头永远不能被任何模块单元的 GMF include**——GMF 里出现 import 就不是可移植的 C++20（实测 GCC 也不报语言错误，编译器不会替你兜底，只能靠规则和 CI）。
 

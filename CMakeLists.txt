@@ -227,23 +227,12 @@ set(EVENT
 
 # 蓝牙（ble）：扫描入口（CoyoteBleController）、郊狼 V3 / 负鼠 V1 输出驱动、
 # 爪印 V1.1 与灵猫 V1 输入侧直连，以及按 MAC 登记输出驱动的链路管理器（BleDeviceManager）
+# 蓝牙层：9 个分区已迁到模块 Dglab.Ble（见 CXX_MODULES 文件集）。
+# 这里只留 GMF 头集合与门面头 IOutputDevice.h（tests/StubOutputDevice.h 仍在用）。
 set(BLE
-	# 源文件
-	src/ble/BleDeviceManager.cpp
-	src/ble/CivetBleController.cpp
-	src/ble/CoyoteBleController.cpp
-	src/ble/OpossumBleController.cpp
-	src/ble/PawPrintsBleController.cpp
 	# 头文件
-	include/ble/BleDeviceManager.h
-	include/ble/CivetBleController.h
-	include/ble/CivetFrames.h
-	include/ble/CoyoteBleController.h
+	include/ble/DglabBleHeaders.hpp
 	include/ble/IOutputDevice.h
-	include/ble/OpossumBleController.h
-	include/ble/OpossumFrames.h
-	include/ble/PawFrames.h
-	include/ble/PawPrintsBleController.h
 )
 
 # 设备数值桥（device）：输入类设备的通知 → 数值模块（爪印 → paw，灵猫 → civet）
@@ -815,14 +804,31 @@ target_sources(dglab_modules
 			src/wave/TagRule.cpp
 			src/wave/WaveImportExport.cpp
 			src/wave/WaveLibrary.cpp
+			modules/ble/Dglab.Ble.cppm
+			modules/ble/CivetFrames.cppm
+			modules/ble/OpossumFrames.cppm
+			modules/ble/PawFrames.cppm
+			modules/ble/IOutputDevice.cppm
+			modules/ble/CoyoteBleController.cppm
+			modules/ble/OpossumBleController.cppm
+			modules/ble/PawPrintsBleController.cppm
+			modules/ble/CivetBleController.cppm
+			modules/ble/BleDeviceManager.cppm
+			src/ble/IOutputDevice.cpp
+			src/ble/CoyoteBleController.cpp
+			src/ble/OpossumBleController.cpp
+			src/ble/PawPrintsBleController.cpp
+			src/ble/CivetBleController.cpp
+			src/ble/BleDeviceManager.cpp
 )
 # 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
 # Qt::Network 是 PUBLIC：UpdateManager 的声明里有 QNetworkAccessManager / QNetworkReply，
 # 门面头（= GMF 头集合）也包含它们，所有消费方都要有 Network 的包含路径；
 # Qt::Concurrent 只在实现单元用（<QtConcurrent>），保持 PRIVATE。
-target_link_libraries(dglab_modules PUBLIC Qt::Core Qt::Network nlohmann_json)
+target_link_libraries(dglab_modules PUBLIC Qt::Core Qt::Network Qt::Bluetooth nlohmann_json)
 # Qt::Qml 只在实现单元用：Rule.cpp 的 GMF 用 <QJSEngine> 求值规则表达式
-target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml)
+# Qt::Gui 同理：CoyoteBleController.cpp 的 GMF 用 <QGuiApplication>（取应用名做配对广播名）
+target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml Qt::Gui)
 target_include_directories(dglab_modules
 	PUBLIC
 		# 模块单元的 GMF 用 #include "core/..." 引用共享头集合与宏头
@@ -847,6 +853,12 @@ dglab_add_module_moc(dglab_modules modules/module/ModuleManager.cppm moc_ModuleM
 dglab_add_module_moc(dglab_modules modules/module/DataListener.cppm moc_DataListener.inc)
 dglab_add_module_moc(dglab_modules modules/rule/RuleManager.cppm moc_RuleManager.inc)
 dglab_add_module_moc(dglab_modules modules/wave/WaveLibrary.cppm moc_WaveLibrary.inc)
+dglab_add_module_moc(dglab_modules modules/ble/IOutputDevice.cppm moc_IOutputDevice.inc)
+dglab_add_module_moc(dglab_modules modules/ble/CoyoteBleController.cppm moc_CoyoteBleController.inc)
+dglab_add_module_moc(dglab_modules modules/ble/OpossumBleController.cppm moc_OpossumBleController.inc)
+dglab_add_module_moc(dglab_modules modules/ble/PawPrintsBleController.cppm moc_PawPrintsBleController.inc)
+dglab_add_module_moc(dglab_modules modules/ble/CivetBleController.cppm moc_CivetBleController.inc)
+dglab_add_module_moc(dglab_modules modules/ble/BleDeviceManager.cppm moc_BleDeviceManager.inc)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)
@@ -1028,7 +1040,7 @@ if(DGLAB_BUILD_TESTS)
 		tests/opossum_frames_test.cpp
 	)
 	target_link_libraries(opossum_frames_test
-		PRIVATE Qt::Core
+		PRIVATE Qt::Core dglab_modules
 	)
 	target_include_directories(opossum_frames_test
 		PRIVATE
@@ -1045,7 +1057,7 @@ if(DGLAB_BUILD_TESTS)
 		include/ble/IOutputDevice.h
 	)
 	target_link_libraries(device_link_test
-		PRIVATE Qt::Core
+		PRIVATE Qt::Core dglab_modules
 	)
 	target_include_directories(device_link_test
 		PRIVATE
@@ -1059,17 +1071,7 @@ if(DGLAB_BUILD_TESTS)
 	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
 	add_executable(paw_device_test
 		tests/paw_device_test.cpp
-		src/ble/BleDeviceManager.cpp
-		src/ble/CivetBleController.cpp
-		src/ble/CoyoteBleController.cpp
-		src/ble/OpossumBleController.cpp
-		src/ble/PawPrintsBleController.cpp
-		include/ble/BleDeviceManager.h
-		include/ble/CivetBleController.h
-		include/ble/CoyoteBleController.h
 		include/ble/IOutputDevice.h
-		include/ble/OpossumBleController.h
-		include/ble/PawPrintsBleController.h
 		${RULE}
 		${MODULE}
 		${EVENT}
@@ -1109,18 +1111,7 @@ if(DGLAB_BUILD_TESTS)
 	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
 	add_executable(civet_device_test
 		tests/civet_device_test.cpp
-		src/ble/BleDeviceManager.cpp
-		src/ble/CivetBleController.cpp
-		src/ble/CoyoteBleController.cpp
-		src/ble/OpossumBleController.cpp
-		src/ble/PawPrintsBleController.cpp
-		include/ble/BleDeviceManager.h
-		include/ble/CivetBleController.h
-		include/ble/CivetFrames.h
-		include/ble/CoyoteBleController.h
 		include/ble/IOutputDevice.h
-		include/ble/OpossumBleController.h
-		include/ble/PawPrintsBleController.h
 		${RULE}
 		${MODULE}
 		${EVENT}
@@ -1159,18 +1150,8 @@ if(DGLAB_BUILD_TESTS)
 	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
 	add_executable(input_link_test
 		tests/input_link_test.cpp
-		src/ble/BleDeviceManager.cpp
-		src/ble/CivetBleController.cpp
-		src/ble/CoyoteBleController.cpp
-		src/ble/OpossumBleController.cpp
-		src/ble/PawPrintsBleController.cpp
 		src/device/DeviceValueBridge.cpp
-		include/ble/BleDeviceManager.h
-		include/ble/CivetBleController.h
-		include/ble/CoyoteBleController.h
 		include/ble/IOutputDevice.h
-		include/ble/OpossumBleController.h
-		include/ble/PawPrintsBleController.h
 		include/device/DeviceValueBridge.h
 		${RULE}
 		${MODULE}
@@ -1209,17 +1190,7 @@ if(DGLAB_BUILD_TESTS)
 	# 只调纯函数，不连接设备；不进 PROJECT_SOURCES / 安装规则，不触碰仓库 config/
 	add_executable(model_recognition_test
 		tests/model_recognition_test.cpp
-		src/ble/BleDeviceManager.cpp
-		src/ble/CivetBleController.cpp
-		src/ble/CoyoteBleController.cpp
-		src/ble/OpossumBleController.cpp
-		src/ble/PawPrintsBleController.cpp
-		include/ble/BleDeviceManager.h
-		include/ble/CivetBleController.h
-		include/ble/CoyoteBleController.h
 		include/ble/IOutputDevice.h
-		include/ble/OpossumBleController.h
-		include/ble/PawPrintsBleController.h
 		${RULE}
 		${MODULE}
 		${EVENT}

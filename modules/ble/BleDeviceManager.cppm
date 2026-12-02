@@ -1,23 +1,21 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/ble/BleDeviceManager.h 迁入模块。
 
-#include "IOutputDevice.h"
+module;
 
-#include <QHash>
-#include <QList>
-#include <QObject>
-#include <QString>
-#include <QStringList>
-#include <QVariantList>
-#include <QVariantMap>
+#include "ble/DglabBleHeaders.hpp"
 
-#include <limits>
+export module Dglab.Ble:BleDeviceManager;
 
-class CoyoteBleDevice;
-class OpossumBleController;
-class QBluetoothDeviceInfo;
+// 分区单元对其它分区没有隐式可见性，用到的要显式 import
+import :IOutputDevice;
+// 接口只点名 OpossumBleController（watch_opossum 的参数）；Coyote/PawPrints/Civet 在声明里只以
+// QObject* 出现，改由实现单元 import —— 否则与 CoyoteBleController（它要 import 本分区）成环。
+import :OpossumBleController;
+
+// 原头里的前向声明（CoyoteBleDevice / OpossumBleController）已删：它们由兄弟分区的 import 提供
 
 // 链路登记与默认设备评选：扫描入口（CoyoteBleController）只负责发现设备与型号识别，
 // BleDeviceManager 按 MAC 建立、登记与销毁驱动实例，并给出「当前已连接设备」快照
@@ -26,7 +24,7 @@ class QBluetoothDeviceInfo;
 /// @brief 设备类型的默认设备优先级（数值越小越优先）：郊狼 > 负鼠 > 其它
 /// @param type 设备类型标识（coyote / opossum / unknown）
 /// @return 优先级（0 郊狼 / 1 负鼠 / 2 其它）
-inline int device_type_priority(const QString& type) {
+export inline int device_type_priority(const QString& type) {
     if (type == QStringLiteral("coyote")) {
         return 0;
     }
@@ -37,7 +35,7 @@ inline int device_type_priority(const QString& type) {
 }
 
 /// @brief 默认设备评选候选（地址、类型标识、连接序号）
-struct DefaultDeviceCandidate {
+export struct DefaultDeviceCandidate {
     QString address;                             ///< 设备 MAC
     QString type;                                ///< 类型标识（coyote / opossum / unknown）
     int order = std::numeric_limits<int>::max(); ///< 连接序号（越小越早，未登记按最大）
@@ -47,7 +45,7 @@ struct DefaultDeviceCandidate {
 /// @param candidates 在线候选（顺序无关）
 /// @param configured 用户覆盖的设备 MAC（空串表示自动评选）
 /// @return 候选下标；候选为空返回 -1，覆盖值不在候选内时回到自动评选
-inline int pick_default_device(const QList<DefaultDeviceCandidate>& candidates, const QString& configured) {
+export inline int pick_default_device(const QList<DefaultDeviceCandidate>& candidates, const QString& configured) {
     if (candidates.isEmpty()) {
         return -1;
     }
@@ -74,7 +72,7 @@ inline int pick_default_device(const QList<DefaultDeviceCandidate>& candidates, 
 }
 
 // LinkRegistry - MAC → 链路实例登记表（按 MAC 去重、记录连接先后，断开一台只移除该 MAC）
-class LinkRegistry {
+export class LinkRegistry {
 public:
     /// @brief MAC 归一（去空白、转大写；空串表示未识别）
     static QString normalize(const QString& mac) {
@@ -187,7 +185,7 @@ private:
 };
 
 /// @brief 链路请求（扫描入口按型号识别结果向管理器申请驱动实例）
-struct BleLinkRequest {
+export struct BleLinkRequest {
     QString type;  ///< 型号标识（coyote / opossum / pawprint / civet）
     QString model; ///< 型号段（如 47L121）
     QString label; ///< 型号显示名（如 郊狼 V3）
@@ -195,7 +193,7 @@ struct BleLinkRequest {
 
 /// @brief 输入设备实例（爪印 / 灵猫）：驱动 + 实例数值模块名，以 MAC 为键登记
 /// @note 指针由 BleDeviceManager 持有，inputLinkDestroyed 之后即失效，订阅方不得留存
-struct InputLink {
+export struct InputLink {
     QString address;      ///< 设备 MAC（归一为大写）
     QString type;         ///< 型号标识（pawprint / civet）
     QString model;        ///< 型号段（如 47L120）
@@ -209,7 +207,7 @@ struct InputLink {
 };
 
 // InputModuleNames - 输入设备实例模块名分配表（同型号按 MAC 后四位取名，后四位重复时追加序号）
-class InputModuleNames {
+export class InputModuleNames {
 public:
     /// @brief MAC 后四位（去掉分隔符，取末尾 4 个十六进制字符并转大写；不足 4 位按实际长度）
     static QString mac_suffix(const QString& mac) {
@@ -273,7 +271,7 @@ private:
 // BleDeviceManager - 输出设备链路管理器（扫描之外的链路生命周期唯一归属）
 // 职责：按识别出的型号 new 出对应驱动（郊狼 / 负鼠），以 MAC 为键登记；断开时销毁并注销
 // 没有任何互斥：多台设备可同时在线，各自的连接状态与电量互不覆盖
-class BleDeviceManager : public QObject {
+export class BleDeviceManager : public QObject {
     Q_OBJECT
 
 public:
@@ -380,15 +378,9 @@ private:
     /// @param mac 设备 MAC
     void watch_link(IOutputDevice* device, const QString& mac);
 
-    /// @brief 订阅郊狼实例的状态文案信号
-    /// @param device 郊狼实例
-    /// @param mac 设备 MAC
-    void watch_coyote(CoyoteBleDevice* device, const QString& mac);
-
-    /// @brief 订阅负鼠实例的状态文案与屏幕同步信号
-    /// @param device 负鼠实例
-    /// @param mac 设备 MAC
-    void watch_opossum(OpossumBleController* device, const QString& mac);
+    // 原 watch_coyote / watch_opossum 两个私有辅助已按调用点内联：
+    // 它们的参数类型来自 CoyoteBleController / OpossumBleController 分区，而那两个分区要 import 本分区，
+    // 保留声明会在接口层成环（MSB8086 Cyclic build dependency）。内联后行为完全不变（只是两条 connect）。
 
     /// @brief 订阅输入设备实例的状态变化（掉线时注销并销毁该 MAC 的实例）
     /// @param mac 设备 MAC

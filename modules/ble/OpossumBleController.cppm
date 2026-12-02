@@ -1,29 +1,23 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/ble/OpossumBleController.h 迁入模块。
 
-#include "IOutputDevice.h"
+module;
 
-#include <QBluetoothDeviceInfo>
-#include <QBluetoothUuid>
-#include <QLowEnergyCharacteristic>
-#include <QLowEnergyService>
-#include <QObject>
-#include <QString>
-#include <QStringList>
+#include "ble/DglabBleHeaders.hpp"
 
-#include <memory>
+export module Dglab.Ble:OpossumBleController;
 
-class QLowEnergyController;
-class QLowEnergyService;
-class QTimer;
+// 分区单元对其它分区没有隐式可见性，用到的要显式 import
+import :IOutputDevice;
+import :OpossumFrames;
 
 // OpossumBleController - 负鼠振动控制器 V1 蓝牙直连（实现 IOutputDevice）
 // GATT 与郊狼 V3 相同（服务 0x180C / 写 0x150A / 通知 0x150B，电量 0x180A / 0x1500），
 // 指令集（B0 / B3 / B2）与波形转换为纯函数，见 include/ble/OpossumFrames.h
 // 无实机验证：驱动支持程度固定为实验性
-class OpossumBleController : public IOutputDevice {
+export class OpossumBleController : public IOutputDevice {
     Q_OBJECT
 
 public:

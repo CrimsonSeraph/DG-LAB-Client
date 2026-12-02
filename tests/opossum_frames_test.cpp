@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
-#include "OpossumFrames.h"
+
+#include "ble/DglabBleHeaders.hpp"
+import Dglab.Ble;
 
 #include <QByteArray>
 #include <QString>

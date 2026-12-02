@@ -1,14 +1,15 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-#pragma once
+// 本分区由原 include/ble/OpossumFrames.h 迁入模块。
 
-#include <QByteArray>
-#include <QString>
-#include <QtGlobal>
+module;
 
-#include <algorithm>
+#include "ble/DglabBleHeaders.hpp"
 
+export module Dglab.Ble:OpossumFrames;
+
+export {
 // OpossumFrames - 负鼠振动控制器 V1 的指令构造与波形转换（纯函数）
 // GATT 与郊狼 V3 相同（0x180C / 写 0x150A / 通知 0x150B），指令集见上游
 // DG-LAB-OPENSOURCE/opossum-vibrate-controller/README_CN.md
@@ -119,3 +120,4 @@ namespace opossum_frames {
     }
 
 } // namespace opossum_frames
+}

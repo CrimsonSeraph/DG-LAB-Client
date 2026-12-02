@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 
+#include "ble/DglabBleHeaders.hpp"
+
 #include "event/DglabEventHeaders.hpp"
 import Dglab.Event;
+import Dglab.Ble;
 #include "UiConnector.h"
 
 #include "AppBridge.h"
-#include "CoyoteBleController.h"
 #include "DebugLog.h"
 #include "DeviceController.h"
 #include "HomeBridge.h"

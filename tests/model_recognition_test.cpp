@@ -6,7 +6,9 @@
 // 型号识别测试：名称命中型号表、名称未命中时按 MAC 记忆补齐、首帧反推（含 0xD0 歧义返回未知）
 // 全部用例只调纯函数（CoyoteBleController::identify / model_from_frame_head），不连接设备
 
-#include "CoyoteBleController.h"
+
+#include "ble/DglabBleHeaders.hpp"
+import Dglab.Ble;
 
 #include <QString>
 

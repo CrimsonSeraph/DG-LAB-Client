@@ -7,6 +7,8 @@
 // 以及内置事件声明进入 EventRuntime 的最小链路（注册 → 载入 → 数值变化触发）
 // 配置与通道上限在临时目录内构造，不读写仓库里的 config/
 
+#include "ble/DglabBleHeaders.hpp"
+
 #include "core/DglabCoreHeaders.hpp"
 
 #include "module/DglabModuleHeaders.hpp"
@@ -14,11 +16,10 @@
 #include "event/DglabEventHeaders.hpp"
 
 import Dglab.Core;
+import Dglab.Ble;
 import Dglab.Module;
 import Dglab.Event;
-#include "CoyoteBleController.h"
 #include "DeviceValueBridge.h"
-#include "PawFrames.h"
 
 #include <QByteArray>
 #include <QCoreApplication>
