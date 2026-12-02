@@ -85,14 +85,18 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          # cmake 取 noble 仓库的 3.28.3（>= 3.28 的模块扫描门槛）；gcc-14 / g++-14 供上面的 CC / CXX 使用
+          # cmake 由下方 pip 装 4.3.2（与本地开发一致；noble 仓库的 3.28 模块支持仍不完整）；gcc-14 / g++-14 供上面的 CC / CXX 使用
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build ccache patchelf file zsync imagemagick gcc-14 g++-14 \
+            ninja-build ccache patchelf file zsync imagemagick gcc-14 g++-14 \
             libgl1 libglx-mesa0 libegl1 libopengl0 \
             libxkbcommon0 libxkbcommon-x11-0 \
             libxcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 \
             libdbus-1-3 libfontconfig1 libfreetype6 libsqlite3-0 zlib1g
+          # 模块支持在 CMake 4.x 才稳定，固定 4.3.2 与本地一致
+          python3 -m pip install --user "cmake==4.3.2"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/cmake" --version
           # Ubuntu 24.04 起 libfuse2 改名 libfuse2t64，这里做兼容处理
           sudo apt-get install -y --no-install-recommends libfuse2t64 \
             || sudo apt-get install -y --no-install-recommends libfuse2 \

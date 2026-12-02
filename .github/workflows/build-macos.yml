@@ -133,19 +133,16 @@ jobs:
         run: python3 scripts/check_module_cycles.py
 
 
-      - name: 配置 CMake（Xcode，通用二进制，Release）
+      - name: 配置 CMake（Ninja，通用二进制，Release）
         shell: bash
         run: |
           set -euo pipefail
-          cmake -S . -B "$BUILD_DIR" -G Xcode \
+          cmake -S . -B "$BUILD_DIR" -G Ninja \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_PREFIX_PATH="$QTDIR" \
             -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
             -DCMAKE_MACOSX_BUNDLE=ON \
-            -DCMAKE_XCODE_GENERATE_SCHEME=ON \
-            -DCMAKE_XCODE_ATTRIBUTE_ENABLE_USER_SCRIPT_SANDBOXING=NO \
-            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
             -DPython_ROOT_DIR="${{ env.pythonLocation }}" \
             -DPYTHON_PACKAGES_DIR="${{ github.workspace }}/_packages" \
             -DDGLAB_BUILD_TESTS=ON \
@@ -155,20 +152,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cmake --build "$BUILD_DIR" --config Release --parallel "$(sysctl -n hw.ncpu)" -- -quiet
+          cmake --build "$BUILD_DIR" --parallel "$(sysctl -n hw.ncpu)"
           command -v ccache >/dev/null 2>&1 && ccache --show-stats || true
 
       - name: 运行单元测试
         shell: bash
         run: |
           set -euo pipefail
-          ctest -C Release --output-on-failure --test-dir "$BUILD_DIR"
+          ctest --output-on-failure --test-dir "$BUILD_DIR"
 
       - name: 安装到 install_root
         shell: bash
         run: |
           set -euo pipefail
-          cmake --install "$BUILD_DIR" --prefix install_root --config Release
+          cmake --install "$BUILD_DIR" --prefix install_root
           APP_REL="install_root/DG-LAB-Client.app"
           test -d "$APP_REL" || { echo "::error title=未生成 .app::期望 $APP_REL"; ls -R install_root | head -50; exit 1; }
           echo "APP_REL=$APP_REL" >> "$GITHUB_ENV"
