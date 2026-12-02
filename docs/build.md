@@ -21,6 +21,12 @@
 
 ## C++20 模块
 
+### Windows 上的生成器选择
+
+Windows 本地与 CI 都必须用 Visual Studio 生成器; CMake 的 Ninja 生成器配合 MSVC 无法构建带「分区实现单元」的模块工程（实现单元自 import 被判自环, 接口与实现重复产出同名 .ifc）, 已用最小工程复现, 详见 [architecture.md](architecture.md) 迁移遗留清单第 13 条
+Linux/macOS 的 CMake 生成器不受此限
+
+
 源码正在从「`.h`/`.hpp` + `.cpp`」迁移到 C++20 模块（`.cppm` + `.cpp`）：模块与分区清单、文件布局、桥接清单与依赖边见 [architecture.md 的「模块与分区」](architecture.md#模块与分区) 与 [module-graph.json](module-graph.json)。当前处于**阶段 12：彻底消除模块依赖环**（9 个模块、39 个分区、14 个 Q_OBJECT 分区；Ui 层与两处工具链边界永久留在模块外）（Core 12 个分区、Event 4 个、EventModel 1 个、Module 4 个、Rule 2 个、Wave 5 个、Ble 8 个、Device 1 个、Net 2 个，合计 39 个，其中 14 个是 Q_OBJECT 分区；Ui 层 16 个类永久留在模块外）——接口单元在 `modules/<layer>/`，实现单元仍在 `src/<layer>/`，九层的模块化已定稿（Ui 层与两处工具链边界永久留在模块外）；moc 接线已封装成 `cmake/Modules.cmake` 的 `dglab_add_module_moc()`，新增 Q_OBJECT 分区见下方「新增一个带 moc 的分区」。
 
 - **模块扫描开关**: `CMakeLists.txt` 里 `set(CMAKE_CXX_SCAN_FOR_MODULES ON)`。打开后构建系统为每个模块单元先编出 **IFC**（Interface File Content，编译器侧的二进制接口单元），引用方再拿 IFC 而不是头文件编译；这正是 CMake 抬到 >= 3.28、编译器抬到 GCC >= 14 / Clang(AppleClang) >= 16 / MSVC >= 19.4 的原因。尚无 `.cppm` 时开关不改变任何产物。

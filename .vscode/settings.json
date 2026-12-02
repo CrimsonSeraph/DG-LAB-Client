@@ -1,6 +1,7 @@
 {
     "cmake.useCMakePresets": "never",
-    "cmake.generator": "Ninja",
+    "cmake.generator": "Visual Studio 18 2026",
+    "cmake.platform": "x64",
     "cmake.buildDirectory": "${workspaceFolder}/out/build/debug",
     "cmake.configureArgs": ["-DCMAKE_PREFIX_PATH=D:/Qt/6.9.3/msvc2022_64"],
     "cmake.exportCompileCommands": true,
