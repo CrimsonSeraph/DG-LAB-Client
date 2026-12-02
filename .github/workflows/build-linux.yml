@@ -147,6 +147,11 @@ jobs:
       # C++20 模块的 GMF 头集合约定检查（规则见 docs/build.md）；构建时也会作为 dglab_modules 的依赖自动执行
       - name: Check module GMF headers
         run: python3 scripts/check_module_gmf.py
+      # 模块依赖图的环检查（Ninja 生成器会对环直接失败，VS 生成器不报）：修环前此步预期为红，
+      # 已知条目与清零判据见 docs/architecture.md 的分类台账（阶段 12 条目）。
+      - name: Check module import cycles
+        run: python3 scripts/check_module_cycles.py
+
 
       - name: 配置 CMake（Release，含单元测试）
         shell: bash

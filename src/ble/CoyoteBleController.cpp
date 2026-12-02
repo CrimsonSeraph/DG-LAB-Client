@@ -38,6 +38,12 @@ import :BleDeviceManager;
 
 namespace {
 
+    // 模块分区之间只传 QObject*（接口不依赖 :BleDeviceManager），这里做一次 qobject_cast 还原；
+    // 传空时 qobject_cast 返回 nullptr，与原实现里的空指针分支完全等价。
+    BleDeviceManager* manager_of(QObject* object) {
+        return qobject_cast<BleDeviceManager*>(object);
+    }
+
     // 郊狼 V3 蓝牙 UUID（16 位短 UUID，基址 0000xxxx-0000-1000-8000-00805f9b34fb）
     const QBluetoothUuid kCoyoteService(static_cast<quint16>(0x180C));
     const QBluetoothUuid kWriteCharacteristic(static_cast<quint16>(0x150A));
@@ -138,13 +144,14 @@ void CoyoteBleController::initialize() {
     LOG_MODULE("CoyoteBleController", "initialize", LOG_INFO, "蓝牙扫描入口已就绪");
 }
 
-void CoyoteBleController::attach_link_manager(BleDeviceManager* manager) {
+void CoyoteBleController::attach_link_manager(QObject* manager) {
     manager_ = manager;
-    if (manager_ == nullptr) {
+    BleDeviceManager* link_manager = manager_of(manager_);
+    if (link_manager == nullptr) {
         return;
     }
     // 新链路的信号在这里接入：界面读到的默认设备快照随任何一台设备的变化刷新
-    connect(manager_, &BleDeviceManager::linkCreated, this, [this](IOutputDevice* device) {
+    connect(link_manager, &BleDeviceManager::linkCreated, this, [this](IOutputDevice* device) {
         watch_link(device);
         refresh_device_rows();
         emit stateChanged();
@@ -152,29 +159,29 @@ void CoyoteBleController::attach_link_manager(BleDeviceManager* manager) {
         emit connectedLinksChanged();
     });
     // 状态文案由驱动各自维护，快照读取方必须跟着刷新，否则界面会停在上一句
-    connect(manager_, &BleDeviceManager::linkStatusChanged, this, [this](IOutputDevice*) {
+    connect(link_manager, &BleDeviceManager::linkStatusChanged, this, [this](IOutputDevice*) {
         emit statusChanged();
     });
-    connect(manager_, &BleDeviceManager::linkDestroyed, this, [this](IOutputDevice*) {
+    connect(link_manager, &BleDeviceManager::linkDestroyed, this, [this](IOutputDevice*) {
         refresh_device_rows();
         emit stateChanged();
         emit statusChanged();
         emit connectedLinksChanged();
     });
     // 输入设备（爪印 / 灵猫）同样由链路管理器按 MAC 创建与销毁：连接计数、扫描行标记与状态文案都跟着刷新
-    connect(manager_, &BleDeviceManager::inputLinkCreated, this, [this](const InputLink*) {
+    connect(link_manager, &BleDeviceManager::inputLinkCreated, this, [this](const InputLink*) {
         refresh_device_rows();
         emit stateChanged();
         emit statusChanged();
         emit connectedLinksChanged();
     });
-    connect(manager_, &BleDeviceManager::inputLinkDestroyed, this, [this](const InputLink*) {
+    connect(link_manager, &BleDeviceManager::inputLinkDestroyed, this, [this](const InputLink*) {
         refresh_device_rows();
         emit stateChanged();
         emit statusChanged();
         emit connectedLinksChanged();
     });
-    connect(manager_, &BleDeviceManager::inputLinkStatusChanged, this, [this](const InputLink*) {
+    connect(link_manager, &BleDeviceManager::inputLinkStatusChanged, this, [this](const InputLink*) {
         refresh_device_rows();
         emit statusChanged();
         emit connectedLinksChanged();
@@ -294,16 +301,16 @@ QString CoyoteBleController::device_model() const {
 
 QString CoyoteBleController::status() const {
     if (const IOutputDevice* device = snapshot_output(); device != nullptr) {
-        const QString text = manager_ == nullptr ? QString() : manager_->status_text(device->device_address());
+        const QString text = manager_ == nullptr ? QString() : manager_of(manager_)->status_text(device->device_address());
         if (!text.isEmpty()) {
             return text;
         }
     }
     // 没有在线输出设备时退回任一台在线输入设备的状态文案（多台之间只取第一台连上的）
     if (manager_ != nullptr) {
-        const QStringList addresses = manager_->input_link_addresses();
+        const QStringList addresses = manager_of(manager_)->input_link_addresses();
         for (const QString& address : addresses) {
-            const InputLink* link = manager_->input_link_for(address);
+            const InputLink* link = manager_of(manager_)->input_link_for(address);
             if (link != nullptr && link->connected && !link->status_text.isEmpty()) {
                 return link->status_text;
             }
@@ -317,7 +324,7 @@ bool CoyoteBleController::screen_sync_available() const {
     if (device == nullptr || manager_ == nullptr) {
         return true;
     }
-    return manager_->screen_sync_available(device->device_address());
+    return manager_of(manager_)->screen_sync_available(device->device_address());
 }
 
 bool CoyoteBleController::paw_connected() const {
@@ -334,9 +341,9 @@ QVariantList CoyoteBleController::connected_links() const {
     }
     // 输出链路在前（顺序即默认设备评选顺序），已连上的输入设备按 MAC 追加在后：
     // 「已连接设备」卡片与连接计数读同一份快照，两处 N 不会各说各话
-    QVariantList links = manager_->connected_links();
-    for (const QString& address : manager_->input_link_addresses()) {
-        const InputLink* link = manager_->input_link_for(address);
+    QVariantList links = manager_of(manager_)->connected_links();
+    for (const QString& address : manager_of(manager_)->input_link_addresses()) {
+        const InputLink* link = manager_of(manager_)->input_link_for(address);
         if (link == nullptr || !link->connected) {
             continue;
         }
@@ -428,7 +435,7 @@ void CoyoteBleController::connectDevice(const QString& address) {
         input_request.model = profile.model;
         input_request.label = profile.label;
         QString input_error;
-        const InputLink* link = manager_->open_input_link(target, input_request, &input_error);
+        const InputLink* link = manager_of(manager_)->open_input_link(target, input_request, &input_error);
         if (link == nullptr) {
             set_status(input_error);
             emit errorOccurred(input_error);
@@ -440,7 +447,7 @@ void CoyoteBleController::connectDevice(const QString& address) {
         return;
     }
     // 输出设备（郊狼 / 负鼠）：按 MAC 建实例，任意数量并存，不打断任何在用的链路
-    if (const IOutputDevice* existing = manager_->link_for(address); existing != nullptr) {
+    if (const IOutputDevice* existing = manager_of(manager_)->link_for(address); existing != nullptr) {
         set_status(QStringLiteral("%1 已在连接中").arg(profile.label));
         return;
     }
@@ -449,7 +456,7 @@ void CoyoteBleController::connectDevice(const QString& address) {
     request.model = profile.model;
     request.label = profile.label;
     QString error;
-    if (manager_->open_link(target, request, &error) == nullptr) {
+    if (manager_of(manager_)->open_link(target, request, &error) == nullptr) {
         set_status(error);
         emit errorOccurred(error);
         return;
@@ -470,15 +477,15 @@ void CoyoteBleController::disconnectDevice() {
     // 只断开当前链路：其它已连接的设备保持原状
     if (const IOutputDevice* device = snapshot_output(); device != nullptr && manager_ != nullptr) {
         const QString address = device->device_address();
-        manager_->close_link(address);
+        manager_of(manager_)->close_link(address);
     }
     else if (manager_ != nullptr) {
         // 没有输出设备时断开第一台在线输入设备（多台输入设备只断这一台）
         bool closed = false;
-        for (const QString& address : manager_->input_link_addresses()) {
-            const InputLink* link = manager_->input_link_for(address);
+        for (const QString& address : manager_of(manager_)->input_link_addresses()) {
+            const InputLink* link = manager_of(manager_)->input_link_for(address);
             if (link != nullptr && link->connected) {
-                manager_->close_input_link(address);
+                manager_of(manager_)->close_input_link(address);
                 closed = true;
                 break;
             }
@@ -499,13 +506,13 @@ void CoyoteBleController::disconnectDeviceByAddress(const QString& address) {
     }
     // 只断开该 MAC 的链路：其它已连接设备的连接状态、电量与波形保持原状
     bool closed = false;
-    if (manager_ != nullptr && manager_->link_for(target) != nullptr) {
-        manager_->close_link(target);
+    if (manager_ != nullptr && manager_of(manager_)->link_for(target) != nullptr) {
+        manager_of(manager_)->close_link(target);
         closed = true;
     }
-    else if (manager_ != nullptr && manager_->input_link_for(target) != nullptr) {
+    else if (manager_ != nullptr && manager_of(manager_)->input_link_for(target) != nullptr) {
         // 输入设备按 MAC 注销：数值模块、内置事件声明与运行期状态随之一起清掉
-        manager_->close_input_link(target);
+        manager_of(manager_)->close_input_link(target);
         closed = true;
     }
     set_status(closed ? QStringLiteral("已断开 %1").arg(target) : QStringLiteral("该设备未连接"));
@@ -542,8 +549,8 @@ void CoyoteBleController::applyLimits(int limitA, int limitB, int freqBalance, i
     if (manager_ == nullptr) {
         return;
     }
-    for (const QString& address : manager_->link_addresses()) {
-        IOutputDevice* device = manager_->link_for(address);
+    for (const QString& address : manager_of(manager_)->link_addresses()) {
+        IOutputDevice* device = manager_of(manager_)->link_for(address);
         if (device != nullptr && device->connected()) {
             device->apply_limits(limitA, limitB);
         }
@@ -556,15 +563,15 @@ IOutputDevice* CoyoteBleController::snapshot_output() const {
     }
     QList<IOutputDevice*> online;
     QList<DefaultDeviceCandidate> candidates;
-    for (const QString& address : manager_->link_addresses()) {
-        IOutputDevice* device = manager_->link_for(address);
+    for (const QString& address : manager_of(manager_)->link_addresses()) {
+        IOutputDevice* device = manager_of(manager_)->link_for(address);
         if (device == nullptr || !device->connected() || !device->output_capable()) {
             continue;
         }
         DefaultDeviceCandidate candidate;
         candidate.address = device->device_address();
         candidate.type = device->device_type();
-        candidate.order = manager_->connection_order(address);
+        candidate.order = manager_of(manager_)->connection_order(address);
         online.append(device);
         candidates.append(candidate);
     }
@@ -579,11 +586,11 @@ bool CoyoteBleController::is_connected_address(const QString& address) const {
     if (manager_ == nullptr) {
         return false;
     }
-    if (manager_->link_for(address) != nullptr) {
+    if (manager_of(manager_)->link_for(address) != nullptr) {
         return true;
     }
     // 输入设备按 MAC 登记：只有真正连上的那一行才标「已连接」，连接失败留下的空实例不标
-    const InputLink* link = manager_->input_link_for(address);
+    const InputLink* link = manager_of(manager_)->input_link_for(address);
     return link != nullptr && link->connected;
 }
 
@@ -592,8 +599,8 @@ int CoyoteBleController::input_connected_count_of(const QString& type) const {
         return 0;
     }
     int count = 0;
-    for (const QString& address : manager_->input_link_addresses()) {
-        const InputLink* link = manager_->input_link_for(address);
+    for (const QString& address : manager_of(manager_)->input_link_addresses()) {
+        const InputLink* link = manager_of(manager_)->input_link_for(address);
         if (link != nullptr && link->connected && link->type == type) {
             ++count;
         }
@@ -657,7 +664,7 @@ void CoyoteBleController::on_device_discovered(const QBluetoothDeviceInfo& info)
     QVariantMap item;
     QString displayName = info.name().isEmpty() ? QStringLiteral("未知设备(未知名称)") : info.name();
     const DeviceProfile profile = identify(info.name(), remembered_model(address));
-    const bool connected = manager_ != nullptr && manager_->link_for(address) != nullptr;
+    const bool connected = manager_ != nullptr && manager_of(manager_)->link_for(address) != nullptr;
     item.insert(QStringLiteral("baseName"), displayName);
     item.insert(QStringLiteral("name"),
         connected ? displayName + QString::fromUtf8(kConnectedSuffix) : displayName);

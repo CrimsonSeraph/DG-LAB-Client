@@ -905,10 +905,19 @@ dglab_add_module_moc(dglab_modules modules/net/IpSelector.cppm moc_IpSelector.in
 # GMF 头集合约定检查（scripts/check_module_gmf.py）：构建 dglab_modules 前先跑，
 # 违规会以非 0 退出并打印「哪个单元缺哪个头集合 / 哪个门面头混进了 GMF」。
 # 规则说明见 docs/build.md 的「GMF 头集合规则」。
+# 环检查的严格度：默认只告警（本地 VS 生成器构建不被已知的环卡住），CI 传 ON 时失败。
+# 已知环与清零判据见 docs/architecture.md 的分类台账（阶段 12 条目）。
+option(DGLAB_STRICT_MODULE_CYCLES "模块依赖图出现环时让 dglab_check_module_gmf 失败" OFF)
+
 add_custom_target(dglab_check_module_gmf
 	COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_module_gmf.py
+	COMMAND ${CMAKE_COMMAND}
+		-DPY=${Python_EXECUTABLE}
+		-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_module_cycles.py
+		-DSTRICT=${DGLAB_STRICT_MODULE_CYCLES}
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckModuleCycles.cmake
 	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-	COMMENT "检查模块单元的 GMF 头集合约定"
+	COMMENT "检查模块单元的 GMF 头集合约定，并报告模块依赖图的环"
 	VERBATIM
 )
 add_dependencies(dglab_modules dglab_check_module_gmf)

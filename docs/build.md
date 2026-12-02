@@ -129,6 +129,19 @@ Q_OBJECT 类进模块的接线已经在 `cmake/Modules.cmake` 里封成函数，
 
 **两条不可迁边界**（详见 architecture.md 的分类台账）：`ModuleValue` 要随插件编译（永久桥接，保持普通头 + 常规 TU）；`RuleExpression`（`<QJSEngine>`）与整个 Ui 层会触发 MSVC `C1001`，因此留在模块外。
 
+## 常见错误（C++20 模块）
+
+| 现象 | 成因与解法 |
+| --- | --- |
+| `error C7620: some CMake module properties have not been filled` | 接口单元与实现单元**必须都在** `dglab_modules` 的 `FILE_SET CXX_MODULES` 里。漏掉实现单元时 CMake 认为分区「只有接口没有实现」，IFC 收尾阶段就报它 |
+| `error C2653: '<名字>': is not a class or namespace name`（实现单元里） | 实现单元必须显式 `import :<Name>;` —— 分区单元对同模块的其它分区没有隐式可见性 |
+| `error C2953` / `C7756 'X': declaration attached to module … conflicts with … global module`（且定位到别的层） | 「删源后残留分组」：同一个 `.cpp` 既在 `FILE_SET` 又在普通源分组里，或旧的前置声明还在未迁移的头里。修 FILE_SET 尾部与 `set()` 括号，并删掉未迁移头里的同名前置声明 |
+| `error C7684` / `C7621`（同一文件被编两次） | 同 `C2953`：把被迁走的 `.cpp` 从 `add_executable` / 普通源分组里删掉，只留 `FILE_SET` |
+| `Circular dependency detected in the C++ module import graph`（Ninja 报，VS 生成器不报） | **成因**：CMake 的模块依赖图里一个分区名由**接口单元 + 实现单元两个提供者**共同提供，所以「A 的接口 `import :B`」会同时指向 B 的接口与实现：A.iface→B.impl 配上 B.impl→A.iface（甚至 A.impl↔B.impl 直接互调）就成环。**VS 生成器不执行依赖环检查，所以这类问题在 VS 下一直是绿的，只有 `-G Ninja` 才会在 `cmake_ninja_dyndep` 阶段报出来**。两条解法：① **合并强耦合分区**——impl⇄impl 互调只有这条路彻底；② **把具体类型从接口签名挪走**（参数改 `QObject*`，实现单元再 `qobject_cast` 还原，见阶段 11 的 `watch_coyote`）——只对「接口 → 对方」那一类边有效。**改完必须用 Ninja 验证一次**：`cmake -S . -B <dir> -G Ninja -DCMAKE_BUILD_TYPE=Release` + `cmake --build <dir>`；静态版本用 `python scripts/check_module_cycles.py`（已接进 `dglab_check_module_gmf` 与三平台 CI，见台账阶段 12 条目） |
+| `error C1001: Internal compiler error`（落在 `module/utilities.h`，位置指向 `.cppm` 的 EOF，具误导性） | 编译器缺陷，与代码正确性无关。已复现的边界：`<QJSEngine>` 进模块 GMF（`RuleExpression`）、Ui 层 16 个 Q_OBJECT 桥接类作为模块接口单元、`Q_DECLARE_METATYPE` 类宏进 purview。这些结构一律留在模块外，详见 `docs/architecture.md` 分类台账 |
+| `error C1083: Cannot open include file: 'QBluetoothDeviceDiscoveryAgent'` 之类 | 声明里暴露了某 Qt 模块的类型，但 `dglab_modules` 只把该 Qt 模块作为 PRIVATE 链接。按「声明暴露 → PUBLIC / 仅实现用 → PRIVATE」把对应 Qt 模块提为 PUBLIC，并把它加进该层的 GMF 头集合 |
+| 构建能过但链接报 `cannot convert 'X *' to 'X *'`（同名类型两份） | 未迁移头里的**前置声明**遮蔽了模块实体。删掉前置声明，改成「GMF 头集合 include + `import`」 |
+
 ## 插件（可选构建）
 
 插件（`plugins/` 下的动态库）与应用是两条独立的构建线：每个插件自带 `plugins/<插件>/CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS` 控制是否随应用一起构建，**默认 OFF**。OFF 时根本不进 `plugins/` 子目录，插件的 `install()` 规则也就不存在，`cmake --install` 出来的目录与安装包里没有 `module/`——插件版本由 [distribution.md](distribution.md) 的插件线单独发布。

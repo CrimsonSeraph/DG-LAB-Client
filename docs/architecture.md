@@ -160,9 +160,10 @@ DG-LAB-Client/
 | | ↑ 上述 permanent 的**已排除假设**（逐条对照实验） | ① **GMF 头集合裁剪**：把 Ui 集合砍到只剩 Qt 基础头（8 个模块集合全部注释）→ 仍 ICE；② **去掉 Qt Quick/Widgets 头**（`<QQuickWindow>`/`<QQuickImageProvider>`/`<QSystemTrayIcon>`）→ 仍 ICE；③ **`Q_ENUM` 有无**：只有 AppBridge 用（2 处），另外 5 个没有也 ICE；④ **`Q_PROPERTY` 数量相关性**：NoticeBridge 仅 4 个属性却崩，WaveBridge 38 个、HomeBridge 28 个却正常；⑤ **是否 import 其它模块**：HomeBridge 无 import 正常，LogBridge import 了 `Dglab.Core` 却崩 | | | |
 | | ↑ 上述 permanent 的**第二个结构性死结** | 方案 A（退回 re-export 形态）也失败：Ui 的类在**声明里**按指针/值引用其它模块的类型（`EventRuntime*`、`UpdateManager*`、`LogLevel`），而「re-export 头不能含 import」与「模块 GMF 不能含 import」互相矛盾——Ui 层不存在「无 import 的 re-export 头」。这与 `EventDefinition`（阶段 5 的 re-export，只依赖 Qt 与标准库）的本质区别。附带事实：ICE 命中集合比最初 6 个更宽（ModuleBannerImageProvider、ModuleBridge 随后也崩） | | | |
 | | ↑ 上述 permanent 的**为什么接受** | Ui 是**叶子层**：没有任何模块的接口 import `Dglab.Ui`，模块化收益最小；它本身就是模块化的受益方（16 个头里的 import/门面头都是「从别的模块取类型」）。保持常规头 + TU 对功能、构建、QML 契约零影响 | | | |
+| 12 | **模块依赖图仍有 3 组分区级环**（阶段 12，**debt**） | `python scripts/check_module_cycles.py` 报 3 组：① `src/ble/BleDeviceManager.cpp` ↔ `src/ble/CoyoteBleController.cpp`（`BleDeviceManager.cpp:30 import :CoyoteBleController` ↔ `CoyoteBleController.cpp:37 import :BleDeviceManager`）；② `modules/event/EventConflict.cppm:14 import :EventMapping` → `src/event/EventMapping.cpp:24 import :EventConflict`（含 `src/event/EventConflict.cpp:20-21`）；③ `modules/rule/RuleManager.cppm:15 import :RuleGraph` → `src/rule/RuleGraph.cpp:33 import :RuleManager`；**成因**：CMake 的模块依赖图里一个分区名由**接口单元与实现单元两个提供者**共同提供，所以「A 的接口 `import :B`」会指向 B 的接口**与实现**；于是 A.iface→B.impl 与 B.impl→A.iface（乃至 A.impl↔B.impl）都成环。Coyote 的接口已在本阶段去类型化（`attach_link_manager(QObject*)`），去掉了 A.iface 这一侧，但 `src/ble/CoyoteBleController.cpp` 仍 `import :BleDeviceManager`，impl⇄impl 互调还在 | **VS 生成器不执行该检查，所以此前一直是绿的**；`cmake -G Ninja` 实测在 `cmake_ninja_dyndep` 阶段失败，报出的模块名集合是 `Dglab.Ble{Dglab.Ble:BleDeviceManager, Dglab.Ble:CoyoteBleController}`、`Dglab.Device{Dglab.Device:DeviceValueBridge}`、`Dglab.Event{EventConflict, EventEngine, EventMapping, EventMath, EventRuntime}`、`Dglab.Rule{RuleGraph, RuleManager}` —— 14 个模块名同属一个 SCC | **清零判据**：`python scripts/check_module_cycles.py` 返回 0 **且** `cmake -G Ninja && cmake --build` 通过。两条解法：① **合并强耦合分区**（impl⇄impl 互调只有这条彻底，例如把 `CoyoteBleController` 与 `BleDeviceManager`、`RuleManager` 与 `RuleGraph` 各自并成一个分区）；② 把具体类型从接口签名挪走（`QObject*` + `qobject_cast`，同阶段 11 的 `watch_coyote`），仅对「接口→对方」这一类边有效 | 同左：脚本返回 0 **且** Ninja 构建绿 |
 
 
-**台账定稿（阶段 11）**：下表是最终状态 —— **debt 0 条**（第 3、4、7 条已清零，其余条目按判据改判 permanent），**permanent 11 条**。之所以把大批「门面头 / 过渡包含路径」从 debt 改判 permanent：它们的最后消费者是 **Ui 层与测试**，而 Ui 层已永久排除（阶段 10），这些结构因此不会再有解除条件。
+**台账定稿（阶段 11，阶段 12 追加第 12 条）**：下表是最终状态 —— **debt 1 条**（第 12 条：模块依赖图的 3 组分区级环，Ninja 生成器下必然失败；第 3、4、7 条已清零），**permanent 11 条**。之所以把大批「门面头 / 过渡包含路径」从 debt 改判 permanent：它们的最后消费者是 **Ui 层与测试**，而 Ui 层已永久排除（阶段 10），这些结构因此不会再有解除条件。
 
 | # | 条目 | 分类 | 终态判据 |
 | --- | --- | --- | --- |
@@ -177,6 +178,7 @@ DG-LAB-Client/
 | 9 | `ModuleValue` 永久桥接 | **permanent** | 插件契约要求它随插件编译 |
 | 10 | `RuleExpression`（QJSEngine） | **permanent** | `<QJSEngine>` 进模块 GMF 崩 C1001 |
 | 11 | 编译器门槛 + GMF 检查脚本 | **permanent（正向资产）** | 不是债：它们是防线。CMake 门槛拦旧编译器，`scripts/check_module_gmf.py` 挂到 `dglab_modules` 依赖与三平台 CI |
+| 12 | 模块依赖图的 3 组分区级环 | **debt（阶段 12）** | CMake 里一个分区名有接口+实现两个提供者：A.iface→B 与 B.impl→A、A.impl↔B.impl 都成环；VS 生成器不报、Ninja 报。清零判据：scripts/check_module_cycles.py 返回 0 且 Ninja 构建通过 |
 
 **分类台账（debt vs permanent）**：阶段 11 只能清 **debt**；标注 **permanent** 的是长期结构，误删会破坏构建或插件契约，必须保留。
 
@@ -192,6 +194,7 @@ DG-LAB-Client/
 | **`ModuleValue`（永久桥接）** | **permanent** | `include/module/ModuleValue.h` + `src/module/ModuleValue.cpp` 必须与每个插件一起编译（`cmake/Plugins.cmake` 直接引用），插件侧构造数值要用它；迁进模块会让插件依赖宿主 BMI，与插件 C ABI 隔离原则冲突。**阶段 11 不得删除、不得迁移** |
 | **`include/rule/RuleExpression.hpp` + `src/rule/RuleExpression.cpp`** | **permanent** | `<QJSEngine>` 进模块单元的 GMF 会让 MSVC 19.52 崩在 IFC 收尾（`error C1001`，见 [build.md](build.md) 常见错误表）；只要编译器/Qt 现状不变，表达式求值就必须留在常规 TU。阶段 11 只能复核「是否已有新编译器修复」，不能直接搬进模块 |
 | **Ui 层 16 个桥接类不进模块**（第 8 条） | **permanent** | MSVC 19.52 C1001；Ui 是叶子层，收益最小；阶段 11 不得清零，只在 MSVC 主版本升级后复测 |
+| **模块依赖图的 3 组分区级环**（第 12 条） | **debt**（阶段 12） | CMake 里一个分区名有接口+实现两个提供者 → A.iface→B 与 B.impl→A、A.impl↔B.impl 都成环；VS 生成器不报、Ninja 报。清零判据：`scripts/check_module_cycles.py` 返回 0 且 Ninja 构建通过 |
 
 **第 1 条逐条展开（门面头与它的包含者）**
 

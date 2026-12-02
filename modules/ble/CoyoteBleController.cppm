@@ -11,10 +11,10 @@ export module Dglab.Ble:CoyoteBleController;
 
 // 分区单元对其它分区没有隐式可见性，用到的要显式 import
 import :IOutputDevice;
-// BleDeviceManager 与 4 个控制器在头文件时代是互相 include 的（指针成员 + attach_link_manager 参数），
-// 迁进模块后保持同一形态：两个分区互相 import。标准不鼓励接口级环，但编译器接受，
-// 且这是保持原类布局与签名不变的唯一选择（前向声明会让 MSVC 把同名类型算成两个实体）。
-import :BleDeviceManager;
+// attach_link_manager 与管理器成员都按 QObject* 传：接口不依赖 :BleDeviceManager 分区。
+// 反过来 BleDeviceManager 的接口也不点名本分区，两边都不成边，模块依赖图才是无环的
+// （Ninja 生成器会对分区级环报 "Circular dependency detected in the C++ module import graph"，
+// VS 生成器不报；具体类型在实现单元里用 qobject_cast 还原）。
 
 // CoyoteBleController - 蓝牙扫描入口与默认设备的只读快照（QML 上下文属性 ble）
 // 扫描是唯一入口：按 MAC 去重、按「MAC 记忆 → 蓝牙名」识别型号，再交给 BleDeviceManager 建实例
@@ -59,7 +59,7 @@ public:
 
     /// @brief 注入链路管理器：扫描入口向它申请驱动实例（不接管其生命周期）
     /// @param manager 链路管理器，可为空
-    void attach_link_manager(BleDeviceManager* manager);
+    void attach_link_manager(QObject* manager);
 
     /// @brief 按蓝牙名前缀识别设备型号
     /// @param name 蓝牙名
@@ -165,7 +165,7 @@ private:
     void set_status(const QString& text);
     void do_start_scan();
 
-    BleDeviceManager* manager_ = nullptr; ///< 链路管理器（生命周期归 main；输入设备的实例也由它按 MAC 创建与销毁）
+    QObject* manager_ = nullptr; ///< 链路管理器（BleDeviceManager；生命周期归 main，输入设备的实例也由它按 MAC 创建与销毁）
     QBluetoothDeviceDiscoveryAgent* discovery_ = nullptr;
     QVariantList devices_;
     QHash<QString, QBluetoothDeviceInfo> device_cache_;
