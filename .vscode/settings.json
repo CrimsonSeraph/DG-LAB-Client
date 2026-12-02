@@ -7,6 +7,9 @@
     "C_Cpp.formatting": "clangFormat",
     "C_Cpp.clang_format_style": "file",
     "C_Cpp.clang_format_fallbackStyle": "{ BasedOnStyle: LLVM, IndentWidth: 4, UseTab: Never, PointerAlignment: Left }",
+    "files.associations": {
+        "*.cppm": "cpp"
+    },
     "editor.tabSize": 4,
     "editor.insertSpaces": true,
     "prettier.requireConfig": true,
