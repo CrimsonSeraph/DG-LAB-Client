@@ -3,11 +3,13 @@
     "cmake.generator": "Visual Studio 18 2026",
     "cmake.platform": "x64",
     "cmake.buildDirectory": "${workspaceFolder}/out/build/debug",
-    "cmake.configureArgs": ["-DCMAKE_PREFIX_PATH=D:/Qt/6.9.3/msvc2022_64"],
+    "cmake.configureArgs": ["-DCMAKE_PREFIX_PATH=<QT安装目录>/<QT版本号>/msvc2022_64"],
     "cmake.exportCompileCommands": true,
     "C_Cpp.formatting": "clangFormat",
     "C_Cpp.clang_format_style": "file",
     "C_Cpp.clang_format_fallbackStyle": "{ BasedOnStyle: LLVM, IndentWidth: 4, UseTab: Never, PointerAlignment: Left }",
+    "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+    "C_Cpp.default.cppStandard": "c++20",
     "files.associations": {
         "*.cppm": "cpp"
     },

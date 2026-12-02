@@ -1,0 +1,9 @@
+[
+    {
+        "name": "MSVC x64 (vcvars64)",
+        "environmentSetupScript": "<VS安装目录>\\VC\\Auxiliary\\Build\\vcvars64.bat",
+        "preferredGenerator": {
+            "name": "Ninja"
+        }
+    }
+]
