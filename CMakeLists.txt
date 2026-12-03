@@ -19,30 +19,37 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 	set(_dglab_mod_min 19)
 	set(_dglab_mod_min_desc "MSVC 19.4 (cl 19.40)")
 else()
-	message(WARNING "未识别的编译器 ${CMAKE_CXX_COMPILER_ID}：跳过 C++20 模块门槛检查，若模块构建失败请先确认编译器版本")
+	message(WARNING
+		"未识别的编译器 ${CMAKE_CXX_COMPILER_ID}：跳过 C++20 模块门槛检查，若模块构建失败请先确认编译器版本"
+	)
 	set(_dglab_mod_min 0)
 endif()
 if(_dglab_mod_min GREATER 0)
 	if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS _dglab_mod_min)
 		message(FATAL_ERROR
 			"C++20 模块需要 ${_dglab_mod_min_desc} 或更高，当前是 ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}。\n"
-			"见 docs/build.md 的「C++20 模块」一节（含各平台工具链版本与安装方式）。")
+			"见 docs/build.md 的「C++20 模块」一节（含各平台工具链版本与安装方式）。"
+		)
 	endif()
 	if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
 		# CMake 的 C++20 模块扫描只认 Clang / GCC / MSVC 三个 ID，AppleClang 不在其中
 		message(FATAL_ERROR
 			"AppleClang 不支持 CMake 的 C++20 模块扫描（CMake 只认 Clang / GCC / MSVC 三个编译器 ID）。"
 			"macOS 请改用 Homebrew 的 LLVM Clang：brew install llvm 后把 CC / CXX 指到 "
-			"$(brew --prefix llvm)/bin/clang(++)。详见 docs/build.md 的「C++20 模块」一节。")
+			"$(brew --prefix llvm)/bin/clang(++)。详见 docs/build.md 的「C++20 模块」一节。"
+		)
 	endif()
 	if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 		# MSVC 的工具集版本要单独看：19.4 门槛对应 _MSC_VER >= 1940，实测 14.52 工具集（cl 19.52）可用
 		if(MSVC_TOOLSET_VERSION AND MSVC_TOOLSET_VERSION LESS 144)
 			message(FATAL_ERROR
-				"C++20 模块需要 MSVC 工具集 14.4x 及以上，当前工具集 ${MSVC_TOOLSET_VERSION}（cl ${CMAKE_CXX_COMPILER_VERSION}）。参考 docs/build.md。")
+				"C++20 模块需要 MSVC 工具集 14.4x 及以上，当前工具集 ${MSVC_TOOLSET_VERSION}（cl ${CMAKE_CXX_COMPILER_VERSION}）。参考 docs/build.md。"
+			)
 		endif()
 	endif()
-	message(STATUS "C++20 模块编译器门槛通过：${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}（要求 >= ${_dglab_mod_min_desc}）")
+	message(STATUS
+		"C++20 模块编译器门槛通过：${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}（要求 >= ${_dglab_mod_min_desc}）"
+	)
 endif()
 # 版本号单一来源
 # config/main.json 的 app.version 是唯一来源：运行期由 AppConfig 读取该字段，
@@ -504,6 +511,7 @@ if(QT_VERSION_MAJOR EQUAL 6)
 		src/ui/qml/components/StatusBadge.qml
 		src/ui/qml/components/PageHeader.qml
 		src/ui/qml/components/Toast.qml
+		src/ui/qml/components/ShieldsBadge.qml
 		src/ui/qml/style/Metrics.qml
 		src/ui/qml/style/Typography.qml
 		src/ui/qml/style/Responsive.qml
@@ -535,8 +543,8 @@ if(WIN32)
 				"-DTARGET_FILE=$<TARGET_FILE:${PROJECT_NAME}>"
 				"-DTARGET_DIR=$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 				"-DQML_DIR=${CMAKE_CURRENT_SOURCE_DIR}/src/ui/qml"
-				"-DDEPLOY_MODE=$<IF:$<CONFIG:Debug>,--debug,--release>"
-				-P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy_qt.cmake"
+				"-DDEPLOY_MODE=$<IF:$<CONFIG:Debug>,--debug,--release>" -P
+				"${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy_qt.cmake"
 			COMMENT "Deploying Qt runtime to build output directory"
 		)
 		message(STATUS
@@ -776,56 +784,56 @@ target_include_directories(${PROJECT_NAME}
 add_library(dglab_modules STATIC)
 target_sources(dglab_modules
 	PUBLIC
-		FILE_SET CXX_MODULES
-		FILES
-			modules/core/Dglab.Core.cppm
-			modules/core/Console.cppm
-			modules/core/ProcessChecker.cppm
-			modules/core/DebugLog.cppm
-			modules/core/DebugLogUtils.cppm
-			modules/core/AppConfig.cppm
-			modules/core/AppConfigUtils.cppm
-			modules/core/ConfigManager.cppm
-			modules/core/MultiConfigManager.cppm
-			modules/core/ConfigStructs.cppm
-			modules/core/DefaultConfigs.cppm
-			modules/core/LogExporter.cppm
-			modules/core/UpdateManager.cppm
-			modules/eventmodel/Dglab.EventModel.cppm
-			modules/eventmodel/EventDefinition.cppm
-			modules/event/Dglab.Event.cppm
-			modules/event/EventMapping.cppm
-			modules/event/EventMath.cppm
-			modules/event/EventEngine.cppm
-			modules/event/EventRuntime.cppm
-			modules/module/Dglab.Module.cppm
-			modules/module/Module.cppm
-			modules/module/PluginMeta.cppm
-			modules/module/DataListener.cppm
-			modules/module/ModuleManager.cppm
-			modules/rule/Dglab.Rule.cppm
-			modules/rule/Rule.cppm
-			modules/rule/RuleManager.cppm
-			modules/wave/Dglab.Wave.cppm
-			modules/wave/Wave.cppm
-			modules/wave/TagCatalog.cppm
-			modules/wave/TagRule.cppm
-			modules/wave/WaveImportExport.cppm
-			modules/wave/WaveLibrary.cppm
-			modules/ble/Dglab.Ble.cppm
-			modules/ble/CivetFrames.cppm
-			modules/ble/OpossumFrames.cppm
-			modules/ble/PawFrames.cppm
-			modules/ble/IOutputDevice.cppm
-			modules/ble/OpossumBleController.cppm
-			modules/ble/PawPrintsBleController.cppm
-			modules/ble/CivetBleController.cppm
-			modules/ble/BleDeviceManager.cppm
-			modules/device/Dglab.Device.cppm
-			modules/device/DeviceValueBridge.cppm
-			modules/net/Dglab.Net.cppm
-			modules/net/DglabRelayServer.cppm
-			modules/net/IpSelector.cppm
+	FILE_SET CXX_MODULES
+	FILES
+	modules/core/Dglab.Core.cppm
+	modules/core/Console.cppm
+	modules/core/ProcessChecker.cppm
+	modules/core/DebugLog.cppm
+	modules/core/DebugLogUtils.cppm
+	modules/core/AppConfig.cppm
+	modules/core/AppConfigUtils.cppm
+	modules/core/ConfigManager.cppm
+	modules/core/MultiConfigManager.cppm
+	modules/core/ConfigStructs.cppm
+	modules/core/DefaultConfigs.cppm
+	modules/core/LogExporter.cppm
+	modules/core/UpdateManager.cppm
+	modules/eventmodel/Dglab.EventModel.cppm
+	modules/eventmodel/EventDefinition.cppm
+	modules/event/Dglab.Event.cppm
+	modules/event/EventMapping.cppm
+	modules/event/EventMath.cppm
+	modules/event/EventEngine.cppm
+	modules/event/EventRuntime.cppm
+	modules/module/Dglab.Module.cppm
+	modules/module/Module.cppm
+	modules/module/PluginMeta.cppm
+	modules/module/DataListener.cppm
+	modules/module/ModuleManager.cppm
+	modules/rule/Dglab.Rule.cppm
+	modules/rule/Rule.cppm
+	modules/rule/RuleManager.cppm
+	modules/wave/Dglab.Wave.cppm
+	modules/wave/Wave.cppm
+	modules/wave/TagCatalog.cppm
+	modules/wave/TagRule.cppm
+	modules/wave/WaveImportExport.cppm
+	modules/wave/WaveLibrary.cppm
+	modules/ble/Dglab.Ble.cppm
+	modules/ble/CivetFrames.cppm
+	modules/ble/OpossumFrames.cppm
+	modules/ble/PawFrames.cppm
+	modules/ble/IOutputDevice.cppm
+	modules/ble/OpossumBleController.cppm
+	modules/ble/PawPrintsBleController.cppm
+	modules/ble/CivetBleController.cppm
+	modules/ble/BleDeviceManager.cppm
+	modules/device/Dglab.Device.cppm
+	modules/device/DeviceValueBridge.cppm
+	modules/net/Dglab.Net.cppm
+	modules/net/DglabRelayServer.cppm
+	modules/net/IpSelector.cppm
 )
 # >>> dglab 模块实现单元（迁移脚本生成，勿手改） >>>
 # 实现单元一律是主模块实现单元（module Dglab.<层>;）：作为普通源文件编译，不进 FILE_SET。
@@ -873,7 +881,14 @@ target_sources(dglab_modules
 # 门面头（= GMF 头集合）也包含它们，所有消费方都要有 Network 的包含路径；
 # Qt::Concurrent 只在实现单元用（<QtConcurrent>），保持 PRIVATE。
 # Qt::WebSockets 是 PUBLIC：DglabRelayServer 的声明里有 QWebSocket* / QWebSocketServer* 成员与参数
-target_link_libraries(dglab_modules PUBLIC Qt::Core Qt::Network Qt::Bluetooth Qt::WebSockets nlohmann_json)
+target_link_libraries(dglab_modules
+	PUBLIC
+		Qt::Core
+		Qt::Network
+		Qt::Bluetooth
+		Qt::WebSockets
+		nlohmann_json
+)
 # Qt::Qml 只在实现单元用：Rule.cpp 的 GMF 用 <QJSEngine> 求值规则表达式
 # Qt::Gui 同理：CoyoteBleController.cpp 的 GMF 用 <QGuiApplication>（取应用名做配对广播名）
 target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml Qt::Gui)
@@ -884,9 +899,9 @@ target_include_directories(dglab_modules
 		# AppVersion.h：AppConfig / DefaultConfigs 的 GMF 要用（构建期由 config/main.json 生成）
 		${DGLAB_GENERATED_DIR}
 		# 过渡用（模块层尚未迁移，它们的头用裸文件名互相包含）：
-		#   include/module —— ModuleValue.h（永久桥接）
-		#   include/plugin —— PluginHost.h 内部的裸 IPlugin.h
-		#   third_party/miniz —— ModuleManager.cpp 与 WaveImportExport.cpp 的 GMF 用到 miniz.h
+		# include/module —— ModuleValue.h（永久桥接）
+		# include/plugin —— PluginHost.h 内部的裸 IPlugin.h
+		# third_party/miniz —— ModuleManager.cpp 与 WaveImportExport.cpp 的 GMF 用到 miniz.h
 		${CMAKE_CURRENT_SOURCE_DIR}/include/module
 		${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 		${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
@@ -895,35 +910,94 @@ target_include_directories(dglab_modules
 )
 # 首个 Q_OBJECT 分区：元对象由 moc -i 生成为构建目录里的 moc_UpdateManager.inc，
 # 再由 src/core/UpdateManager.cpp 末尾 #include（moc 不认识模块，这是唯一可行的接线）
-dglab_add_module_moc(dglab_modules modules/core/UpdateManager.cppm moc_UpdateManager.inc)
-dglab_add_module_moc(dglab_modules modules/event/EventRuntime.cppm moc_EventRuntime.inc)
-dglab_add_module_moc(dglab_modules modules/module/ModuleManager.cppm moc_ModuleManager.inc)
-dglab_add_module_moc(dglab_modules modules/module/DataListener.cppm moc_DataListener.inc)
-dglab_add_module_moc(dglab_modules modules/rule/RuleManager.cppm moc_RuleManager.inc)
-dglab_add_module_moc(dglab_modules modules/wave/WaveLibrary.cppm moc_WaveLibrary.inc)
-dglab_add_module_moc(dglab_modules modules/ble/IOutputDevice.cppm moc_IOutputDevice.inc)
-dglab_add_module_moc(dglab_modules modules/ble/OpossumBleController.cppm moc_OpossumBleController.inc)
-dglab_add_module_moc(dglab_modules modules/ble/PawPrintsBleController.cppm moc_PawPrintsBleController.inc)
-dglab_add_module_moc(dglab_modules modules/ble/CivetBleController.cppm moc_CivetBleController.inc)
-dglab_add_module_moc(dglab_modules modules/ble/BleDeviceManager.cppm moc_BleDeviceManager.inc)
-dglab_add_module_moc(dglab_modules modules/device/DeviceValueBridge.cppm moc_DeviceValueBridge.inc)
-dglab_add_module_moc(dglab_modules modules/net/DglabRelayServer.cppm moc_DglabRelayServer.inc)
-dglab_add_module_moc(dglab_modules modules/net/IpSelector.cppm moc_IpSelector.inc)
+dglab_add_module_moc(
+	dglab_modules
+	modules/core/UpdateManager.cppm
+	moc_UpdateManager.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/event/EventRuntime.cppm
+	moc_EventRuntime.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/module/ModuleManager.cppm
+	moc_ModuleManager.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/module/DataListener.cppm
+	moc_DataListener.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/rule/RuleManager.cppm
+	moc_RuleManager.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/wave/WaveLibrary.cppm
+	moc_WaveLibrary.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/ble/IOutputDevice.cppm
+	moc_IOutputDevice.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/ble/OpossumBleController.cppm
+	moc_OpossumBleController.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/ble/PawPrintsBleController.cppm
+	moc_PawPrintsBleController.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/ble/CivetBleController.cppm
+	moc_CivetBleController.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/ble/BleDeviceManager.cppm
+	moc_BleDeviceManager.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/device/DeviceValueBridge.cppm
+	moc_DeviceValueBridge.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/net/DglabRelayServer.cppm
+	moc_DglabRelayServer.inc
+)
+dglab_add_module_moc(
+	dglab_modules
+	modules/net/IpSelector.cppm
+	moc_IpSelector.inc
+)
 
 # GMF 头集合约定检查（scripts/check_module_gmf.py）：构建 dglab_modules 前先跑，
 # 违规会以非 0 退出并打印「哪个单元缺哪个头集合 / 哪个门面头混进了 GMF」。
 # 规则说明见 docs/build.md 的「GMF 头集合规则」。
 # 环检查的严格度：默认 ON（环已清零，回归即构建失败）。改用 OFF 只用于临时排查。
 # 环的成因、清零判据与台账见 docs/architecture.md 的分类台账（阶段 12 条目）。
-option(DGLAB_STRICT_MODULE_CYCLES "模块依赖图出现环时让 dglab_check_module_gmf 失败" ON)
+option(DGLAB_STRICT_MODULE_CYCLES
+	"模块依赖图出现环时让 dglab_check_module_gmf 失败"
+	ON
+)
 
 add_custom_target(dglab_check_module_gmf
-	COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_module_gmf.py
-	COMMAND ${CMAKE_COMMAND}
-		-DPY=${Python_EXECUTABLE}
+	COMMAND ${Python_EXECUTABLE}
+		${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_module_gmf.py
+	COMMAND ${CMAKE_COMMAND} -DPY=${Python_EXECUTABLE}
 		-DSCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_module_cycles.py
-		-DSTRICT=${DGLAB_STRICT_MODULE_CYCLES}
-		-P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckModuleCycles.cmake
+		-DSTRICT=${DGLAB_STRICT_MODULE_CYCLES} -P
+		${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckModuleCycles.cmake
 	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 	COMMENT "检查模块单元的 GMF 头集合约定，并报告模块依赖图的环"
 	VERBATIM
@@ -955,7 +1029,9 @@ set(_dglab_ui_moc_names
 	WaveBridge
 )
 foreach(_dglab_ui_moc_name IN LISTS _dglab_ui_moc_names)
-	dglab_add_module_moc(${PROJECT_NAME} include/ui/${_dglab_ui_moc_name}.h
+	dglab_add_module_moc(
+		${PROJECT_NAME}
+		include/ui/${_dglab_ui_moc_name}.h
 		moc_${_dglab_ui_moc_name}.inc
 	)
 endforeach()
@@ -968,7 +1044,9 @@ foreach(_dglab_ui_header IN LISTS _dglab_ui_headers)
 	if(_dglab_ui_text MATCHES "Q_OBJECT")
 		get_filename_component(_dglab_ui_stem ${_dglab_ui_header} NAME_WE)
 		if(NOT _dglab_ui_stem IN_LIST _dglab_ui_moc_names)
-			message(FATAL_ERROR "include/ui/${_dglab_ui_stem}.h 含 Q_OBJECT 但未登记到自管 moc 列表，会重新触发 AUTOGEN import 问题")
+			message(FATAL_ERROR
+				"include/ui/${_dglab_ui_stem}.h 含 Q_OBJECT 但未登记到自管 moc 列表，会重新触发 AUTOGEN import 问题"
+			)
 		endif()
 	endif()
 endforeach()
@@ -990,9 +1068,10 @@ if(WIN32)
 	target_link_libraries(dglab_plugin_sdk PRIVATE advapi32)
 endif()
 # 默认可见性隐藏：只有带 DGLAB_SDK_EXPORT 的符号对外可见
-set_target_properties(dglab_plugin_sdk PROPERTIES
-	CXX_VISIBILITY_PRESET hidden
-	VISIBILITY_INLINES_HIDDEN ON
+set_target_properties(dglab_plugin_sdk
+	PROPERTIES
+		CXX_VISIBILITY_PRESET hidden
+		VISIBILITY_INLINES_HIDDEN ON
 )
 # 宿主链接同一个 SDK
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_plugin_sdk)
@@ -1016,7 +1095,8 @@ endif()
 # plugins/ 子目录，插件的 install 规则也就不存在，安装包里自然没有 plugins/
 if(DGLAB_BUILD_PLUGINS)
 	# CONFIGURE_DEPENDS：新增或删除插件目录后重新配置会自动跟进，不必改本文件
-	file(GLOB _dglab_plugin_cmake_files CONFIGURE_DEPENDS
+	file(GLOB _dglab_plugin_cmake_files
+		CONFIGURE_DEPENDS
 		"${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/CMakeLists.txt"
 	)
 	foreach(_dglab_plugin_cmake IN LISTS _dglab_plugin_cmake_files)
@@ -1024,7 +1104,9 @@ if(DGLAB_BUILD_PLUGINS)
 		add_subdirectory("${_dglab_plugin_dir}")
 	endforeach()
 	if(NOT _dglab_plugin_cmake_files)
-		message(WARNING "DGLAB_BUILD_PLUGINS=ON，但 plugins/ 下没有含 CMakeLists.txt 的插件目录")
+		message(WARNING
+			"DGLAB_BUILD_PLUGINS=ON，但 plugins/ 下没有含 CMakeLists.txt 的插件目录"
+		)
 	endif()
 endif()
 
@@ -1038,7 +1120,9 @@ if(DGLAB_BUILD_TESTS)
 	)
 	# EventMath / EventConflict 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_engine_test
-		PRIVATE Qt::Core dglab_modules
+		PRIVATE
+			Qt::Core
+			dglab_modules
 	)
 	target_include_directories(event_engine_test
 		PRIVATE
@@ -1119,7 +1203,9 @@ if(DGLAB_BUILD_TESTS)
 	)
 	# EventMath 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_merge_test
-		PRIVATE Qt::Core dglab_modules
+		PRIVATE
+			Qt::Core
+			dglab_modules
 	)
 	target_include_directories(event_merge_test
 		PRIVATE
@@ -1135,7 +1221,9 @@ if(DGLAB_BUILD_TESTS)
 	)
 	# EventMath 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_wave_test
-		PRIVATE Qt::Core dglab_modules
+		PRIVATE
+			Qt::Core
+			dglab_modules
 	)
 	target_include_directories(event_wave_test
 		PRIVATE
@@ -1150,7 +1238,9 @@ if(DGLAB_BUILD_TESTS)
 		tests/opossum_frames_test.cpp
 	)
 	target_link_libraries(opossum_frames_test
-		PRIVATE Qt::Core dglab_modules
+		PRIVATE
+			Qt::Core
+			dglab_modules
 	)
 	target_include_directories(opossum_frames_test
 		PRIVATE
@@ -1167,7 +1257,9 @@ if(DGLAB_BUILD_TESTS)
 		include/ble/IOutputDevice.h
 	)
 	target_link_libraries(device_link_test
-		PRIVATE Qt::Core dglab_modules
+		PRIVATE
+			Qt::Core
+			dglab_modules
 	)
 	target_include_directories(device_link_test
 		PRIVATE
@@ -1177,7 +1269,11 @@ if(DGLAB_BUILD_TESTS)
 	# StubOutputDevice 经门面头 include/ble/IOutputDevice.h（内含 import Dglab.Ble）取声明，
 	# 交给 AUTOMOC 会让汇总单元带进 import（Ninja 下报 C2230）：改为自管 moc，
 	# 元对象覆盖在测试 TU 末尾（见 cmake/Modules.cmake）
-	dglab_add_module_moc(device_link_test tests/StubOutputDevice.h moc_StubOutputDevice.inc)
+	dglab_add_module_moc(
+		device_link_test
+		tests/StubOutputDevice.h
+		moc_StubOutputDevice.inc
+	)
 	add_test(NAME device_link_test COMMAND device_link_test)
 
 	# 爪印无线按钮传感器 V1.1 输入侧（50 指令构造、51/5A/5B/5C/D0/F1 解析与 F1 的 /2 展示、数值钳制、
@@ -1586,9 +1682,13 @@ install(
 
 # 插件 SDK 随应用分发：与可执行文件同级；macOS 放进 .app 内才会被 dmg/zip 打包
 if(APPLE)
-	install(TARGETS dglab_plugin_sdk LIBRARY DESTINATION "${PROJECT_NAME}.app/Contents/MacOS")
+	install(
+		TARGETS dglab_plugin_sdk
+		LIBRARY DESTINATION "${PROJECT_NAME}.app/Contents/MacOS"
+	)
 else()
-	install(TARGETS dglab_plugin_sdk
+	install(
+		TARGETS dglab_plugin_sdk
 		RUNTIME DESTINATION ${DGLAB_APP_DIR}
 		LIBRARY DESTINATION ${DGLAB_APP_DIR}
 	)
