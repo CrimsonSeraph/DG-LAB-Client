@@ -53,7 +53,10 @@ public:
 
     /// @brief 设备类型标识（coyote / opossum / unknown，默认设备评选用）
     /// @return 类型标识
-    virtual QString device_type() const { return QStringLiteral("unknown"); }
+    virtual QString device_type() const {
+        using namespace Qt::StringLiterals;
+        return u"unknown"_s;
+    }
 
     /// @brief 是否具备输出能力（纯输入设备返回 false，不参与默认设备评选）
     /// @return 具备返回 true

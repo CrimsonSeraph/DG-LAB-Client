@@ -17,6 +17,7 @@ module;
 #include <QLowEnergyDescriptor>
 #include <QLowEnergyService>
 #include <QObject>
+#include <QString>
 #include <QTimer>
 #include <QtCore/qmetatype.h>
 #include <QtCore/qtmochelpers.h>

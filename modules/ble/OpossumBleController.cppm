@@ -55,7 +55,10 @@ public:
     QString device_model() const override { return device_model_; }
     /// @brief 类型标识
     /// @return 类型标识（opossum）
-    QString device_type() const override { return QStringLiteral("opossum"); }
+    QString device_type() const override {
+        using namespace Qt::StringLiterals;
+        return u"opossum"_s;
+    }
     /// @brief 是否具备输出能力
     /// @return 具备返回 true
     bool output_capable() const override { return true; }

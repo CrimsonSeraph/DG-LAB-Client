@@ -19,10 +19,11 @@ import :IOutputDevice;
 /// @param type 设备类型标识（coyote / opossum / unknown）
 /// @return 优先级（0 郊狼 / 1 负鼠 / 2 其它）
 export inline int device_type_priority(const QString& type) {
-    if (type == QStringLiteral("coyote")) {
+    using namespace Qt::StringLiterals;
+    if (type == u"coyote"_s) {
         return 0;
     }
-    if (type == QStringLiteral("opossum")) {
+    if (type == u"opossum"_s) {
         return 1;
     }
     return 2;
@@ -156,6 +157,7 @@ public:
     /// @brief 已连接设备的只读快照（MAC / 型号 / 类型 / 电量 / 连接序号）
     /// @return 快照列表
     QVariantList snapshot() const {
+        using namespace Qt::StringLiterals;
         QVariantList list;
         for (const QString& key : sequence_) {
             IOutputDevice* device = links_.value(key, nullptr);
@@ -163,12 +165,12 @@ public:
                 continue;
             }
             QVariantMap item;
-            item.insert(QStringLiteral("address"), key);
-            item.insert(QStringLiteral("label"), device->device_label());
-            item.insert(QStringLiteral("model"), device->device_model());
-            item.insert(QStringLiteral("type"), device->device_type());
-            item.insert(QStringLiteral("battery"), device->battery());
-            item.insert(QStringLiteral("order"), order_.value(key, 0));
+            item.insert(u"address"_s, key);
+            item.insert(u"label"_s, device->device_label());
+            item.insert(u"model"_s, device->device_model());
+            item.insert(u"type"_s, device->device_type());
+            item.insert(u"battery"_s, device->battery());
+            item.insert(u"order"_s, order_.value(key, 0));
             list.append(item);
         }
         return list;
@@ -454,7 +456,7 @@ public:
         QString label;                                  ///< 型号显示名（如 负鼠）
         bool supported = false;                         ///< 本版是否可连接（驱动已实现，含实验性驱动）
         bool output = true;                             ///< 是否具备输出能力（纯输入设备不参与默认设备评选）
-        QString type = QStringLiteral("unknown");       ///< 类型标识（默认设备评选用）
+        QString type = QString::fromLatin1("coyote");   ///< 类型标识（默认设备评选用）
         SupportState state = SupportState::Unsupported; ///< 驱动支持程度（三态）
         QString hint;                                   ///< 型号特定的行内提示（空表示按三态生成）
     };
@@ -836,7 +838,7 @@ private:
     QString device_address_;                               ///< 已连接设备的蓝牙 MAC（默认设备配置键）
     QString device_label_;                                 ///< 设备显示名（型号名）
     QString device_model_;                                 ///< 设备型号段（如 47L121）
-    QString device_type_ = QStringLiteral("coyote");       ///< 类型标识（coyote）
+    QString device_type_;                                  ///< 类型标识（coyote）
     bool device_output_capable_ = true;                    ///< 已连接设备是否具备输出能力
     SupportState support_state_ = SupportState::Supported; ///< 已连接设备的驱动支持程度
     bool connected_ = false;

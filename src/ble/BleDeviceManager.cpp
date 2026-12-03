@@ -387,7 +387,7 @@ void CoyoteBleController::startScan() {
     QBluetoothPermission permission;
     permission.setCommunicationModes(QBluetoothPermission::Access);
 
-    qApp->requestPermission(permission, [this](const QPermission& perm) {
+    qApp->requestPermission(permission, [this](QPermission perm) {
         if (perm.status() == Qt::PermissionStatus::Granted) {
             do_start_scan();
         }
@@ -751,7 +751,8 @@ void CoyoteBleController::do_start_scan() {
 CoyoteBleDevice::CoyoteBleDevice(QObject* parent)
     : IOutputDevice(parent)
     , write_char_uuid_(kWriteCharacteristic)
-    , notify_char_uuid_(kNotifyCharacteristic) {
+    , notify_char_uuid_(kNotifyCharacteristic)
+    , device_type_(QStringLiteral("coyote")) {
     connect(this, &CoyoteBleDevice::stateChanged, this, &IOutputDevice::outputStateChanged);
     connect(this, &CoyoteBleDevice::strengthChanged, this, &IOutputDevice::outputStrengthChanged);
     connect(this, &CoyoteBleDevice::waveStateChanged, this, &IOutputDevice::outputWaveChanged);
