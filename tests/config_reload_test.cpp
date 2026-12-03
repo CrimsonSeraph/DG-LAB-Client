@@ -1,12 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 配置热重读回归测试：外部改动经 reload() 生效并通知监听器、load() 仍幂等、
-// save() 不丢外部新增的键、JSON 损坏时保留上一份有效配置、文件删除后重建可再读、
-// 文件监听去抖后自动重读且自身写盘不触发重读循环、AppConfig::reload_all() 走同一条重读链路、
-// 保存前三方合并的四条规则（内存新增必留、磁盘新增并入、双方都改留应用值、磁盘删除按内存是否改过分流），
-// 以及运行期动态创建的 app.devices.<MAC> 子树连续写入与外部整份覆盖后仍完整
-// 全部用例在临时目录内构造，不触碰仓库 config/
+// 配置热重读回归测试：外部改动经 reload() 生效并通知监听器、load() 仍幂等
+// 文件监听去抖后自动重读且自身写盘不触发重读循环、AppConfig::reload_all() 走同一条重读链路
 
 #include "core/DglabCoreHeaders.hpp"
 
@@ -35,13 +31,21 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @brief 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int(const char* case_name, long long expected, long long actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -51,7 +55,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -72,13 +80,17 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 整份写文件（覆盖）
+    /// @brief 整份写文件（覆盖）
+    /// @param path 文件路径
+    /// @param text 文件内容
     void write_text(const std::string& path, const std::string& text) {
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
         out << text;
     }
 
-    // 整份读文件
+    /// @brief 整份读文件
+    /// @param path 文件路径
+    /// @return 文件内容；读取失败时为空串
     std::string read_text(const std::string& path) {
         std::ifstream in(path, std::ios::binary);
         std::stringstream buffer;
@@ -86,7 +98,10 @@ namespace {
         return buffer.str();
     }
 
-    // 合法配置骨架（含保留字段与通道上限）
+    /// @brief 合法配置骨架（含保留字段与通道上限）
+    /// @param priority 优先级
+    /// @param limit_a A 通道上限
+    /// @return 基础配置对象
     nlohmann::json base_config(int priority, int limit_a) {
         nlohmann::json config = nlohmann::json::object();
         config["__priority"] = priority;
@@ -97,12 +112,17 @@ namespace {
         return config;
     }
 
-    // 解析文件内容（失败返回 discarded，交给调用方断言）
+    /// @brief 解析文件内容（失败返回 discarded，交给调用方断言）
+    /// @param path 文件路径
+    /// @return 解析出的配置对象
     nlohmann::json parse_file(const std::string& path) {
         return nlohmann::json::parse(read_text(path), nullptr, false);
     }
 
-    // 取 app.devices.<mac> 子树（缺失时返回空对象，避免 const 下标断言）
+    /// @brief 取 app.devices.<mac> 子树（缺失时返回空对象，避免 const 下标断言）
+    /// @param root 配置根对象
+    /// @param mac 设备 MAC
+    /// @return 设备配置段；不存在时为空对象
     nlohmann::json device_section(const nlohmann::json& root, const std::string& mac) {
         if (!root.is_object() || !root.contains("app") || !root["app"].contains("devices") || !root["app"]["devices"].contains(mac)) {
             return nlohmann::json::object();
@@ -110,14 +130,16 @@ namespace {
         return root["app"]["devices"][mac];
     }
 
-    // 推进事件循环指定毫秒（文件监听去抖需要事件循环才能到点）
+    /// @brief 推进事件循环指定毫秒（文件监听去抖需要事件循环才能到点）
+    /// @param milliseconds 等待毫秒数
     void spin(int milliseconds) {
         QEventLoop loop;
         QTimer::singleShot(milliseconds, &loop, &QEventLoop::quit);
         loop.exec();
     }
 
-    // reload() 读入外部改动并通知监听器；load() 仍然幂等
+    /// @brief reload() 读入外部改动并通知监听器；load() 仍然幂等
+    /// @param dir 测试配置目录
     void test_reload_picks_up_change(const std::string& dir) {
         const std::string path = dir + "/reload_main.json";
         write_text(path, base_config(0, 200).dump(4));
@@ -137,7 +159,8 @@ namespace {
         CHECK_INT("reload-notify-count", 1, notified);
     }
 
-    // 保存不丢外部新增的键，同时保住内存里刚改的值
+    /// @brief 保存不丢外部新增的键，同时保住内存里刚改的值
+    /// @param dir 测试配置目录
     void test_save_keeps_external_keys(const std::string& dir) {
         const std::string path = dir + "/save_main.json";
         write_text(path, base_config(0, 200).dump(4));
@@ -160,7 +183,8 @@ namespace {
             on_disk["app"]["ui"]["theme"].is_string() ? on_disk["app"]["ui"]["theme"].get<std::string>() : std::string());
     }
 
-    // JSON 损坏时保留上一份有效配置，且不改写磁盘
+    /// @brief JSON 损坏时保留上一份有效配置，且不改写磁盘
+    /// @param dir 测试配置目录
     void test_corrupt_json_keeps_value(const std::string& dir) {
         const std::string path = dir + "/corrupt_main.json";
         write_text(path, base_config(0, 200).dump(4));
@@ -173,7 +197,8 @@ namespace {
         CHECK_STRING("corrupt-file-untouched", "{ this is not json ", read_text(path));
     }
 
-    // 文件删除后重建仍可重读
+    /// @brief 文件删除后重建仍可重读
+    /// @param dir 测试配置目录
     void test_delete_and_recreate(const std::string& dir) {
         const std::string path = dir + "/recreate_main.json";
         write_text(path, base_config(0, 200).dump(4));
@@ -189,7 +214,8 @@ namespace {
         CHECK_INT("recreate-new-value", 90, manager.get<int>("app.channels.A.limit", -1));
     }
 
-    // 文件监听：连续写盘去抖成一次重读；自身保存不触发重读循环；其后的外部改动仍然生效
+    /// @brief 文件监听：连续写盘去抖成一次重读；自身保存不触发重读循环；其后的外部改动仍然生效
+    /// @param dir 测试配置目录
     void test_watch_debounce_and_self_write(const std::string& dir) {
         const std::string path = dir + "/watch_main.json";
         write_text(path, base_config(0, 200).dump(4));
@@ -221,7 +247,8 @@ namespace {
         CHECK_TRUE("watch-disabled", !manager.watching_changes());
     }
 
-    // AppConfig::reload_all() 走同一条重读链路，保存后外部新增的键仍在
+    /// @brief AppConfig::reload_all() 走同一条重读链路，保存后外部新增的键仍在
+    /// @param dir 测试配置目录
     void test_app_config_reload_all(const std::string& dir) {
         const std::string config_dir = dir + "/app_config";
         std::filesystem::create_directories(config_dir);
@@ -253,6 +280,8 @@ namespace {
 
     // 设备动态子树连续写入：逐键持久化后整棵子树完整，通道级配置不受影响
     // （app.devices.<MAC> 是运行期才创建的子树，基准里本来没有它）
+    /// @brief 设备子树的连续写入
+    /// @param dir 测试配置目录
     void test_device_subtree_sequential_writes(const std::string& dir) {
         const std::string path = dir + "/devices_main.json";
         write_text(path, base_config(0, 200).dump(4));
@@ -301,6 +330,8 @@ namespace {
 
     // 外部整份覆盖（旧快照没有动态设备子树）之后保存：应用自己写的设备键必须保留
     // 复现口径：合并基准取「上次写出的内容」时，这里会把 model 判成「磁盘删除」而丢掉
+    /// @brief 设备子树承受过期写入
+    /// @param dir 测试配置目录
     void test_device_subtree_survives_stale_write(const std::string& dir) {
         const std::string mac = "AA:BB:CC:DD:EE:FF";
         // 变体一：外部快照只缺 model（子树形状仍在）
@@ -366,7 +397,8 @@ namespace {
         }
     }
 
-    // 三方合并的四条规则：内存新增必留、磁盘新增并入、双方都改留应用值、磁盘删除按内存是否改过分流
+    /// @brief 三方合并的四条规则：内存新增必留、磁盘新增并入、双方都改留应用值、磁盘删除按内存是否改过分流
+    /// @param dir 测试配置目录
     void test_merge_rules(const std::string& dir) {
         // 规则一 / 二 / 四前半：基准 = 首次读盘内容
         const std::string path = dir + "/merge_rules_a.json";
@@ -434,6 +466,10 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 

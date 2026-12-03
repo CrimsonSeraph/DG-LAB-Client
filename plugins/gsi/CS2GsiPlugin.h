@@ -13,8 +13,6 @@
 #include <vector>
 
 // CS2GsiPlugin - CS2 Game State Integration 插件
-// 通过插件 SDK 查找 CS 游戏目录、生成 GSI 配置文件（gamestate_integration_dglab.cfg）、
-// 监听 GSI 数据并区分自身/队友数据归属后写入数值模块（完整数值列表参照官方 GSI 规范）
 class CS2GsiPlugin : public IPlugin {
 public:
     // 自描述
@@ -136,7 +134,6 @@ private:
     static QString extract_string(const QJsonObject& data, const QString& group,
         const QString& sub, const QString& field);
 
-    // 成员变量
     bool initialized_ = false;        ///< 初始化标志
     std::string cs_dir_;              ///< CS 游戏目录
     std::string config_path_;         ///< GSI 配置文件路径

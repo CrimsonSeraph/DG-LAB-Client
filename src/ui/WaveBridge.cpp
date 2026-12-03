@@ -475,7 +475,7 @@ bool WaveBridge::saveDraft(const QString& name) {
     wave.sections = draft_sections_;
     wave.frames_v2 = draft_frames_v2_;
     wave.frames_v3 = draft_frames_v3_;
-    // 覆盖已有波形时保留它的标签：编辑器不编辑标签，不能因为保存而丢
+    // 覆盖已有波形时保留它的标签：编辑器不编辑标签
     if (const Wave* existing = WaveLibrary::instance().get(name.toStdString())) {
         wave.tags = existing->tags;
     }
@@ -635,7 +635,7 @@ void WaveBridge::importFromFile(const QString& path) {
         return;
     }
     if (plan.waves.empty()) {
-        // 全部条目都解析失败：不弹冲突弹窗，直接把逐条原因汇总回去
+        // 全部条目都解析失败：直接把逐条原因汇总回去
         WaveImportResult result;
         result.notes = plan.skipped;
         result.skipped = static_cast<int>(plan.skipped.size());
@@ -731,7 +731,7 @@ bool WaveBridge::createTag(const QString& tag) {
 bool WaveBridge::createTagInCategory(const QString& category, const QString& tag) {
     auto& library = WaveLibrary::instance();
     const QString trimmed = tag.trimmed();
-    // 空标签名直接忽略，不打断输入
+    // 空标签名直接忽略
     if (trimmed.isEmpty()) {
         return false;
     }
@@ -749,7 +749,7 @@ bool WaveBridge::createTagInCategory(const QString& category, const QString& tag
         emit operationFailed(error);
         return false;
     }
-    // 大小写不同视为同一个标签：沿用标签库里的写法，不产生第二条
+    // 大小写不同视为同一个标签：沿用标签库里的写法
     const QString canonical = library.canonical_tag(trimmed);
     if (tag_target_name_.isEmpty()) {
         return true;
@@ -966,5 +966,5 @@ WaveSection* WaveBridge::selected_section() {
     return &draft_sections_[static_cast<size_t>(selected_section_)];
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_WaveBridge.inc"

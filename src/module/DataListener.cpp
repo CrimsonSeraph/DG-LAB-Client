@@ -43,7 +43,7 @@ QJsonObject HttpJsonParser::parse(const QByteArray& raw, bool* ok) const {
     if (header_end >= 0) {
         QByteArray header = raw.left(header_end);
         body = raw.mid(header_end + 4);
-        // 按 Content-Length 截取（避免粘包）
+        // 按 Content-Length 截取
         QRegularExpression length_re(R"(Content-Length:\s*(\d+))",
             QRegularExpression::CaseInsensitiveOption);
         QRegularExpressionMatch match = length_re.match(QString::fromLatin1(header));
@@ -119,14 +119,13 @@ bool DataListener::start_listening(int port, Protocol protocol) {
         }
     }
     else {
-        // HTTP 协议：QTcpServer 监听（兼容原 GSI 行为）
+        // HTTP 协议：QTcpServer 监听
         if (!listen(QHostAddress::LocalHost, port)) {
             LOG_MODULE("DataListener", "start_listening", LOG_WARN,
                 "TCP 端口监听失败（可能被占用）: " << port);
             return false;
         }
     }
-    // 按协议选择解析器
     parser_ = (protocol_ == Protocol::UDP) ? static_cast<IDataParser*>(&json_parser_)
                                            : static_cast<IDataParser*>(&http_parser_);
     port_ = port;
@@ -196,11 +195,11 @@ void DataListener::incomingConnection(qintptr socketDescriptor) {
         delete socket;
         return;
     }
-    // 按连接累积请求体：HTTP 头完整后按 Content-Length 判断是否收齐（避免分包半包）
+    // 按连接累积请求体：HTTP 头完整后按 Content-Length 判断是否收齐
     auto buffer = std::make_shared<QByteArray>();
     connect(socket, &QTcpSocket::readyRead, this, [this, socket, buffer]() {
         buffer->append(socket->readAll());
-        // 防御：数据异常过大时直接处理（按无头 JSON 尝试解析，避免无限缓冲）
+        // 数据异常过大时直接处理（按无头 JSON 尝试解析，避免无限缓冲）
         if (buffer->size() > 65536) {
             finish_http_request(socket, *buffer);
             return;
@@ -227,8 +226,6 @@ void DataListener::incomingConnection(qintptr socketDescriptor) {
     connect(socket, &QTcpSocket::disconnected, socket, &QTcpSocket::deleteLater);
 }
 
-// private slots 实现
-
 void DataListener::on_udp_ready_read() {
     // 逐包读取 UDP 数据报（每包一个 JSON 对象）
     while (udp_socket_ && udp_socket_->hasPendingDatagrams()) {
@@ -239,8 +236,6 @@ void DataListener::on_udp_ready_read() {
     }
 }
 
-// 私有辅助函数实现（private）
-
 void DataListener::handle_raw_data(const QByteArray& raw) {
     if (raw.isEmpty()) {
         return;
@@ -248,7 +243,7 @@ void DataListener::handle_raw_data(const QByteArray& raw) {
     bool ok = false;
     QJsonObject obj = parser_ ? parser_->parse(raw, &ok) : QJsonObject();
     if (!ok) {
-        // 按包触发，同一份异常数据只上报一次，避免刷屏
+        // 按包触发，同一份异常数据只上报一次
         const std::string sample(raw.left(200).constData());
         if (DebugLogUtil::should_log_once("packet-parse:" + sample)) {
             LOG_MODULE("DataListener", "handle_raw_data", LOG_WARN, "数据解析失败: " << sample);
@@ -272,7 +267,6 @@ void DataListener::handle_raw_data(const QByteArray& raw) {
 void DataListener::finish_http_request(QTcpSocket* socket, const QByteArray& request) {
     // 交给解析器与分发逻辑（HTTP 解析器提取请求体并解析 JSON）
     handle_raw_data(request);
-    // 返回 HTTP 200 响应
     const QByteArray response =
         "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
     socket->write(response);
@@ -296,5 +290,5 @@ void DataListener::dispatch(const QString& source, const QString& type,
     it->second(data);
 }
 
-// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+// moc -i 的原始输出：元对象定义
 #include "moc_DataListener.inc"

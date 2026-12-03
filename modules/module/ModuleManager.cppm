@@ -13,14 +13,12 @@ export module Dglab.Module:ModuleManager;
 import :Module;
 import :PluginMeta;
 import :DataListener;
+import Dglab.EventModel;
 
 // 插件元数据头归 plugin/，这里写成路径限定形式
 
 
 // ModuleManager - 数值模块管理器（单例）
-// 负责模块注册、周期设置、以最短周期为基准的调度查询与数值变化推送；
-// 同时作为插件宿主：扫描/加载/卸载动态库插件（IPlugin），
-// 注入日志回调与宿主上下文（IPluginHost），管理插件加载状态
 export class ModuleManager : public QObject, public IPluginHost {
     Q_OBJECT
 
@@ -50,9 +48,9 @@ public:
 
     // 单例
     /// @brief 获取单例实例
+    /// @return 单例引用
     static ModuleManager& instance();
 
-    // 初始化
     /// @brief 初始化：注册默认模块、扫描插件目录（可选扫描即加载）并启动周期调度器
     void init();
 
@@ -256,10 +254,13 @@ signals:
 private slots:
     /// @brief 调度定时器触发（按基准周期执行到期数值的查询）
     void on_timer_tick();
+
     /// @brief 插件包数据可读：写入临时文件并累计体积
     void on_install_ready_read();
+
     /// @brief 插件包下载结束：把校验与解压交给后台线程
     void on_install_download_finished();
+
     /// @brief 后台校验解压任务完成：重新扫描插件目录并发出安装结果
     void on_install_task_finished();
 
@@ -288,11 +289,12 @@ private:
     ModuleManager();
     ~ModuleManager() override;
 
-    // 私有辅助函数
     /// @brief 重建调度器（以所有数值中最短查询周期为基准）
     void rebuild_scheduler();
+
     /// @brief 周期变化通知：通知已加载插件（on_host_period_changed）并发出 period_changed 信号
     void emit_period_changed();
+
     /// @brief 查询单个数值并检测变化（需已持有锁）
     /// @param module 模块引用
     /// @param value 数值引用
@@ -302,32 +304,38 @@ private:
     /// @brief 解析插件扫描目录（相对路径相对于程序目录解析）
     /// @return 插件目录绝对路径
     std::string resolve_plugin_dir() const;
+
     /// @brief 扫描插件目录（*.dll / *.so / *.dylib），重建插件候选列表
     void scan_plugins();
+
     /// @brief 加载单个插件条目（动态加载、版本校验、依赖校验、初始化）
     /// @param entry 插件条目
     /// @return 加载成功返回 true
     bool load_plugin_entry(PluginEntry& entry);
+
     /// @brief 卸载单个插件条目（卸载前检查、反初始化、资源清理、销毁与卸载）
     /// @param entry 插件条目
     void unload_plugin_entry(PluginEntry& entry);
+
     /// @brief 按文件名查找插件条目
     /// @param file_name 插件文件名
     /// @return 插件条目指针，不存在返回 nullptr
     PluginEntry* find_plugin_entry(const std::string& file_name);
+
     /// @brief 按文件名查找插件条目（只读）
     /// @param file_name 插件文件名
     /// @return 插件条目指针，不存在返回 nullptr
     const PluginEntry* find_plugin_entry(const std::string& file_name) const;
+
     /// @brief 关闭并删除插件包临时文件，清空当前下载的错误信息
     void reset_install_state();
+
     /// @brief 结束一次插件包安装并广播结果（失败路径也走这里）
     /// @param target 安装目标目录名
     /// @param ok 是否成功
     /// @param error 失败原因
     void finish_install(const QString& target, bool ok, const QString& error);
 
-    // 成员变量
     std::vector<Module> modules_; ///< 模块列表
     mutable std::mutex mutex_;    ///< 保护模块数据（plugins_ 仅主线程访问）
     bool initialized_ = false;    ///< 初始化标志（幂等）

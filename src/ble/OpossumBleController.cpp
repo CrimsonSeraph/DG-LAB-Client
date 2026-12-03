@@ -281,7 +281,7 @@ void OpossumBleController::on_characteristic_changed(const QLowEnergyCharacteris
         return;
     }
     if (head == 0xD0) {
-        // D0 按键状态集：本版未接入输入侧，只记一次说明
+        // D0 按键状态集：未接入输入侧，只记一次说明
         if (!button_data_logged_) {
             button_data_logged_ = true;
             LOG_MODULE("OpossumBleController", "on_characteristic_changed", LOG_DEBUG,
@@ -524,5 +524,5 @@ int OpossumBleController::target_strength(bool is_a, int mode, int value) const 
     return std::clamp(target, 0, limit);
 }
 
-// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+// moc -i 的原始输出：元对象定义
 #include "moc_OpossumBleController.inc"

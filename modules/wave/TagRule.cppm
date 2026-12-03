@@ -13,9 +13,7 @@ export {
     struct Wave;
 
     // TagRule - 内置标签的自动判定规则
-    // 对波形做客观分析（时长、频率分布、来源等），返回应自动挂载的内置标签
     // 只覆盖可客观判定的分类
-    // 语义类标签仍由 TagCatalog::official_wave_tag_table() 手动指定
     namespace TagRule {
 
         /// @brief 汇总波形满足的全部自动标签

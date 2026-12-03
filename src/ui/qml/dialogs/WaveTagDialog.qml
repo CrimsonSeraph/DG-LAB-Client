@@ -2,11 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// 波形标签选择器：按分类分组勾选 / 取消当前波形的标签，新建标签（自动入库），删除自定义标签。
-// 分类标题只读（改名与调序在波形设置页的标签分类里做）；内置标签带锁标识且不可删除；
-// 官方波形上由内置表挂载的标签（locked）显示为锁定、不可取消。删除自定义标签时若仍有波形在用，
-// 由 C++ 先弹确认。交互约定：本文件不写任何信号处理器；点选、新建、删除与关闭全部由
-// C++（UiConnector）按 objectName 连接。
+// 波形标签选择器：按分类分组勾选 / 取消当前波形的标签，新建标签（自动入库）
+// 分类标题只读（改名与调序在波形设置页的标签分类里做）
 AppDialog {
     id: dialog
 
@@ -177,7 +174,7 @@ AppDialog {
             }
         }
 
-        // 新建：入库并勾选到当前波形（默认落进「用户自定义」分类，大小写不同的重名沿用库里已有的写法）
+        // 新建：入库并勾选到当前波形
         RowLayout {
             Layout.fillWidth: true
             spacing: Metrics.spacingMd

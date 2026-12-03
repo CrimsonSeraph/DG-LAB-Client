@@ -47,7 +47,8 @@ import Dglab.Net;
 
 namespace {
 
-    // 页面切换按钮 objectName -> 页面索引（左侧导航与左下角面板入口共用）
+    /// @brief 页面切换按钮 objectName -> 页面索引（左侧导航与左下角面板入口共用）
+    /// @return 以对象名为键的导航序号映射
     const QHash<QString, int>& nav_bindings() {
         static const QHash<QString, int> bindings = {
             {QStringLiteral("navHomeButton"), AppBridge::HomePage},
@@ -62,10 +63,7 @@ namespace {
         return bindings;
     }
 
-    // 输入类控件的类名：焦点落在这些控件（或其子项）里时，Enter 属于输入本身
-    // 用 QObject::inherits 走元对象链判断，不依赖 QtQuick 私有头里的具体类；
-    //       TextField 继承 TextInput，TextArea（QQuickTextArea）继承 TextEdit，
-    //       SpinBox 的 contentItem 就是 TextInput，三种都覆盖到
+    // 输入类控件的类名
     const char* const k_text_entry_classes[] = {
         "QQuickTextInput", // TextInput / TextField / SpinBox 的 contentItem
         "QQuickTextEdit",  // TextEdit / TextArea
@@ -73,7 +71,9 @@ namespace {
         "QQuickComboBox",  // ComboBox：Enter 用于确认下拉选择，不该触发主操作
     };
 
-    // 焦点对象或其任一父级是否属于输入类控件
+    /// @brief 焦点对象或其任一父级是否属于输入类控件
+    /// @param object 待判断控件
+    /// @return 是否为文本输入控件
     bool is_text_entry(QObject* object) {
         for (QObject* current = object; current != nullptr; current = current->parent()) {
             for (const char* class_name : k_text_entry_classes) {
@@ -85,12 +85,19 @@ namespace {
         return false;
     }
 
-    // 是否为规则编辑器窗口：它是独立顶层窗口，关闭事件与键位按 objectName 识别
+    /// @brief 是否为规则编辑器窗口：它是独立顶层窗口，关闭事件与键位按 objectName 识别
+    /// @param watched 待判断对象
+    /// @return 是否为规则编辑器窗口
     bool is_rule_editor_window(QObject* watched) {
         return watched != nullptr && watched->objectName() == QLatin1String("ruleEditorDialog");
     }
 
-    // 读取 QML 样式单例的令牌值，避免在 C++ 里复制度量数字
+    /// @brief 读取 QML 样式单例的令牌值
+    /// @param anchor 定位控件
+    /// @param singleton 单例名
+    /// @param property 属性名
+    /// @param fallback 读取失败时的取值
+    /// @return 令牌值
     qreal qml_token(QObject* anchor, const char* singleton, const char* property, qreal fallback) {
         if (anchor == nullptr) {
             return fallback;
@@ -109,8 +116,9 @@ namespace {
         return value.isValid() ? value.toReal() : fallback;
     }
 
-    // 从 "channelAStartButton" / "miniWindowChannelAToggleButton" 这类名字中解析通道（A/B）
-    // 大小写不敏感：既有的看板按钮是 "channelA..."，迷你窗按钮是 "...ChannelA..."
+    /// @brief 从名字中解析通道，大小写不敏感
+    /// @param object_name 对象名
+    /// @return 通道名；无法解析时为空串
     QString channel_of(const QString& object_name) {
         const qsizetype index = object_name.indexOf(QStringLiteral("channel"), 0, Qt::CaseInsensitive);
         if (index < 0 || index + 8 >= object_name.size()) {
@@ -121,15 +129,17 @@ namespace {
 
     constexpr qsizetype kMiniWindowWaveFrames = 32; // 迷你窗滚动窗口帧数（每帧 100 ms）
 
-    // 强度指令参数取值，语义见 include/ble/CoyoteBleController.h:56：
-    // setStrength(channel: 1=A / 2=B；mode: 0 减 / 1 增 / 2 设为；value: 步数或目标值)
+    // 强度指令参数取值
     constexpr int kStrengthChannelA = 1;     // 通道号：A
     constexpr int kStrengthChannelB = 2;     // 通道号：B
     constexpr int kStrengthModeDecrease = 0; // 强度模式：减少
     constexpr int kStrengthModeIncrease = 1; // 强度模式：增加
     constexpr int kStrengthStep = 1;         // 单次点击的调节步数
 
-    // 取以 cursor 结尾的最近若干帧，序列不足时按实际长度取
+    /// @brief 取以 cursor 结尾的最近若干帧，序列不足时按实际长度取
+    /// @param series 数据序列
+    /// @param cursor 游标
+    /// @return 窗口内的数据
     QVariantList rolling_window(const QVariantList& series, qint64 cursor) {
         QVariantList window;
         const qsizetype total = series.size();
@@ -144,7 +154,9 @@ namespace {
         return window;
     }
 
-    // HEX 文本解析：#RGB / #RRGGBB（可省 #），非法返回无效颜色
+    /// @brief HEX 文本解析：#RGB / #RRGGBB（可省 #），非法返回无效颜色
+    /// @param text 颜色文本
+    /// @return 解析出的颜色；非法文本返回无效颜色
     QColor parse_hex_color(const QString& text) {
         QString value = text.trimmed();
         if (value.startsWith(QLatin1Char('#'))) {
@@ -166,7 +178,9 @@ namespace {
         return color.isValid() ? color : QColor();
     }
 
-    // 颜色转 #RRGGBB 回显文本（HEX 输入框与规范化共用同一格式）
+    /// @brief 颜色转 #RRGGBB 回显文本（HEX 输入框与规范化共用同一格式）
+    /// @param color 颜色
+    /// @return 十六进制颜色文本
     QString color_hex_text(const QColor& color) {
         return color.name(QColor::HexRgb).toUpper();
     }
@@ -206,7 +220,7 @@ UiConnector::UiConnector(AppBridge* app, HomeBridge* home, ThemeManager* theme,
         });
     }
     if (wave_ != nullptr) {
-        // draftSent 只表示调用链走完：下发链路不可用时必须说「未下发」，不能报「已发送」
+        // draftSent 只表示调用链走完：下发链路不可用时说「未下发」
         QObject::connect(wave_, &WaveBridge::draftSent, this,
             [this](const QString& channel, int seconds) {
                 if (app_ == nullptr) {
@@ -274,15 +288,13 @@ UiConnector::UiConnector(AppBridge* app, HomeBridge* home, ThemeManager* theme,
                     app_->showToast(message, AppBridge::StatusDanger);
                 }
             });
-        // 实验性设备首次连接成功的一次性提示（是否已提示由 DeviceController 落盘判定）
+        // 实验性设备首次连接成功的一次性提示
         QObject::connect(device_, &DeviceController::experimentalDeviceNotice, this,
             [this](const QString& message) {
                 if (app_ != nullptr) {
                     app_->showToast(message, AppBridge::StatusWarning);
                 }
             });
-        // device_.initialize() 早于本类构造，启动期（如中转服务端口占用）发出的 errorOccurred
-        // 没有接收者；在此用 lastError 补弹一次 Toast，不改动 initialize() 的时序与信号语义
         const QString startup_error = device_->last_error();
         if (!startup_error.isEmpty() && app_ != nullptr) {
             app_->showToast(startup_error, AppBridge::StatusDanger);
@@ -320,7 +332,7 @@ UiConnector::UiConnector(AppBridge* app, HomeBridge* home, ThemeManager* theme,
                 }
                 app_->showToast(error, AppBridge::StatusDanger);
             });
-        // 安装成功由卡片的三态与按钮文案回执，失败一律弹 danger（依赖缺失、校验失败、解压失败）
+        // 安装成功由卡片的三态与按钮文案回执，失败一律弹 danger
         QObject::connect(market_, &MarketBridge::installFinished, this,
             [this](const QString& id, bool ok, const QString& error) {
                 Q_UNUSED(id)
@@ -339,7 +351,7 @@ void UiConnector::attach(QObject* root_object) {
     }
     root_ = root_object;
 
-    // 键位统一入口：Esc（取消）/ Enter（主操作）由本类的事件过滤器接管，QML 不写键位处理器
+    // 键位统一入口
     if (auto* window = qobject_cast<QQuickWindow*>(root_object)) {
         window->installEventFilter(this);
     }
@@ -364,7 +376,7 @@ void UiConnector::attach(QObject* root_object) {
     connect_clicked(root_object, "ruleDiscardCancelButton", SLOT(on_rule_discard_cancel_clicked()));
     connect_clicked(root_object, "ruleSaveButton", SLOT(on_rule_save_clicked()));
     connect_clicked(root_object, "ruleFitViewButton", SLOT(on_rule_fit_view_clicked()));
-    // 规则编辑器是独立顶层窗口：关闭事件与键位都要经本类的过滤器
+    // 规则编辑器是独立顶层窗口：关闭事件与键位经本类的过滤器
     if (auto* editor_window = root_object->findChild<QQuickWindow*>(QStringLiteral("ruleEditorDialog"))) {
         editor_window->installEventFilter(this);
     }
@@ -416,7 +428,7 @@ void UiConnector::attach(QObject* root_object) {
     connect_clicked(root_object, "marketRefreshButton", SLOT(on_market_refresh_clicked()));
     watch_items(root_object, "marketList", QStringLiteral("marketActionButton"),
         SLOT(on_market_action_clicked()));
-    // 网卡 IP 选择：入口在连接卡表单下方，对话框与候选列表全部按 objectName 连接
+    // 插件市场：刷新按钮静态单实例；卡片由 Repeater 生成，沿列表可视化子树扫描操作按钮
     ip_selector_ = (device_ != nullptr) ? qobject_cast<IpSelector*>(device_->ip_selector()) : nullptr;
     connect_clicked(root_object, "configSelectIpButton", SLOT(on_config_select_ip_clicked()));
     connect_clicked(root_object, "ipBlacklistAddButton", SLOT(on_ip_blacklist_add_clicked()));
@@ -452,11 +464,10 @@ void UiConnector::attach(QObject* root_object) {
     if (auto* combo = root_object->findChild<QObject*>(QStringLiteral("modulePeriodCombo"))) {
         QObject::connect(combo, SIGNAL(activated(int)), this, SLOT(on_module_period_applied()));
     }
-    // 插件卡规则入口：卡片由 Repeater 生成，沿网格可视化子树扫描按钮（点击时从 sender 取插件标识）
+    // 插件卡规则入口：卡片由 Repeater 生成，沿网格可视化子树扫描按钮
     watch_items(root_object, "pluginCardGrid", QStringLiteral("pluginRuleEntryButton"),
         SLOT(on_plugin_rule_entry_clicked()));
-    // 插件详情页头部的规则入口是静态单实例，按 objectName 直连；同一槽按 sender 的
-    // pluginModule / ruleGraphExists 定位插件图，与卡片走同一条路径
+    // 插件详情页头部的规则入口是静态单实例，按 objectName 直连
     connect_clicked(root_object, "pluginDetailRuleEntryButton", SLOT(on_plugin_rule_entry_clicked()));
     // 按钮文案随启用状态与规则图文件存在性变化：加载插件列表 / 启停插件 / 保存规则后各刷一次
     if (module_ != nullptr) {
@@ -603,8 +614,7 @@ void UiConnector::attach(QObject* root_object) {
         QObject::connect(combo, SIGNAL(activated(int)), this, SLOT(on_log_export_range_changed()));
     }
     connect_clicked(root_object, "logExportDirApplyButton", SLOT(on_log_export_dir_applied()));
-    // 日志列表贴底跟随：用户滚动结束后按 atYEnd 维护 QML 侧 stickToBottom，
-    // 上滚回看历史时不跟新日志，滚回底部后恢复跟随
+    // 日志列表贴底跟随
     auto* log_list = root_object->findChild<QObject*>(QStringLiteral("logList"));
     if (log_list == nullptr) {
         LOG_MODULE("UiConnector", "attach", LOG_WARN, "未找到控件: logList");
@@ -656,16 +666,13 @@ void UiConnector::ask_confirm(const QString& title, const QString& message, bool
 }
 
 bool UiConnector::eventFilter(QObject* watched, QEvent* event) {
-    // 规则编辑器是顶层窗口：标题栏 × 与界面「关闭」按钮都落到窗口关闭事件上
-    // 有未保存改动时否决本次关闭（ignore 后 closeEvent() 按否决状态收尾，与 QML 里
-    // close.accepted = false 等价），并在编辑器窗口内弹三选确认；没有改动照常关闭
     if (event->type() == QEvent::Close && is_rule_editor_window(watched)) {
         const bool dirty = rule_graph_ != nullptr && rule_graph_->property("dirty").toBool();
         if (!dirty) {
             return QObject::eventFilter(watched, event);
         }
         static_cast<QCloseEvent*>(event)->ignore();
-        // 三选已经显示时（例如弹层打开着又点了标题栏 ×）不重复弹
+        // 三选已经显示时不重复弹
         if (dialog_visible("ruleDiscardDialog")) {
             return false;
         }
@@ -694,8 +701,6 @@ bool UiConnector::eventFilter(QObject* watched, QEvent* event) {
         return QObject::eventFilter(watched, event);
     }
     auto* key_event = static_cast<QKeyEvent*>(event);
-    // 确认弹层盖在最上面时键位归它：Esc = 取消、Enter = 确认（弹层是 NoAutoClose，自己不处理键位），
-    // 也不穿透到底下的编辑器
     if (dialog_visible("confirmDialog")) {
         if (key_event->key() == Qt::Key_Escape) {
             on_confirm_canceled();
@@ -703,7 +708,6 @@ bool UiConnector::eventFilter(QObject* watched, QEvent* event) {
         }
         if (key_event->key() == Qt::Key_Return || key_event->key() == Qt::Key_Enter) {
             auto* confirm_window = qobject_cast<QQuickWindow*>(watched);
-            // 弹层内目前没有输入控件；将来加入时仍让输入框先拿到 Enter
             if (is_text_entry((confirm_window == nullptr) ? nullptr : confirm_window->activeFocusItem())) {
                 return false;
             }
@@ -712,7 +716,7 @@ bool UiConnector::eventFilter(QObject* watched, QEvent* event) {
         }
         return false;
     }
-    // 规则图三选确认盖在编辑器之上：Esc = 取消，Enter = 保存并关闭（弹层是 NoAutoClose，自己不处理键位）
+    // 规则图三选确认盖在编辑器之上：Esc = 取消，Enter = 保存并关闭
     if (dialog_visible("ruleDiscardDialog")) {
         if (key_event->key() == Qt::Key_Escape) {
             on_rule_discard_cancel_clicked();
@@ -729,7 +733,7 @@ bool UiConnector::eventFilter(QObject* watched, QEvent* event) {
         return false;
     }
     if (key_event->key() == Qt::Key_Escape) {
-        // Esc = 取消：未保存改动先弹确认，未改动直接关（三个对话框都是 NoAutoClose，这里是唯一入口）
+        // Esc = 取消：未保存改动先弹确认，未改动直接关
         if (dialog_visible("ruleEditorDialog")) {
             on_rule_editor_close_clicked();
             return true;
@@ -848,8 +852,7 @@ void UiConnector::on_rule_editor_close_clicked() {
             "未找到对话框: ruleEditorDialog");
         return;
     }
-    // 关闭统一走窗口关闭事件：有无未保存改动的判定在 eventFilter 里，
-    // 因此标题栏 ×、Esc 与本按钮落在同一条路径上
+    // 关闭统一走窗口关闭事件
     window->close();
 }
 
@@ -857,7 +860,7 @@ void UiConnector::on_rule_discard_save_clicked() {
     if (rule_graph_ == nullptr) {
         return;
     }
-    // 保存并关闭：全部写盘成功才关闭；某张图写失败时编辑器留在原地，失败原因经 statusMessage 弹 Toast
+    // 保存并关闭：全部写盘成功才关闭，失败原因经 statusMessage 弹 Toast
     const bool saved = rule_graph_->save();
     close_dialog("ruleDiscardDialog");
     if (saved) {
@@ -892,7 +895,7 @@ void UiConnector::on_rule_fit_view_clicked() {
         LOG_MODULE("UiConnector", "on_rule_fit_view_clicked", LOG_WARN, "未找到画布: ruleCanvas");
         return;
     }
-    // 度量全部从 QML 令牌读取，不在 C++ 里复写数值
+    // 度量全部从 QML 令牌读取
     const qreal padding = qml_token(canvas, "Metrics", "spacingXl", 16.0);
     const qreal bottom_inset = qml_token(canvas, "Metrics", "spacingLg", 12.0);
     const qreal zoom_min = qml_token(canvas, "ComponentStyle", "graphZoomMin", 0.4);
@@ -908,7 +911,6 @@ void UiConnector::on_rule_fit_view_clicked() {
         const qreal x = node.value(QStringLiteral("x")).toReal();
         const qreal y = node.value(QStringLiteral("y")).toReal();
         // 节点高度与 QML 委托同一公式：头 + 端口内缩 + 行数 × 端口间距 + 底部留白
-        // （行数含通道节点的目标设备行与默认输出节点的引用行，由桥接的 rowCount 给出）
         const qreal node_height = node.value(QStringLiteral("headerHeight")).toReal() + node.value(QStringLiteral("portInset")).toReal() + qMax(1, node.value(QStringLiteral("rowCount")).toInt()) * node.value(QStringLiteral("portSpacing")).toReal() + bottom_inset;
         const qreal right = x + node.value(QStringLiteral("width")).toReal();
         const qreal bottom = y + node_height;
@@ -946,8 +948,7 @@ void UiConnector::on_rule_fit_view_clicked() {
 }
 
 void UiConnector::on_confirm_accepted() {
-    // 先摘下并清空回调，再关闭、执行：关闭动作本身可能再次 ask_confirm（连续确认），
-    // 后关闭会把新弹层一起关掉；清空回调则保证一次点击只触发一次动作
+    // 摘下并清空回调，再关闭、执行
     auto action = std::move(confirm_callback_);
     confirm_callback_ = nullptr;
     close_dialog("confirmDialog");
@@ -1561,7 +1562,6 @@ void UiConnector::on_wave_tag_category_create_clicked() {
         return;
     }
     // 空名忽略；超长与重名由 WaveBridge 经 operationFailed 说明
-    // 创建成功后标签分类整表重建，该分类的输入框随委托一起重建（文本自然清空）
     wave_->createTagInCategory(category, button->property("tagName").toString());
 }
 
@@ -1685,7 +1685,7 @@ void UiConnector::on_device_limits_changed() {
     refresh_device_limits_fields();
 }
 
-// 通道级回退值：只改被编辑的那个键，另一个键取当前通道值；写入与界面刷新都交给事件桥接
+// 通道级回退值：只改被编辑的那个键，另一个键取当前通道值
 void UiConnector::on_device_channel_fallback_modified() {
     auto* spin = sender();
     if (spin == nullptr) {
@@ -1777,8 +1777,7 @@ void UiConnector::on_log_messages_changed() {
     if (list == nullptr) {
         return;
     }
-    // 日志模型每次整体替换：ListView 会把第一个条目重新锚回顶部（contentY 归零）
-    // 等本轮事件循环把列表重新布局完，再按 stickToBottom 写回贴底或用户停留位置
+    // 日志模型每次整体替换：等本轮事件循环把列表重新布局完，再按 stickToBottom 写回贴底或用户停留位置
     QMetaObject::invokeMethod(list, [this, list]() {
         if (list->property("stickToBottom").toBool()) {
             list->setProperty("contentY",
@@ -1949,7 +1948,7 @@ void UiConnector::on_market_refresh_clicked() {
 }
 
 void UiConnector::on_market_action_clicked() {
-    // 卡片由 Repeater 生成：插件标识写在按钮的 pluginId 属性上，不按下标回调
+    // 卡片由 Repeater 生成：插件标识写在按钮的 pluginId 属性上
     auto* button = sender();
     if (button == nullptr || market_ == nullptr) {
         return;
@@ -2033,8 +2032,6 @@ void UiConnector::scan_dynamic_items(QQuickItem* parent, const QString& item_nam
     for (QQuickItem* child : children) {
         if (child->objectName() == item_name && !connected_items_.contains(child)) {
             connected_items_.insert(child);
-            // 旧式 SIGNAL 宏按签名精确匹配：MouseArea 的 clicked 带 QQuickMouseEvent* 参数，
-            // Button 系控件是无参 clicked()，两者都要覆盖
             const QMetaObject* meta = child->metaObject();
             if (meta->indexOfSignal("clicked()") >= 0) {
                 QObject::connect(child, SIGNAL(clicked()), this, slot);
@@ -2207,8 +2204,7 @@ void UiConnector::refresh_device_limits_fields() {
         index = (device_ == nullptr) ? -1 : device_->default_device_index();
     }
     if (index < 0 && !devices.isEmpty()) {
-        // 没有在线默认设备但列表里有已记忆（离线）设备：默认选第一项，
-        // 避免下拉空白，也让离线设备的上下限可直接查看与编辑
+        // 没有在线默认设备但列表里有已记忆（离线）设备：默认选第一项
         index = 0;
     }
     limits_device_ = (index >= 0 && index < devices.size())
@@ -2238,7 +2234,7 @@ void UiConnector::refresh_device_limits_fields() {
     }
 }
 
-// 插件卡「创建规则 / 编辑规则」：把已有规则图的插件标识推给插件中心页，并重扫一次规则入口按钮
+// 插件卡「创建规则 / 编辑规则」：把已有规则图的插件标识推给插件中心页
 void UiConnector::refresh_plugin_rule_entries() {
     auto* page = find("pluginCenterPage");
     if (page == nullptr) {
@@ -2417,5 +2413,5 @@ void UiConnector::normalize_color_dialog_hex(QObject* dialog) {
     hex_field->setProperty("text", color_hex_text(color));
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_UiConnector.inc"

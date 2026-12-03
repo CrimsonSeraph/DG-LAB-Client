@@ -1,14 +1,8 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 波形标签库回归测试：标签规范化、内置七类分类的顺序与只读约束、自建分类的增删改名与调序
-// 覆盖标签名全库唯一、波形标签 round-trip、旧库无 tags 字段兼容、导入自动登记与内置标签不落盘
-// 覆盖删除标签 / 删除分类的移除语义、JSON 导出含 tags 且可再导入、官方波形内置表挂载与用户叠加标签
-// 覆盖 version 1 到 version 2 的无损迁移、标签按分类顺序的显示顺序
-// 期望值按当前产品行为写全，含 TagRule 自动判定的时长 / 频率风格 / 来源三类
+// 波形标签库回归测试：标签规范化、内置七类分类的顺序与只读约束
 // 用例波形多为 1~2 帧、频率字节恒为 0x0A，判为「10 秒以下 / 纯高频 / 自定义波形」
-// 全部用例在临时目录内构造，不触碰仓库 config/
-
 #include "core/DglabCoreHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
 
@@ -45,7 +39,10 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
@@ -74,7 +71,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -107,7 +108,9 @@ namespace {
             line);
     }
 
-    // 读取文本文件；失败返回空串
+    /// @brief 读取文本文件；失败返回空串
+    /// @param path 文件路径
+    /// @return 文件内容；读取失败时为空串
     QString read_text_file(const QString& path) {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) {
@@ -118,7 +121,10 @@ namespace {
         return QString::fromUtf8(data);
     }
 
-    // 把 JSON 写入文件
+    /// @brief 把 JSON 写入文件
+    /// @param path 文件路径
+    /// @param json JSON 内容
+    /// @return 是否写入成功
     bool write_json_file(const QString& path, const nlohmann::json& json) {
         std::ofstream output(path.toStdString(), std::ios::trunc);
         if (!output.is_open()) {
@@ -128,7 +134,9 @@ namespace {
         return true;
     }
 
-    // 解析文本为 JSON；失败返回 null
+    /// @brief 解析文本为 JSON；失败返回 null
+    /// @param text JSON 文本
+    /// @return 解析结果；失败时为 null
     nlohmann::json parse_text(const QString& text) {
         try {
             return nlohmann::json::parse(text.toStdString());
@@ -138,14 +146,19 @@ namespace {
         }
     }
 
-    // tags.json 的顶层对象；读取或解析失败时返回空对象
+    /// @brief tags.json 的顶层对象；读取或解析失败时返回空对象
+    /// @param dir 波形目录
+    /// @return 顶层对象；读取或解析失败时为空对象
     nlohmann::json tag_file_of(const std::string& dir) {
         const nlohmann::json json = parse_text(read_text_file(
             QString::fromStdString(dir + "/tags.json")));
         return json.is_object() ? json : nlohmann::json::object();
     }
 
-    // tags.json 里某分类下的标签（分类不在文件里返回空列表）
+    /// @brief tags.json 里某分类下的标签（分类不在文件里返回空列表）
+    /// @param dir 波形目录
+    /// @param category 分类名
+    /// @return 标签列表
     QStringList stored_category_tags(const std::string& dir, const QString& category) {
         const nlohmann::json json = tag_file_of(dir);
         if (!json.contains("categories") || !json["categories"].is_array()) {
@@ -172,7 +185,9 @@ namespace {
         return QStringList();
     }
 
-    // 由 UTF-8 字面量构造标签列表（宏参数里有逗号，列表必须包在括号内）
+    /// @brief 由 UTF-8 字面量构造标签列表（宏参数里有逗号，列表必须包在括号内）
+    /// @param items 标签文本数组
+    /// @return 标签列表
     QStringList tag_list(std::initializer_list<const char*> items) {
         QStringList list;
         for (const char* item : items) {
@@ -181,7 +196,10 @@ namespace {
         return list;
     }
 
-    // 过滤掉内置标签，用于放宽对 tags_of / tags_of_category 的严格比较
+    /// @brief 过滤掉内置标签，用于放宽对 tags_of / tags_of_category 的严格比较
+    /// @param library 波形库
+    /// @param tags 标签列表
+    /// @return 内置标签列表
     QStringList filter_builtin_tags(WaveLibrary& library, const QStringList& tags) {
         QStringList result;
         for (const QString& tag : tags) {
@@ -192,7 +210,10 @@ namespace {
         return result;
     }
 
-    // 分类在完整分类列表中的下标，不存在返回 -1
+    /// @brief 分类在完整分类列表中的下标，不存在返回 -1
+    /// @param library 波形库
+    /// @param name 分类名
+    /// @return 分类下标
     int category_index(WaveLibrary& library, const QString& name) {
         const QStringList names = library.category_names();
         for (int index = 0; index < names.size(); ++index) {
@@ -203,13 +224,16 @@ namespace {
         return -1;
     }
 
-    // 波形的标签（库中取）
+    /// @brief 波形的标签（库中取）
+    /// @param library 波形库
+    /// @param name 波形名
+    /// @return 标签列表
     QStringList tags_of(WaveLibrary& library, const char* name) {
         const Wave* wave = library.get(name);
         return wave == nullptr ? QStringList() : wave->tags;
     }
 
-    // 标签规范化：去空白、空串丢弃、大小写不敏感去重、超长拒绝
+    /// @brief 标签规范化：去空白、空串丢弃、大小写不敏感去重、超长拒绝
     void test_normalize() {
         const char* name = "tags/normalize";
         const QString too_long = QStringLiteral("A").repeated(Wave::TAG_MAX_LENGTH + 1);
@@ -228,7 +252,8 @@ namespace {
             Wave::TAG_MAX_LENGTH);
     }
 
-    // 内置七类：名称与顺序固定、内置分类不可改名 / 不可删除 / 不可调序
+    /// @brief 内置七类：名称与顺序固定、内置分类不可改名 / 不可删除 / 不可调序
+    /// @param library 波形库
     void test_builtin_categories(WaveLibrary& library) {
         const char* name = "tags/builtin-categories";
         const QStringList expected = tag_list({"使用部位", "使用场景", "频率风格", "波形时长",
@@ -256,7 +281,9 @@ namespace {
         std::printf("[INFO] 内置七类顺序固定，内置分类不可改名 / 删除 / 调序\n");
     }
 
-    // 自建分类：重名校验（大小写不敏感，含与内置分类重名）与改名
+    /// @brief 自建分类：重名校验（大小写不敏感，含与内置分类重名）与改名
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_category_rename(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "tags/category-rename";
         QString error;
@@ -292,7 +319,9 @@ namespace {
         std::printf("[INFO] 自建分类重名校验（含内置分类）与改名生效，空分类保留在 categories 段\n");
     }
 
-    // 自建分类调序：只能在内置分类之后调整，不能越过内置分类
+    /// @brief 自建分类调序：只能在内置分类之后调整，不能越过内置分类
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_category_order(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "tags/category-order";
         QString error;
@@ -334,7 +363,8 @@ namespace {
         std::printf("[INFO] 自建分类调序生效并落盘，插到内置分类之前被拒绝\n");
     }
 
-    // 标签名全库唯一：同名（大小写不敏感）只能属于一个分类
+    /// @brief 标签名全库唯一：同名（大小写不敏感）只能属于一个分类
+    /// @param library 波形库
     void test_tag_unique(WaveLibrary& library) {
         const char* name = "tags/tag-unique";
         QString error;
@@ -366,7 +396,9 @@ namespace {
         std::printf("[INFO] 标签名全库唯一：同名大小写变体不能进第二个分类\n");
     }
 
-    // 内置标签不可删、不落盘，且在所属分类里排在内置区段
+    /// @brief 内置标签不可删、不落盘，且在所属分类里排在内置区段
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_builtin_locked(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "tags/builtin-locked";
         library.add_builtin_tags_for_test(QStringLiteral("使用部位"), tag_list({"部位甲"}));
@@ -395,7 +427,9 @@ namespace {
         std::printf("[INFO] 内置标签不可删（remove_tag 返回 -1），且不落盘\n");
     }
 
-    // 波形上的标签随波形一起落盘并可重新读回
+    /// @brief 波形上的标签随波形一起落盘并可重新读回
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_round_trip(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "tags/round-trip";
         Wave wave;
@@ -424,7 +458,9 @@ namespace {
         std::printf("[INFO] 波形标签 round-trip：写盘再读回后为 [10 秒以下, 纯高频, 自定义波形, 节奏, ELEC]\n");
     }
 
-    // 旧 waves.json（条目里没有 tags 字段）读入不报错，标签按空处理
+    /// @brief 旧 waves.json（条目里没有 tags 字段）读入不报错，标签按空处理
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_legacy_store(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "tags/legacy";
         nlohmann::json waves = nlohmann::json::object();
@@ -493,7 +529,8 @@ namespace {
         std::printf("[INFO] 导入自动登记：用户自定义分类为 [Sub, Bass, Trippy]，内置标签「官方」不入库\n");
     }
 
-    // 删除标签：使用中的波形一并移除；只从波形上移除不影响标签库
+    /// @brief 删除标签：使用中的波形一并移除；只从波形上移除不影响标签库
+    /// @param library 波形库
     void test_remove_detach(WaveLibrary& library) {
         const char* name = "tags/remove-detach";
         Wave first;
@@ -529,7 +566,9 @@ namespace {
         std::printf("[INFO] 删除标签：从 2 个使用中的波形上一并移除，标签库条目同时删除\n");
     }
 
-    // JSON 导出含 tags 字段，导出的文件能再导入并保留标签
+    /// @brief JSON 导出含 tags 字段，导出的文件能再导入并保留标签
+    /// @param library 波形库
+    /// @param temp_dir 临时目录
     void test_json_export(WaveLibrary& library, const std::string& temp_dir) {
         const char* name = "tags/json-export";
         Wave wave;
@@ -567,7 +606,9 @@ namespace {
         std::printf("[INFO] JSON 导出含 tags 字段，再导入后标签为 [10 秒以下, 纯高频, 自定义波形, Bass, Trippy]\n");
     }
 
-    // 官方波形的内置标签由内置表自动挂载且锁定不可移除，用户叠加的标签可增删
+    /// @brief 官方波形的内置标签由内置表自动挂载且锁定不可移除，用户叠加的标签可增删
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_official_builtin_mount(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "tags/official-builtin-mount";
         library.add_builtin_tags_for_test(QStringLiteral("波形来源"), tag_list({"内置甲"}));
@@ -624,7 +665,10 @@ namespace {
         std::printf("[INFO] 官方波形内置标签按内置表自动挂载、不可移除且不落盘；用户叠加标签可增删\n");
     }
 
-    // 官方波形上的标签是用户侧叠加数据：写 tags.json 的 official_wave_tags，重新加载后仍在
+    /// @brief 官方波形上的标签是用户侧叠加数据：写 tags.json 的 official_wave_tags，重新加载后仍在
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
+    /// @param temp_dir 临时目录
     void test_official_tags(WaveLibrary& library, const std::string& waves_dir, const std::string& temp_dir) {
         const char* name = "tags/official-attach";
         CHECK_TRUE(name, library.is_official("呼吸"));
@@ -704,7 +748,9 @@ namespace {
         std::printf("[INFO] 官方波形标签：存 tags.json 的 official_wave_tags，重新 load 后仍在，帧不变\n");
     }
 
-    // 删除标签时，官方波形上的引用一并清理（重启后也不复活）
+    /// @brief 删除标签时，官方波形上的引用一并清理（重启后也不复活）
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_official_tag_cleanup(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "tags/official-cleanup";
         CHECK_TRUE(name, library.create_user_tag(QStringLiteral("官方联动")));
@@ -752,7 +798,8 @@ namespace {
         std::printf("[INFO] 删除标签：官方波形上的引用一并清理，重启后不复活\n");
     }
 
-    // 官方波形的名称与帧仍不可改：同名保存与删除都被拒绝，帧始终与资源一致
+    /// @brief 官方波形的名称与帧仍不可改：同名保存与删除都被拒绝，帧始终与资源一致
+    /// @param library 波形库
     void test_official_readonly(WaveLibrary& library) {
         const char* name = "tags/official-readonly";
         const int frames_before = library.frame_count("呼吸");
@@ -776,7 +823,9 @@ namespace {
         std::printf("[INFO] 官方波形只读：同名保存与删除被拒绝，帧始终为 %d 帧\n", frames_before);
     }
 
-    // 删除自建分类：其下标签一并删除，并从使用中的波形上移除
+    /// @brief 删除自建分类：其下标签一并删除，并从使用中的波形上移除
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_remove_category(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "tags/remove-category";
         QString error;
@@ -808,7 +857,8 @@ namespace {
         std::printf("[INFO] 删除自建分类：其下标签从标签库与使用中的波形上一并移除\n");
     }
 
-    // 波形上的标签按分类顺序排列：内置分类在前、自建分类按用户顺序、未入库的排最后
+    /// @brief 波形上的标签按分类顺序排列：内置分类在前、自建分类按用户顺序、未入库的排最后
+    /// @param library 波形库
     void test_display_order(WaveLibrary& library) {
         const char* name = "tags/display-order";
         QString error;
@@ -839,7 +889,9 @@ namespace {
         std::printf("[INFO] 波形标签显示顺序：内置分类 → 自建分类顺序 → 未入库标签\n");
     }
 
-    // version 1 → version 2：扁平 tags 整体进入「用户自定义」分类，official_wave_tags 原样保留
+    /// @brief version 1 → version 2：扁平 tags 整体进入「用户自定义」分类，official_wave_tags 原样保留
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_migrate_v1(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "tags/migrate-v1";
         nlohmann::json legacy;
@@ -882,7 +934,8 @@ namespace {
         std::printf("[INFO] version 1 → 2 迁移无损：扁平标签进「用户自定义」，叠加段保留，文件写回 version 2\n");
     }
 
-    // 标签库始终无大小写重复条目
+    /// @brief 标签库始终无大小写重复条目
+    /// @param library 波形库
     void test_no_duplicates(WaveLibrary& library) {
         const char* name = "tags/no-duplicates";
         const QStringList all = library.all_tags();
@@ -910,6 +963,10 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 

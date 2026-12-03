@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // 波形库回归测试：官方内置波形加载、V2/V3 双版本帧、存储 round-trip、旧格式兼容与非法帧拒绝
-// 全部用例在临时目录内构造，不触碰仓库 config/
 
 #include "core/DglabCoreHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
@@ -308,7 +307,10 @@ namespace {
     /// @brief 旧格式条目里的 V3 帧（旧版本的 frames 字段）
     const char* const LEGACY_FRAMES[] = {"0A0A0A0A14141414", "0A0A0A0A28282828"};
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
@@ -337,7 +339,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -383,7 +389,10 @@ namespace {
         }
     }
 
-    // 样例帧数组转帧序列
+    /// @brief 样例帧数组转帧序列
+    /// @param frames 帧文本数组
+    /// @param count 帧数
+    /// @return 帧列表
     QStringList sample_frames(const char* const* frames, int count) {
         QStringList list;
         for (int index = 0; index < count; ++index) {
@@ -392,7 +401,10 @@ namespace {
         return list;
     }
 
-    // 写入临时波形库文件
+    /// @brief 写入临时波形库文件
+    /// @param dir 波形目录
+    /// @param waves 索引对象
+    /// @return 是否写入成功
     bool write_library(const std::string& dir, const nlohmann::json& waves) {
         nlohmann::json json;
         json["version"] = "1.0";
@@ -406,7 +418,8 @@ namespace {
         return true;
     }
 
-    // 16 个官方内置波形全部加载，名称集合与样例一致
+    /// @brief 16 个官方内置波形全部加载，名称集合与样例一致
+    /// @param library 波形库
     void test_official_loaded(WaveLibrary& library) {
         const char* name = "official/loaded";
         // 放宽：内置波形属于可扩展清单，数量只校验下界；逐个名称的 exists 校验见下方循环
@@ -426,7 +439,8 @@ namespace {
         std::printf("[INFO] 官方内置波形加载 %d 个，名称与样例一致\n", library.official_count());
     }
 
-    // 呼吸、潮汐两个波形的 V2 / V3 帧与样例逐帧相等
+    /// @brief 呼吸、潮汐两个波形的 V2 / V3 帧与样例逐帧相等
+    /// @param library 波形库
     void test_official_frames(WaveLibrary& library) {
         const char* name = "official/frames";
         const Wave* breath = library.get("呼吸");
@@ -448,7 +462,8 @@ namespace {
             tide == nullptr ? 0 : static_cast<int>(tide->frames_v3.size()));
     }
 
-    // 官方内置波形只读：不可覆盖、不可删除，雨水冲刷为官方数据
+    /// @brief 官方内置波形只读：不可覆盖、不可删除，雨水冲刷为官方数据
+    /// @param library 波形库
     void test_official_readonly(WaveLibrary& library) {
         const char* name = "official/readonly";
         Wave overwrite;
@@ -472,7 +487,8 @@ namespace {
             rain == nullptr ? 0 : static_cast<int>(rain->frames_v3.size()));
     }
 
-    // 存储 round-trip：落盘后重新加载，raw / frames_v2 / frames_v3 完全一致
+    /// @brief 存储 round-trip：落盘后重新加载，raw / frames_v2 / frames_v3 完全一致
+    /// @param library 波形库
     void test_round_trip(WaveLibrary& library) {
         const char* name = "storage/round_trip";
         std::map<std::string, Wave> snapshot;
@@ -505,7 +521,9 @@ namespace {
             static_cast<int>(snapshot.size()));
     }
 
-    // 旧格式（只有 frames 字段）的波形库条目读入 frames_v3
+    /// @brief 旧格式（只有 frames 字段）的波形库条目读入 frames_v3
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_legacy_frames(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "storage/legacy_frames";
         nlohmann::json waves = nlohmann::json::object();
@@ -530,7 +548,9 @@ namespace {
             wave == nullptr ? 0 : static_cast<int>(wave->frames_v3.size()));
     }
 
-    // 非法帧（长度错误、非 HEX）被拒绝
+    /// @brief 非法帧（长度错误、非 HEX）被拒绝
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_invalid_frames(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "frames/normalize";
         CHECK_STRING(name, QStringLiteral("0A0A0A0A00000000"),
@@ -560,7 +580,9 @@ namespace {
         std::printf("[INFO] 非法帧拒绝：长度错误与非 HEX 均被丢弃，无合规帧的条目整条跳过\n");
     }
 
-    // 旧版占位波形移除，同名旧数据被官方数据覆盖
+    /// @brief 旧版占位波形移除，同名旧数据被官方数据覆盖
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_placeholder_removed(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "official/placeholder_removed";
         nlohmann::json waves = nlohmann::json::object();
@@ -584,7 +606,8 @@ namespace {
             rain == nullptr ? 0 : static_cast<int>(rain->frames_v2.size()));
     }
 
-    // 发送协议（app.wave.protocol）选择与缺帧行为
+    /// @brief 发送协议（app.wave.protocol）选择与缺帧行为
+    /// @param library 波形库
     void test_protocol(WaveLibrary& library) {
         const char* name = "protocol/select";
         library.set_protocol("v2");
@@ -615,6 +638,10 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 

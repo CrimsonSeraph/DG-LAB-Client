@@ -372,8 +372,6 @@ jobs:
 
   # 把两份清单一起部署到静态资源 Worker
   # registry.json 由 scripts/gen_registry.py 生成，manifest.json 是 release job 的产物
-  # 直接上传会整体替换 Worker 的静态资源集合，两份清单必须同一次部署
-  # 独立 job：Release 已经建好，这一步失败不会改变已发布的 Release
   publish:
     name: 部署插件清单与更新清单
     needs:

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // EventMapping 分区的接口单元，含同分区的互斥检测（原 EventConflict）声明
-// 实现单元见 src/event/EventMapping.cpp
 
 module;
 
@@ -144,7 +143,7 @@ export {
     /// @param channel 通道（"A"/"B"）
     /// @return 通道配置
     /// @note 全局键 app.channels.<通道> 缺失时，从旧 app.plugins.<任意模块>.channels.<通道>
-    ///       取首个存在的值写回全局键并返回；此后只读全局键
+    // 取首个存在的值写回全局键并返回；此后只读全局键
     EventChannelConfig read_channel_config(const std::string& channel);
 
     /// @brief 读取输出端配置（缺失字段取默认值）

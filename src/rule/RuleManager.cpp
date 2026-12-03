@@ -49,7 +49,9 @@ namespace {
         QString inner;
     };
 
-    // 解析顶层 {} 占位符（不处理嵌套）
+    /// @brief 解析顶层 {} 占位符（不处理嵌套）
+    /// @param text 规则文本
+    /// @return 解析出的占位符列表
     QVector<PlaceholderInfo> parse_placeholders(const QString& text) {
         QVector<PlaceholderInfo> list;
         int depth = 0;
@@ -77,7 +79,9 @@ namespace {
         return list;
     }
 
-    // 从 {id:xxx(名称)} 中取出显示名
+    /// @brief 从 {id:xxx(名称)} 中取出显示名
+    /// @param inner 占位符内部文本
+    /// @return 展示标签；无法识别时返回原文
     QString label_from_placeholder(const QString& inner) {
         if (inner.startsWith(QStringLiteral("id:"))) {
             const QString body = inner.mid(3);
@@ -97,9 +101,10 @@ namespace {
         return QString();
     }
 
-    constexpr int MAX_EVAL_DEPTH = 32; // 求值递归深度上限（防历史数据里的回环）
+    constexpr int MAX_EVAL_DEPTH = 32; // 求值递归深度上限
 
-    // 去重并排序（依赖集合输出稳定）
+    /// @brief 去重并排序（依赖集合输出稳定）
+    /// @param values 待整理的列表
     void sort_unique(std::vector<std::string>& values) {
         std::sort(values.begin(), values.end());
         values.erase(std::unique(values.begin(), values.end()), values.end());
@@ -107,6 +112,9 @@ namespace {
 
 } // namespace
 
+/// @brief 节点类型转字符串标识
+/// @param type 节点类型
+/// @return 稳定的字符串标识
 QString graph_node_type_to_string(GraphNodeType type) {
     switch (type) {
     case GraphNodeType::Rule: return QStringLiteral("rule");
@@ -120,6 +128,9 @@ QString graph_node_type_to_string(GraphNodeType type) {
     return QStringLiteral("rule");
 }
 
+/// @brief 字符串标识转节点类型
+/// @param text 字符串标识
+/// @return 对应的节点类型
 GraphNodeType graph_node_type_from_string(const QString& text) {
     if (text == QStringLiteral("module")) return GraphNodeType::Module;
     if (text == QStringLiteral("operator")) return GraphNodeType::Operator;
@@ -130,23 +141,37 @@ GraphNodeType graph_node_type_from_string(const QString& text) {
     return GraphNodeType::Rule;
 }
 
+/// @brief 顶层图的引用标识
+/// @return 顶层引用标识
 QString rule_graph_top_ref() {
     return QStringLiteral("top");
 }
 
+/// @brief 插件图的引用标识
+/// @param plugin_id 插件标识
+/// @return 插件引用标识
 QString rule_graph_plugin_ref(const QString& plugin_id) {
     return QStringLiteral("plugin:") + plugin_id;
 }
 
+/// @brief 是否为顶层引用
+/// @param ref 图引用
+/// @return 是否为顶层引用
 bool rule_graph_ref_is_top(const QString& ref) {
     return ref == rule_graph_top_ref();
 }
 
+/// @brief 从引用中取插件标识
+/// @param ref 图引用
+/// @return 插件标识；非插件引用时为空串
 QString rule_graph_ref_plugin(const QString& ref) {
     const QString prefix = QStringLiteral("plugin:");
     return ref.startsWith(prefix) ? ref.mid(prefix.size()) : QString();
 }
 
+/// @brief 图引用的展示文本
+/// @param ref 图引用
+/// @return 展示文本
 QString rule_graph_ref_display(const QString& ref) {
     if (rule_graph_ref_is_top(ref)) {
         return QStringLiteral("总规则图");
@@ -173,6 +198,9 @@ const GraphNode* RuleGraph::find_node(int id) const {
     return nullptr;
 }
 
+/// @brief 设备标识归一
+/// @param mac 设备 MAC
+/// @return 归一后的设备标识
 QString rule_graph_normalize_device(const QString& mac) {
     return mac.trimmed().toUpper();
 }
@@ -180,8 +208,7 @@ QString rule_graph_normalize_device(const QString& mac) {
 QString rule_graph_channel_scope_key(const QString& channel, const QString& target_device,
     const QString& default_device) {
     const QString device = rule_graph_normalize_device(target_device);
-    // 跟随默认设备：用当前默认设备落成具体设备，让「跟随默认」与「指定该设备」落进同一作用域；
-    // 没有默认设备时退化成 "default" 组，避免一台都没连时所有通道节点各自成组
+    // 跟随默认设备，没有默认设备时退化成 "default" 组
     const QString resolved = device.isEmpty() ? rule_graph_normalize_device(default_device) : device;
     return channel.trimmed().toUpper() + QLatin1Char('@') + (resolved.isEmpty() ? QStringLiteral("default") : resolved);
 }
@@ -611,7 +638,7 @@ void RuleGraph::import_from_rules() {
         }
     }
 
-    // 父级关系 -> 连线（父级是消费方）
+    // 父级关系 -> 连线
     for (const auto& [name, rule_node_id] : rule_nodes) {
         QStringList channels;
         std::vector<int> consumers;
@@ -703,7 +730,7 @@ nlohmann::json RuleGraph::to_rules_json() const {
         }
         QString pattern = node.expression;
         const auto placeholders = parse_placeholders(pattern);
-        // 从后往前替换，避免位置偏移
+        // 从后往前替换
         for (qsizetype i = placeholders.size() - 1; i >= 0; --i) {
             const int source = source_at_port(node.id, i);
             if (source <= 0) {
@@ -857,7 +884,7 @@ QString RuleGraph::sidecar_path(const QString& rule_file) {
 
 bool RuleGraph::load(const QString& rule_file) {
     auto& manager = RuleManager::instance();
-    // 新格式：规则图与规则同文件（规则文件的 "graph" 字段）
+    // 规则图与规则同文件（规则文件的 "graph" 字段）
     const std::optional<nlohmann::json> graph_json = manager.read_rule_graph_json(rule_file.toStdString());
     if (graph_json.has_value()) {
         from_json(graph_json.value());
@@ -904,7 +931,7 @@ std::optional<int> RuleGraph::evaluate_node(int node_id, int depth, const ValueR
     if (cached != memo.end()) {
         return cached->second;
     }
-    // 先占位再递归：回环（历史数据里可能出现）按空值处理
+    // 先占位再递归：回环按空值处理
     memo[node_id] = std::nullopt;
     const GraphNode* node = find_node(node_id);
     if (node == nullptr) {
@@ -926,7 +953,7 @@ std::optional<int> RuleGraph::evaluate_node(int node_id, int depth, const ValueR
             for (int port = 0; port < count; ++port) {
                 values.push_back(input_value(node_id, port, depth, resolve, plugin_outputs, memo));
             }
-            // 与总规则图的规则节点同一口径：Rule 的空值语义 + 模式钳位
+            // Rule 的空值语义 + 模式钳位
             const Rule rule(node->rule_name.toStdString(), "", node->mode,
                 node->expression.toStdString(), true, {}, 0);
             result = rule.compute_value(values);
@@ -946,7 +973,7 @@ std::optional<int> RuleGraph::evaluate_node(int node_id, int depth, const ValueR
             QString expression = node->expression;
             const auto placeholders = parse_placeholders(expression);
             bool filled = true;
-            // 从后往前替换，避免位置偏移
+            // 从后往前替换
             for (qsizetype i = placeholders.size() - 1; i >= 0; --i) {
                 const std::optional<int> value = input_value(node_id, static_cast<int>(i), depth,
                     resolve, plugin_outputs, memo);
@@ -1194,14 +1221,19 @@ namespace fs = std::filesystem;
 
 namespace {
 
-    // 合并并去重（依赖集合输出稳定）
+    /// @brief 合并并去重
+    /// @param target 目标列表
+    /// @param values 待并入的取值
     void merge_unique(std::vector<std::string>& target, const std::vector<std::string>& values) {
         target.insert(target.end(), values.begin(), values.end());
         std::sort(target.begin(), target.end());
         target.erase(std::unique(target.begin(), target.end()), target.end());
     }
 
-    // 规则图中指定通道的通道节点 id（无匹配返回 0）
+    /// @brief 规则图中指定通道的通道节点 id（无匹配返回 0）
+    /// @param graph 规则图
+    /// @param channel 通道标识
+    /// @return 节点下标；未找到返回 -1
     int channel_node_of(const RuleGraph& graph, const std::string& channel) {
         for (const auto& node : graph.nodes()) {
             if (node.type == GraphNodeType::Channel && Rule::normalize_channel(node.channel.toStdString()) == channel) {
@@ -1213,14 +1245,10 @@ namespace {
 
 } // namespace
 
-// 单例（public）
-
 RuleManager& RuleManager::instance() {
     static RuleManager manager;
     return manager;
 }
-
-// 初始化（public）
 
 void RuleManager::init() {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1978,7 +2006,7 @@ void RuleManager::set_rule_channel(const std::string& rule_name, const std::stri
             new_parents.push_back(parent);
         }
         it->second.set_parents(new_parents);
-        // 通道唯一性：保留最后设置的规则，其余声明同通道的规则父级置空
+        // 保留最后设置的规则，其余声明同通道的规则父级置空
         deduplicate_channel_parents_keep(rule_name, ch);
     }
     emit rules_changed();
@@ -2094,7 +2122,7 @@ void RuleManager::set_channel_enabled(const std::string& channel, bool enabled) 
         LOG_MODULE("RuleManager", "set_channel_enabled", LOG_INFO,
             "通道 " << ch << " 启用状态: " << (enabled ? "启用" : "关闭"));
         if (enabled) {
-            // 通道启用时触发直连该通道的规则计算（整条调用链开始运转）
+            // 通道启用时触发直连该通道的规则计算
             std::vector<std::string> names;
             for (const auto& [name, rule] : rules_) {
                 if (rule.has_parent_channel(ch)) {
@@ -2151,7 +2179,7 @@ std::optional<int> RuleManager::compute_rule(const std::string& rule_name) {
         std::lock_guard<std::mutex> lock(mutex_);
         result = compute_rule_locked(rule_name, pending_commands, pending_results);
     }
-    // 解锁后统一发送通道命令与结果事件，避免持锁调用外部槽
+    // 解锁后统一发送通道命令与结果事件
     for (const auto& cmd : pending_commands) {
         emit rule_command_ready(cmd);
     }
@@ -2213,18 +2241,13 @@ nlohmann::json RuleManager::load_json_file(const std::string& filename) const {
     return j;
 }
 
-// 构造/析构（private）
-
 RuleManager::RuleManager()
     : QObject(nullptr) {
-    // 监听模块数值变化，触发值模式中引用该数值的规则计算（级联触发）
     connect(&ModuleManager::instance(), &ModuleManager::value_changed,
         this, &RuleManager::on_module_value_changed);
 }
 
 RuleManager::~RuleManager() = default;
-
-// 私有辅助函数实现（private）
 
 std::vector<std::string> RuleManager::plugin_graph_plugins_locked() const {
     std::vector<std::string> plugins;
@@ -2273,7 +2296,7 @@ RuleGraph RuleManager::load_plugin_rule_graph_locked(const std::string& plugin_i
         graph.ensure_default_output(QString::fromStdString(plugin_id));
         return graph;
     }
-    // 没有图文件：按插件已登记的数值生成默认图，保存时才落盘
+    // 没有图文件：按插件已登记的数值生成默认图，保存时落盘
     RuleGraph graph;
     graph.import_from_plugin(QString::fromStdString(plugin_id));
     return graph;
@@ -2343,7 +2366,7 @@ RuleGraph RuleManager::load_rule_graph_by_ref_locked(const std::string& graph_re
 GraphDependency RuleManager::get_graph_dependencies_locked(const RuleGraph& graph,
     int from_node_id) const {
     GraphDependency dependency = graph.dependencies(from_node_id);
-    // 总规则图：插件输出节点代表该插件图的最终输出，把插件图的依赖并入（只展开一层，避免环形引用）
+    // 总规则图：插件输出节点代表该插件图的最终输出，把插件图的依赖并入
     if (graph.plugin_id().isEmpty() && !dependency.plugins.empty()) {
         const std::vector<std::string> plugins = dependency.plugins;
         for (const auto& plugin_id : plugins) {
@@ -2494,7 +2517,6 @@ void RuleManager::evaluate_graphs_locked(std::vector<QJsonObject>& pending_comma
         cmd["mode"] = 2; // 通道节点给出的是绝对强度（设为）
         cmd["value"] = value.value();
         // 目标设备随命令带出：空串 = 跟随默认设备，非空 = 指定设备 MAC
-        // 设备解析与「离线不输出」的判定在 DeviceController（设备名单的唯一持有者）完成
         cmd["device"] = node.target_device;
         pending_commands.push_back(cmd);
         pending_results.emplace_back(node.name.toStdString(), channel, value.value());
@@ -2780,7 +2802,7 @@ std::optional<int> RuleManager::compute_rule_locked(const std::string& rule_name
         return std::nullopt;
     }
 
-    // 缓存计算结果
+    // 级联深度保护（防循环引用导致无限递归）
     last_results_[rule.get_index()] = result.value();
 
     // 级联推送：结果推送给所有引用本规则的规则（其父级包含本规则）
@@ -2810,7 +2832,7 @@ std::optional<int> RuleManager::compute_rule_locked(const std::string& rule_name
         cmd["mode"] = rule.get_mode();
         cmd["value"] = result.value();
         pending_commands.push_back(cmd);
-        // 记录结果事件（首页通道规则卡片刷新用）
+        // 记录结果事件
         pending_results.emplace_back(rule_name, parent.channel, result.value());
     }
     return result.value();
@@ -2852,8 +2874,6 @@ std::optional<int> RuleManager::resolve_placeholder_locked(const Placeholder& pl
     return std::nullopt;
 }
 
-// private slots 实现
-
 void RuleManager::on_module_value_changed(const QString& module_name, const QString& value_id,
     int new_value) {
     // 模块数值变化 → 触发值模式中引用该数值的规则计算
@@ -2890,5 +2910,5 @@ void RuleManager::on_module_value_changed(const QString& module_name, const QStr
     }
 }
 
-// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+// moc -i 的原始输出：元对象定义
 #include "moc_RuleManager.inc"

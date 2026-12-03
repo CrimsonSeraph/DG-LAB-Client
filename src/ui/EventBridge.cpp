@@ -24,12 +24,16 @@ namespace {
 
     constexpr int TRIGGER_LIMIT = 50; // 触发流水展示条数
 
-    // 标准字符串转 QString（QML 直接消费）
+    /// @brief 标准字符串转 QString（QML 直接消费）
+    /// @param text 来源文本
+    /// @return 转换后的字符串
     QString to_qstring(const std::string& text) {
         return QString::fromStdString(text);
     }
 
-    // 比较方式转侧车契约文本（trigger.compare）
+    /// @brief 比较方式转侧车契约文本（trigger.compare）
+    /// @param compare 比较方式
+    /// @return 展示文本
     QString compare_text(EventCompare compare) {
         switch (compare) {
         case EventCompare::INCREASE:
@@ -45,7 +49,9 @@ namespace {
         }
     }
 
-    // 通道配置转映射项
+    /// @brief 通道配置转映射项
+    /// @param config 通道配置
+    /// @return 展示项
     QVariantMap channel_item(const EventChannelConfig& config) {
         QVariantMap item;
         item.insert(QStringLiteral("limit"), config.limit);
@@ -53,7 +59,8 @@ namespace {
         return item;
     }
 
-    // 全局通道配置转映射（A/B 各一份 limit/safety；events[] 模块项与 channels 属性共用这一处取值）
+    /// @brief 全局通道配置转映射（A/B 各一份 limit/safety；events[] 模块项与 channels 属性共用这一处取值）
+    /// @return 以通道名为键的展示项映射
     QVariantMap channel_map() {
         QVariantMap channels;
         channels.insert(QStringLiteral("A"), channel_item(read_channel_config("A")));
@@ -61,7 +68,11 @@ namespace {
         return channels;
     }
 
-    // 子选项映射转展示项（label 由调用方按声明补齐，映射表独有键用键名）
+    /// @brief 子选项映射转展示项（label 由调用方按声明补齐，映射表独有键用键名）
+    /// @param option_id 子选项标识
+    /// @param label 展示标签
+    /// @param output 子选项映射
+    /// @return 展示项
     QVariantMap option_item(const std::string& option_id, const QString& label, const OptionOutput& output) {
         QVariantMap item;
         item.insert(QStringLiteral("id"), to_qstring(option_id));
@@ -76,7 +87,10 @@ namespace {
         return item;
     }
 
-    // 触发数值的上下限与运行期值（数值未注册时各 Known 为 false，界面显示范围未知）
+    /// @brief 触发数值的上下限与运行期值（数值未注册时各 Known 为 false，界面显示范围未知）
+    /// @param item 展示项
+    /// @param module_name 模块标识
+    /// @param value_id 数值标识
     void insert_value_range(QVariantMap& item, const std::string& module_name, const std::string& value_id) {
         const ModuleValue* value = ModuleManager::instance().get_value(module_name, value_id);
         const std::optional<int> min_value = value == nullptr ? std::nullopt : value->get_min();
@@ -133,7 +147,9 @@ namespace {
         return item;
     }
 
-    // 按模块标识取事件声明（无匹配返回空）
+    /// @brief 按模块标识取事件声明（无匹配返回空）
+    /// @param module_name 模块标识
+    /// @return 事件声明列表
     std::vector<EventDefinition> module_events(const std::string& module_name) {
         for (const auto& plugin : ModuleManager::instance().get_plugins()) {
             if (plugin.module_name == module_name) {

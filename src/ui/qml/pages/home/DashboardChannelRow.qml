@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 
 // 通道状态行：通道名 + 状态徽标 + 强度/上限（只读）+ 启停按钮。
-// 启停按钮沿用旧的 channel{A,B}StartButton 名，点击仍由 C++（UiConnector）接管；
 // 强度只读展示，增减与波形选择已不在主页。
 RowLayout {
     id: root
@@ -14,10 +13,8 @@ RowLayout {
     // 通道输出状态（home.channelAState / channelBState）
     property string state: "idle"
 
-    readonly property string statusText: root.state === "running" ? qsTr("运行中")
-        : (root.state === "runningNoOutput" ? qsTr("无输出") : qsTr("未运行"))
-    readonly property int statusLevel: root.state === "running" ? 1
-        : (root.state === "runningNoOutput" ? 3 : 0)
+    readonly property string statusText: root.state === "running" ? qsTr("运行中") : (root.state === "runningNoOutput" ? qsTr("无输出") : qsTr("未运行"))
+    readonly property int statusLevel: root.state === "running" ? 1 : (root.state === "runningNoOutput" ? 3 : 0)
 
     width: parent ? parent.width : implicitWidth
     spacing: Metrics.spacingMd

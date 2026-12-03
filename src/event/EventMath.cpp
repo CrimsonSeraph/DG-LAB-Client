@@ -20,6 +20,11 @@ module Dglab.Event;
 import :EventMath;
 import :EventMapping;
 
+/// @brief 强度值按通道上限与安全值夹取
+/// @param value 原始强度
+/// @param limit 通道上限
+/// @param safety 通道安全值
+/// @return 夹取后的强度
 int clamp_strength(int value, int limit, int safety) {
     const int upper = std::max(0, std::min(limit, safety));
     if (value < 0) {
@@ -92,6 +97,9 @@ double normalize_value(int value, int min_value, int max_value) {
     return ratio;
 }
 
+/// @brief 波形帧的包络百分比
+/// @param frame 波形帧数据
+/// @return 包络百分比
 int wave_envelope_percent(const QString& frame) {
     if (frame.size() < 16) {
         return 0;
@@ -129,7 +137,7 @@ void ChannelOutputState::reset_output() {
 
 EventWaveAction advance_event_wave(EventWaveState& state, const QString& wave_name, int frame_count,
     bool output_ready, const QStringList& prior_frames, const int prior_seconds, const int frames_elapsed) {
-    // 无输出目标：正在播放的事件波形就地中止，不留下「以为在播」的状态
+    // 无输出目标：正在播放的事件波形中止
     if (!output_ready) {
         if (!state.active) {
             return EventWaveAction::NONE;

@@ -70,7 +70,6 @@ private:
     /// @param message 日志内容
     void log_throttled(const std::string& message);
 
-    // 成员变量
     std::unique_ptr<QTimer> timer_;                  ///< 轮询定时器
     std::unique_ptr<QNetworkAccessManager> network_; ///< 遥测请求管理器
     QNetworkReply* reply_ = nullptr;                 ///< 在途请求（由 network_ 持有）

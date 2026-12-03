@@ -31,17 +31,29 @@ function(dgl_add_plugin _target)
 		# 侧车目录相对插件自己的源码目录解析（调用点是 plugins/<插件>/CMakeLists.txt），
 		# 在配置期解析为绝对路径，构建后复制与安装共用
 		foreach(_meta IN LISTS ARG_META_DIR)
-			get_filename_component(_meta_abs "${_meta}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+			get_filename_component(_meta_abs
+				"${_meta}"
+				ABSOLUTE
+				BASE_DIR
+				"${CMAKE_CURRENT_SOURCE_DIR}"
+			)
 			list(APPEND _meta_dirs "${_meta_abs}")
 		endforeach()
 		list(APPEND _meta_commands
-			COMMAND ${CMAKE_COMMAND} -E make_directory
-				"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/${_target}"
+			COMMAND
+			${CMAKE_COMMAND}
+			-E
+			make_directory
+			"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/${_target}"
 		)
 		foreach(_meta IN LISTS _meta_dirs)
 			list(APPEND _meta_commands
-				COMMAND ${CMAKE_COMMAND} -E copy_directory "${_meta}"
-					"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/${_target}"
+				COMMAND
+				${CMAKE_COMMAND}
+				-E
+				copy_directory
+				"${_meta}"
+				"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/${_target}"
 			)
 		endforeach()
 	endif()
@@ -53,8 +65,7 @@ function(dgl_add_plugin _target)
 		COMMAND ${CMAKE_COMMAND} -E make_directory
 			"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins"
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${_target}>"
-			"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins"
-		${_meta_commands}
+			"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins" ${_meta_commands}
 		COMMENT "Copying ${_target} to plugins directory"
 	)
 

@@ -3,8 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // 波形名称冲突对话框：与波形库重名的导入条目按「覆盖 / 重命名 / 跳过」统一处理。
-// 单条冲突可在输入框里改写新名称；多条冲突时输入框禁用，「重命名」按「名称 (2)」序号生成。
-// 交互约定：本文件不写信号处理器，三个动作按钮由 C++（UiConnector）连接。
 AppDialog {
     id: dialog
 
@@ -43,9 +41,7 @@ AppDialog {
         Text {
             objectName: "waveConflictHintText"
             Layout.fillWidth: true
-            text: waveBridge.conflictCount === 1
-                ? qsTr("「覆盖」替换库中同名用户波形（内置官方波形不可覆盖）；「重命名」按上方名称写入；「跳过」不导入该条。")
-                : qsTr("共 %1 条重名，本次选择对整批生效：「重命名」按「名称 (2)」序号依次生成。").arg(waveBridge.conflictCount)
+            text: waveBridge.conflictCount === 1 ? qsTr("「覆盖」替换库中同名用户波形（内置官方波形不可覆盖）；「重命名」按上方名称写入；「跳过」不导入该条。") : qsTr("共 %1 条重名，本次选择对整批生效：「重命名」按「名称 (2)」序号依次生成。").arg(waveBridge.conflictCount)
             color: Theme.textMuted
             font.pixelSize: Typography.fontBody
             wrapMode: Text.WordWrap

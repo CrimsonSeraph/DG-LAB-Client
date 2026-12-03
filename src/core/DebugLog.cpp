@@ -46,8 +46,6 @@ namespace {
     }
 } // namespace
 
-// 单例（public）
-
 DebugLog& DebugLog::instance() {
     static DebugLog instance;
     static std::once_flag flag;

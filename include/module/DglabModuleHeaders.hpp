@@ -4,9 +4,6 @@
 #pragma once
 
 // Dglab.Module 的 GMF 头集合唯一来源，只有 include 段
-// 分区 import 了 Dglab.EventModel，所以带上 event/DglabEventModelHeaders.hpp
-// ModuleValue.h / IPlugin.h / PluginHost.h 仍是普通头，一并带上
-// 约定见 docs/architecture.md 的「模块与分区」
 #include "event/DglabEventModelHeaders.hpp"
 
 #include "module/ModuleValue.h"

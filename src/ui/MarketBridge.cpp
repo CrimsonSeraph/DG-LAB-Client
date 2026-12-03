@@ -34,8 +34,7 @@ namespace {
     // 清单源地址的配置键与缺省值（config 未配置时用这一份）
     const char* const kRegistryUrlKey = "app.market.registry_url";
     const char* const kDefaultRegistryUrl = "https://dglab-registry.crimsonseraph.top/registry.json";
-    // 清单缓存目录：配置目录（main.cpp 里 AppConfig::initialize("./config") 用的同一根）
-    // 下的 market 子目录，相对程序目录解析，不引入新的配置键
+    // 清单缓存目录：配置目录
     const char* const kConfigDirName = "config";
     const char* const kMarketCacheDirName = "market";
     const char* const kManifestCacheName = "registry.json";
@@ -44,7 +43,9 @@ namespace {
     // 清单请求超时（毫秒）
     constexpr int kRequestTimeoutMs = 30000;
 
-    // 是否为绝对 http(s) 地址（与 ModuleBridge::bannerSource 同一套头图判定）
+    /// @brief 是否为绝对 http(s) 地址（与 ModuleBridge::bannerSource 同一套头图判定）
+    /// @param text 待判断文本
+    /// @return 是否为远程地址
     bool is_remote_url(const QString& text) {
         if (text.isEmpty()) {
             return false;
@@ -53,13 +54,19 @@ namespace {
         return url.isValid() && (url.scheme() == QStringLiteral("http") || url.scheme() == QStringLiteral("https"));
     }
 
-    // 读取 JSON 字符串字段（缺失或类型不符返回空串）
+    /// @brief 读取 JSON 字符串字段（缺失或类型不符返回空串）
+    /// @param object 来源对象
+    /// @param key 字段名
+    /// @return 字段值；缺失时为空串
     QString json_string(const QJsonObject& object, const char* key) {
         const QJsonValue value = object.value(QString::fromUtf8(key));
         return value.isString() ? value.toString() : QString();
     }
 
-    // 读取 JSON 字符串数组字段（跳过非字符串与空串）
+    /// @brief 读取 JSON 字符串数组字段（跳过非字符串与空串）
+    /// @param object 来源对象
+    /// @param key 字段名
+    /// @return 字段值列表；缺失时为空列表
     QStringList json_string_list(const QJsonObject& object, const char* key) {
         QStringList list;
         const QJsonValue value = object.value(QString::fromUtf8(key));
@@ -79,7 +86,9 @@ namespace {
         return list;
     }
 
-    // 读取侧车 plugin.json 的指定字段；文件缺失或损坏返回空对象
+    /// @brief 读取侧车 plugin.json 的指定字段；文件缺失或损坏返回空对象
+    /// @param path 元数据文件路径
+    /// @return 解析出的对象；失败时为空对象
     QJsonObject read_sidecar(const QString& path) {
         QFile file(path);
         if (!file.exists() || !file.open(QIODevice::ReadOnly)) {
@@ -94,7 +103,9 @@ namespace {
         return document.object();
     }
 
-    // 把版本串拆成数字段（去掉前导 v，任一段不是数字则返回空列表）
+    /// @brief 把版本串拆成数字段（去掉前导 v，任一段不是数字则返回空列表）
+    /// @param version 版本号文本
+    /// @return 各段数字
     QList<int> version_segments(const QString& version) {
         QString text = version.trimmed();
         if (text.startsWith(QLatin1Char('v')) || text.startsWith(QLatin1Char('V'))) {
@@ -363,7 +374,7 @@ QString MarketBridge::platform_key() const {
 }
 
 void MarketBridge::apply_manifest(const QJsonObject& root) {
-    // 正在安装的项在一次刷新后要保留进度，不能因为清单重排而清零
+    // 正在安装的项在一次刷新后要保留进度，不因清单重排而清零
     double installing_progress = 0.0;
     if (!installing_id_.isEmpty()) {
         for (const MarketItem& item : items_) {
@@ -393,7 +404,7 @@ void MarketBridge::apply_manifest(const QJsonObject& root) {
         }
         item.version = json_string(object, "version").trimmed();
         item.description = json_string(object, "description");
-        // 头图只认绝对 http(s)：与 ModuleBridge::bannerSource 同一套判定，其它写法在这里就判空
+        // 头图只认绝对 http(s)：与 ModuleBridge::bannerSource 同一套判定，其它写法在这里判空
         const QString banner = json_string(object, "banner").trimmed();
         item.banner = is_remote_url(banner) ? banner : QString();
         item.tags = json_string_list(object, "tags");
@@ -463,11 +474,11 @@ bool MarketBridge::load_manifest_cache() {
     }
     const QByteArray payload = file.readAll();
     file.close();
-    // 清单缺 generatedAt 时用缓存文件自身的写入时间，别把启动时间当成清单时间
+    // 清单缺 generatedAt 时用缓存文件自身的写入时间
     const QString fallback = QFileInfo(path).lastModified().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
     QString error;
     if (!apply_manifest_payload(payload, fallback, error)) {
-        // 损坏的缓存直接按无缓存处理，下一次成功刷新会整体覆盖它
+        // 损坏的缓存直接按无缓存处理，下一次成功刷新整体覆盖它
         LOG_MODULE("MarketBridge", "load_manifest_cache", LOG_WARN,
             "插件清单缓存不可用: " << path.toStdString() << "，原因: " << error.toStdString());
         return false;
@@ -507,7 +518,7 @@ bool MarketBridge::store_manifest_cache(const QByteArray& payload) {
             "清单缓存目录不可创建: " << dir.absolutePath().toStdString());
         return false;
     }
-    // QSaveFile 写临时文件再原子改名：读到的缓存不会是半截文件
+    // QSaveFile 写临时文件再原子改名
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
         LOG_MODULE("MarketBridge", "store_manifest_cache", LOG_WARN,
@@ -526,7 +537,7 @@ bool MarketBridge::store_manifest_cache(const QByteArray& payload) {
 }
 
 QString MarketBridge::resolve_cache_dir() {
-    // 配置目录沿用 AppConfig 的初始化约定（./config，相对程序目录），再挂 market 子目录
+    // 配置目录沿用 AppConfig 的初始化约定，再挂 market 子目录
     const QDir config_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/") + QString::fromUtf8(kConfigDirName));
     const QString dir = config_dir.filePath(QString::fromUtf8(kMarketCacheDirName));
     return QDir::cleanPath(dir);
@@ -612,5 +623,5 @@ bool MarketBridge::is_newer(const QString& remote, const QString& local) {
     return false;
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_MarketBridge.inc"

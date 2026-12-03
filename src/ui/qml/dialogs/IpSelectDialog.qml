@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // 选择网卡 IP 对话框：左右两列维护黑/白名单，下方列出过滤后的候选地址，点行即选中。
-// 交互约定：本文件不写任何信号处理器；点击、输入与选中全部由 C++（UiConnector）按 objectName 驱动。
 AppDialog {
     id: dialog
 

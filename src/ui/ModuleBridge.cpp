@@ -27,7 +27,7 @@ import Dglab.Module;
 
 namespace {
 
-    // 周期选项（文本 -> 毫秒），与 QueryPeriod 对应；文本直接用毫秒数值，避免口语量词
+    // 周期选项（文本 -> 毫秒）；文本直接用毫秒数值
     const std::pair<const char*, int> kPeriodOptions[] = {
         {"250 ms", 250},
         {"500 ms", 500},
@@ -35,17 +35,22 @@ namespace {
         {"2000 ms", 2000},
         {"4000 ms", 4000}};
 
-    // 头图缓存的并发下载上限：一屏卡片再多也只排这么多，其余等下一次界面刷新
+    // 头图缓存的并发下载上限
     constexpr int kMaxBannerDownloads = 4;
-    // 头图下载超时（毫秒）：卡片头图不值得等太久
+    // 头图下载超时（毫秒）
     constexpr int kBannerRequestTimeoutMs = 15000;
 
-    // 头图字段是否绝对 http(s) URL：只有这两种 scheme 直接当 Image.source 用
+    /// @brief 头图字段是否绝对 http(s) URL：只有这两种 scheme 直接当 Image.source 用
+    /// @param banner 横幅配置值
+    /// @return 是否为远程地址
     bool is_remote_banner(const QString& banner) {
         return banner.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) || banner.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive);
     }
 
     // 文件名要能直接进 image://modulebanner 的 id：非空、非当前/上级目录、不含分隔符与盘符
+    /// @brief 横幅文件名是否安全
+    /// @param name 文件名
+    /// @return 是否为安全文件名
     bool is_safe_banner_name(const QString& name) {
         if (name.isEmpty() || name == QStringLiteral(".") || name == QStringLiteral("..")) {
             return false;
@@ -54,7 +59,9 @@ namespace {
     }
 
     // 能直接拼进 image:// 的缓存文件名：只收 ASCII 字母数字与 . _ -，其它写法不进缓存
-    // 这样拼出来的 id 不需要再转义，也不会被 URL 解析吃掉字符
+    /// @brief 横幅文件名是否可缓存
+    /// @param name 文件名
+    /// @return 是否可缓存
     bool is_cacheable_banner_name(const QString& name) {
         if (!is_safe_banner_name(name)) {
             return false;
@@ -68,13 +75,18 @@ namespace {
         return true;
     }
 
-    // 远程地址里的文件名（QUrl::fileName 已去掉查询串与末级分隔符）
+    /// @brief 远程地址里的文件名（QUrl::fileName 已去掉查询串与末级分隔符）
+    /// @param banner 横幅地址
+    /// @return 本地文件名
     QString remote_banner_name(const QString& banner) {
         const QString name = QUrl(banner).fileName();
         return is_cacheable_banner_name(name) ? name : QString();
     }
 
-    // 写临时文件再原子改名（QSaveFile 自带暂存与提交），失败时不留半截文件
+    /// @brief 写临时文件再原子改名（QSaveFile 自带暂存与提交），失败时不留半截文件
+    /// @param path 目标文件路径
+    /// @param payload 文件内容
+    /// @return 是否写出成功
     bool write_file_atomically(const QString& path, const QByteArray& payload) {
         const QDir dir = QFileInfo(path).absoluteDir();
         if (!dir.exists() && !QDir().mkpath(dir.absolutePath())) {
@@ -91,7 +103,9 @@ namespace {
         return file.commit();
     }
 
-    // 标签列表转换为 QStringList（QML 直接消费）
+    /// @brief 标签列表转换为 QStringList（QML 直接消费）
+    /// @param values 来源列表
+    /// @return 转换后的列表
     QStringList to_qstring_list(const std::vector<std::string>& values) {
         QStringList list;
         for (const auto& value : values) {
@@ -225,7 +239,7 @@ int ModuleBridge::uniform_period_index() const {
         }
     }
     if (uniform_ms < 0) {
-        // 未注册任何数值时按基准周期回显，避免下拉空置
+        // 未注册任何数值时按基准周期回显
         uniform_ms = manager.get_base_period_ms();
     }
     for (int index = 0; index < static_cast<int>(std::size(kPeriodOptions)); ++index) {
@@ -247,7 +261,7 @@ QString ModuleBridge::selected_display_name() const {
         }
         return QString::fromStdString(plugin.display_name);
     }
-    // 内置模块与未匹配场景回退模块标识，行为与旧版一致
+    // 内置模块与未匹配场景回退模块标识
     return selected_;
 }
 
@@ -338,7 +352,7 @@ QString ModuleBridge::bannerSource(const QString& file_name, const QString& bann
         const QString cached = cached_banner_source(file_name, banner);
         return cached.isEmpty() ? banner : cached;
     }
-    // 纯文件名才走 image://modulebanner/<插件文件名>/<头图文件名>，带路径分隔符或盘符的按无图处理
+    // 纯文件名走 image://modulebanner/<插件文件名>/<头图文件名>，带路径分隔符或盘符的按无图处理
     if (banner.contains(QLatin1Char('/')) || banner.contains(QLatin1Char('\\')) || banner.contains(QLatin1Char(':'))) {
         return QString();
     }
@@ -362,14 +376,14 @@ QString ModuleBridge::banner_cache_path(const QString& file_name, const QString&
 QString ModuleBridge::cached_banner_source(const QString& file_name, const QString& banner) {
     const QString path = banner_cache_path(file_name, banner);
     if (path.isEmpty()) {
-        // 地址取不出可用文件名：保持原逻辑，直接联网显示，不落盘
+        // 地址取不出可用文件名：直接联网显示，不落盘
         return QString();
     }
     const QString source = QStringLiteral("image://modulebanner/") + file_name + QLatin1Char('/') + QFileInfo(path).fileName();
     if (banner_cached_.contains(path)) {
         return source;
     }
-    // 失败过或正在下载的目标不再重复发起，避免卡片重建时反复联网
+    // 失败过或正在下载的目标不再重复发起
     if (banner_pending_.contains(path) || banner_failed_.contains(path)) {
         return QString();
     }
@@ -434,9 +448,8 @@ void ModuleBridge::on_banner_finished() {
     banner_cached_.insert(path);
     LOG_MODULE("ModuleBridge", "on_banner_finished", LOG_INFO,
         "头图已写入缓存: " << path.toStdString() << "，字节数: " << payload.size());
-    // 卡片与详情重新取源：bannerSource 这次会返回 image://modulebanner 的本地缓存
     emit dataChanged();
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_ModuleBridge.inc"

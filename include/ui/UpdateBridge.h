@@ -3,8 +3,7 @@
 
 #pragma once
 
-// UpdateManager 已迁到模块 Dglab.Core：前置声明会遮蔽 import 带来的类定义（use of undefined type），
-// 因此这里改成包含门面头（= GMF 头集合 + import Dglab.Core）
+// UpdateManager 已迁到模块 Dglab.Core：前置声明会遮蔽 import 带来的类定义（use of undefined type）
 #include "UpdateManager.h"
 
 #include <QObject>

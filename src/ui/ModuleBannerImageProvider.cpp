@@ -21,7 +21,9 @@ namespace {
     std::atomic<bool> g_illegal_id_logged{false};   // 非法 id 只记录一次，避免卡片重绘时刷屏
     std::atomic<bool> g_missing_file_logged{false}; // 文件不可读只记录一次
 
-    // 检查 id 分段：非空、非当前目录、非上级目录、不含路径分隔符与盘符
+    /// @brief 检查 id 分段：非空、非当前目录、非上级目录、不含路径分隔符与盘符
+    /// @param component 路径片段
+    /// @return 是否可直接用于路径拼接
     bool is_safe_component(const QString& component) {
         if (component.isEmpty() || component == QStringLiteral(".") || component == QStringLiteral("..")) {
             return false;
@@ -29,7 +31,9 @@ namespace {
         return !component.contains(QLatin1Char('/')) && !component.contains(QLatin1Char('\\')) && !component.contains(QLatin1Char(':'));
     }
 
-    // 单次写出失败原因，重复请求不重复记录
+    /// @brief 单次写出失败原因，重复请求不重复记录
+    /// @param flag 去重标记
+    /// @param message 日志内容
     void log_once(std::atomic<bool>& flag, const std::string& message) {
         if (!flag.exchange(true)) {
             LOG_MODULE("ModuleBannerImageProvider", "requestImage", LOG_DEBUG, message);
@@ -65,7 +69,7 @@ QImage ModuleBannerImageProvider::requestImage(const QString& id, QSize* size, c
     if (size != nullptr) {
         *size = image.size();
     }
-    // 请求尺寸由 QML 给出时先缩再返回，避免原图长期占内存
+    // 请求尺寸由 QML 给出时先缩再返回
     if (requestedSize.isValid() && !requestedSize.isEmpty()) {
         image = image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }

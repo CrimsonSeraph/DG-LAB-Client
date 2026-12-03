@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // UpdateManager 分区的接口单元，只放声明（Q_OBJECT）
-// 元对象由 moc -i 生成 moc_UpdateManager.inc，由实现单元 src/core/UpdateManager.cpp 末尾 include
-// moc 接线见 docs/build.md 的「新增一个带 moc 的分区」
 
 module;
 
@@ -135,9 +133,11 @@ private:
     void execute_script_and_quit(const QString& script_path);
 
     /// @brief 当前安装方式是否支持应用内自更新
+    /// @return 支持自更新返回 true
     bool is_self_updatable() const;
 
     /// @brief 获取不支持自更新时的提示文案（如“请用 apt 更新”）
+    /// @return 提示文案
     QString unsupported_update_hint() const;
 
 signals:

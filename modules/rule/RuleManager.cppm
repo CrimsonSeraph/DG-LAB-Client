@@ -14,15 +14,9 @@ import :Rule;
 // ConfigManager 在 Dglab.Core 里，声明用 std::shared_ptr<ConfigManager> 持有配置管理器
 import Dglab.Core;
 
-// 规则图模型与原分区 :RuleGraph 的声明整体并在这里：与 RuleManager 同属一个分区，
-// 但仍需 export 才能被 import Dglab.Rule 的消费方看到
+// 规则图模型与原分区 :RuleGraph 的声明整体并在这里：与 RuleManager 同属一个分区
 export {
     // 规则图模型（可视化规则编辑器 + 规则数据层）
-    // 节点类型与连线规则见 include/README.md 的「关键协议与约定」
-    // 图分两级：
-    //   - 总规则图（plugin_id 为空）：把一个插件的默认输出当作一个插件输出节点使用；
-    //   - 插件规则图（plugin_id 为插件/模块标识）：恰好一个默认输出节点作为本图出口，
-    //     该节点记录「被哪些图引用」，引用文本通过 rule_graph_ref_display 取得
     enum class GraphNodeType {
         Rule,         ///< 规则节点：输入端口数量 = 表达式中的 {} 个数
         Module,       ///< 模块源节点：来自某个已启用模块的数值
@@ -33,24 +27,37 @@ export {
         DefaultOutput ///< 默认输出节点（只属于插件规则图）：本图唯一出口，单输入
     };
 
+    /// @brief 节点类型转字符串标识
+    /// @param type 节点类型
+    /// @return 字符串标识
     QString graph_node_type_to_string(GraphNodeType type);
+    /// @brief 字符串标识转节点类型
+    /// @param text 字符串标识
+    /// @return 节点类型
     GraphNodeType graph_node_type_from_string(const QString& text);
 
-    // 图标识（引用关系在 JSON 与节点里的存储形式）：
-    //   总规则图 -> "top"；插件规则图 -> "plugin:<插件标识>"
     /// @brief 总规则图的图标识
+    /// @return 总规则图的图标识
     QString rule_graph_top_ref();
+
     /// @brief 插件规则图的图标识
     /// @param plugin_id 插件（模块）标识
+    /// @return 插件规则图的图标识
     QString rule_graph_plugin_ref(const QString& plugin_id);
+
     /// @brief 判断图标识是否为总规则图
     /// @param ref 图标识
+    /// @return 是总规则图返回 true
     bool rule_graph_ref_is_top(const QString& ref);
+
     /// @brief 取出图标识中的插件标识（总规则图返回空字符串）
     /// @param ref 图标识
+    /// @return 插件标识；总规则图返回空字符串
     QString rule_graph_ref_plugin(const QString& ref);
+
     /// @brief 图标识的显示文本（"总规则图" / "<插件标识> 规则图"），用于引用文本与跳转
     /// @param ref 图标识
+    /// @return 显示文本
     QString rule_graph_ref_display(const QString& ref);
 
     /// @brief 通道节点的目标设备解析状态（规则图求值与设备下发共用同一份判定）
@@ -68,6 +75,7 @@ export {
 
     /// @brief 设备 MAC 归一（去首尾空白 + 大写，空字符串保持为空）
     /// @param mac 设备 MAC
+    /// @return 归一化后的 MAC
     QString rule_graph_normalize_device(const QString& mac);
 
     /// @brief 通道节点的唯一入边作用域键（同一设备同一通道只允许一条入边）
@@ -113,12 +121,8 @@ export {
         double x = 0.0;
         double y = 0.0;
         /// @brief 插件（模块）标识
-        /// PluginOutput：该节点代表的插件；DefaultOutput：本图所属插件
         QString plugin_id;
         /// @brief 图标识列表（引用关系，见 rule_graph_*）
-        /// PluginOutput：它引用的插件图，恒为一条 "plugin:<plugin_id>"；
-        /// DefaultOutput：引用本默认输出的图（"top" 或 "plugin:<插件标识>"），可多条，由
-        /// RuleManager::sync_output_references 在保存后重建
         QStringList references;
     };
 
@@ -132,20 +136,32 @@ export {
     class RuleGraph {
     public:
         // 访问
+        /// @brief 全部节点
+        /// @return 节点列表
         const std::vector<GraphNode>& nodes() const { return nodes_; }
+        /// @brief 全部连线
+        /// @return 连线列表
         const std::vector<GraphEdge>& edges() const { return edges_; }
 
         /// @brief 所属插件标识（空字符串表示总规则图）
+        /// @return 插件标识
         const QString& plugin_id() const { return plugin_id_; }
 
         /// @brief 设置所属插件标识
         /// @param plugin_id 插件（模块）标识，总规则图为空
         void set_plugin_id(const QString& plugin_id) { plugin_id_ = plugin_id; }
 
+        /// @brief 按 id 取节点
+        /// @param id 节点 id
+        /// @return 节点指针；不存在时为 nullptr
         GraphNode* find_node(int id);
+        /// @brief 按 id 取节点（只读）
+        /// @param id 节点 id
+        /// @return 节点指针；不存在时为 nullptr
         const GraphNode* find_node(int id) const;
 
         /// @brief 当前默认设备 MAC（通道节点「跟随默认设备」的唯一入边判定用）
+        /// @return 默认设备 MAC；无默认设备时为空字符串
         const QString& default_device() const { return default_device_; }
 
         /// @brief 设置当前默认设备 MAC（归一为大写）
@@ -154,11 +170,17 @@ export {
 
         /// @brief 通道节点的唯一入边作用域键
         /// @param node_id 节点 id（非通道节点返回空）
+        /// @return 作用域键；非通道节点返回空字符串
         QString channel_scope_key(int node_id) const;
 
         /// @brief 节点输入端口数量
+        /// @param id 节点 id
+        /// @return 输入端口数量
         int input_count(int id) const;
         /// @brief 输入端口显示名（占位符内容 / A / B / 输入）
+        /// @param id 节点 id
+        /// @param port 端口序号
+        /// @return 端口显示名
         QString input_label(int id, int port) const;
 
         // 输出节点（数据层不变量：插件图恰好一个默认输出节点，不可手动新增/删除）
@@ -172,9 +194,11 @@ export {
         int ensure_default_output(const QString& plugin_id);
 
         /// @brief 全部插件输出节点 id（总规则图里的插件入口）
+        /// @return 节点 id 列表
         std::vector<int> plugin_output_nodes() const;
 
         /// @brief 默认输出节点的引用列表（被哪些图引用）
+        /// @return 图标识列表
         QStringList output_references() const;
 
         /// @brief 重设默认输出节点的引用列表
@@ -208,58 +232,135 @@ export {
 
         // 编辑
         /// @brief 新增节点（默认输出节点唯一：已存在时返回既有节点 id）
+        /// @param node 节点定义
+        /// @return 节点 id
         int add_node(const GraphNode& node);
+
         /// @brief 删除节点（默认输出节点不可删除）
+        /// @param id 节点 id
+        /// @return 删除成功返回 true
         bool remove_node(int id);
+
+        /// @brief 更新节点位置
+        /// @param id 节点 id
+        /// @param x 横坐标
+        /// @param y 纵坐标
+        /// @return 节点存在返回 true
         bool move_node(int id, double x, double y);
+
         /// @brief 连接两个节点（自动替换目标端口上的既有连线；插件输出节点不接受输入）
+        /// @param from 起点节点 id
+        /// @param to 目标节点 id
+        /// @param port 目标端口序号
+        /// @return 连线 id
         int connect_nodes(int from, int to, int port);
+
+        /// @brief 断开指定连线
+        /// @param edge_id 连线 id
+        /// @return 断开成功返回 true
         bool disconnect_edge(int edge_id);
+        /// @brief 断开目标端口上的连线
+        /// @param to 目标节点 id
+        /// @param port 端口序号
+        /// @return 断开成功返回 true
         bool disconnect_port(int to, int port);
+        /// @brief 判断两个节点间是否已有连线
+        /// @param from 起点节点 id
+        /// @param to 目标节点 id
+        /// @param port 目标端口序号
+        /// @return 存在返回 true
         bool has_edge(int from, int to, int port) const;
+        /// @brief 取目标端口上的连线 id
+        /// @param to 目标节点 id
+        /// @param port 端口序号
+        /// @return 连线 id；无连线返回 -1
         int edge_at_port(int to, int port) const;
+
+        /// @brief 取目标端口的上游节点 id
         /// @param port 目标端口序号（占位符下标，类型为 qsizetype）
+        /// @param to 目标节点 id
+        /// @return 上游节点 id；无连线返回 -1
         int source_at_port(int to, qsizetype port) const;
 
         // 导入 / 写回
         /// @brief 从当前 RuleManager 规则集导入（无侧车文件时使用）
         void import_from_rules();
+
         /// @brief 按插件已登记的数值生成默认插件图（数值源节点 + 默认输出节点）
         /// @param plugin_id 插件（模块）标识
         void import_from_plugin(const QString& plugin_id);
+
         /// @brief 生成规则 JSON（rules 对象）
+        /// @return 规则 JSON
         nlohmann::json to_rules_json() const;
 
+        /// @brief 序列化节点与连线
+        /// @return JSON 对象
         nlohmann::json to_json() const;
+        /// @brief 从 JSON 载入节点与连线
+        /// @param json 图的 JSON 内容
         void from_json(const nlohmann::json& json);
 
         /// @brief 旧版侧车文件路径（保存节点位置与辅助节点，仅用于读入历史文件）
+        /// @param rule_file 规则文件路径
+        /// @return 侧车文件路径
         static QString sidecar_path(const QString& rule_file);
+
         /// @brief 载入规则图：规则文件的 "graph" 字段 -> 旧版侧车文件 -> 从规则集导入
+        /// @param rule_file 规则文件路径
+        /// @return 载入成功返回 true
         bool load(const QString& rule_file);
+
         /// @brief 保存：写回规则文件的 "graph" 字段 + 写回规则文件并重载，随后重建引用列表
+        /// @param rule_file 规则文件路径
+        /// @return 保存成功返回 true
         bool save(const QString& rule_file);
+
 
     private:
         /// @brief 求值单个节点（递归上游，memo 去重）
         std::optional<int> evaluate_node(int node_id, int depth, const ValueResolver& resolve,
             const std::map<QString, int>& plugin_outputs,
             std::map<int, std::optional<int>>& memo) const;
+
         /// @brief 输入端口上的取值（未连线或上游无值返回空）
         std::optional<int> input_value(int node_id, int port, int depth, const ValueResolver& resolve,
             const std::map<QString, int>& plugin_outputs,
             std::map<int, std::optional<int>>& memo) const;
+
         /// @brief 求值纯数值表达式（复用 QJSEngine，与 valuePattern 的口径一致）
         /// @param expression JS 表达式（不含占位符）
         /// @return 结果，求值失败返回空
         static std::optional<int> evaluate_number(const QString& expression);
 
+        /// @brief 依据上游生成展示用公式
+        /// @param node_id 节点 id
+        /// @param depth 递归深度
+        /// @return 公式文本
         QString formula_of(int node_id, int depth) const;
+
+        /// @brief 生成输入端口来源的展示公式
         /// @param port 端口序号（占位符下标，类型为 qsizetype）
+        /// @param node_id 节点 id
+        /// @param depth 递归深度
+        /// @return 公式文本
         QString source_formula(int node_id, qsizetype port, int depth) const;
+
+        /// @brief 输入端口的占位符文本
+        /// @param node_id 节点 id
+        /// @param port 端口序号
+        /// @return 占位符文本
         QString placeholder_text(int node_id, int port) const;
+        /// @brief 判断新增连线是否成环
+        /// @param from 起点节点 id
+        /// @param to 终点节点 id
+        /// @return 成环返回 true
         bool would_create_cycle(int from, int to) const;
+        /// @brief 按规则名取规则序号
+        /// @param rule_name 规则名
+        /// @return 规则序号；不存在返回 -1
         int rule_index_of(const QString& rule_name) const;
+
         /// @brief 默认输出节点唯一性归一（保留首个，丢弃多余的节点与连线）
         void normalize_output_nodes();
 
@@ -279,21 +380,20 @@ export {
 }
 
 // RuleManager - 规则管理器（单例）
-// 负责规则加载、启用判定、周期触发、规则间引用与级联计算
 export class RuleManager : public QObject {
     Q_OBJECT
 
 public:
     // 单例
     /// @brief 获取单例实例
+    /// @return 单例引用
     static RuleManager& instance();
 
-    // 初始化
     /// @brief 初始化规则目录和关键字（从 AppConfig 读取）
     void init();
 
-    // 文件管理
     /// @brief 获取所有可用的规则文件（不含默认的 rules.json）
+    /// @return 文件名列表
     std::vector<std::string> get_available_rule_files() const;
 
     /// @brief 加载指定的规则文件
@@ -301,24 +401,30 @@ public:
     void load_rule_file(const std::string& filename);
 
     /// @brief 创建新的规则文件（不能是 "rules.json"）
+    /// @param filename 文件名
+    /// @param rules_content 规则 JSON
+    /// @return 创建成功返回 true
     bool create_rule_file(const std::string& filename, const nlohmann::json& rules_content);
 
     /// @brief 修改规则文件（保存规则内容到指定文件）
+    /// @param filename 文件名
+    /// @param rules_content 规则 JSON
+    /// @return 写入成功返回 true
     bool modify_rule_file(const std::string& filename, const nlohmann::json& rules_content);
 
     /// @brief 删除规则文件（不能删除 "rules.json"）
+    /// @param filename 文件名
+    /// @return 删除成功返回 true
     bool delete_rule_file(const std::string& filename);
 
     /// @brief 保存当前加载的规则到当前文件
+    /// @return 保存成功返回 true
     bool save_current_rule_file();
 
     /// @brief 获取当前加载的规则文件名
+    /// @return 当前规则文件名
     inline std::string get_current_rule_file() const { return current_file_; }
 
-    // 规则图（总规则图 + 插件级规则图）
-    // 总规则图存放在规则文件的 "graph" 字段（默认 rules.json）；
-    // 每个插件的规则图独立落盘为 config/rules/plugin_<插件标识>.json，内容为
-    // { version, plugin, kind: "pluginRuleGraph", graph, rules }
     /// @brief 插件级规则图文件名
     /// @param plugin_id 插件（模块）标识
     /// @return 文件名（如 "plugin_gsi.json"）
@@ -417,13 +523,16 @@ public:
     bool is_graph_output_enabled(const std::string& graph_ref) const;
 
     /// @brief 当前级联视为启用的规则名（去重排序）
+    /// @return 规则名列表
     std::vector<std::string> get_cascade_enabled_rules() const;
 
     /// @brief 当前级联视为启用的事件（"<插件标识>/<事件 ID>"，去重排序）
+    /// @return 事件标识列表
     std::vector<std::string> get_cascade_enabled_events() const;
 
     // 规则加载（从配置管理器）
     /// @brief 从指定的配置管理器加载规则
+    /// @param config_manager 配置管理器
     void load_rules(std::shared_ptr<ConfigManager> config_manager);
 
     /// @brief 重新加载规则（从当前配置管理器）
@@ -553,7 +662,6 @@ public:
     /// @return 计算结果（可选）
     std::optional<int> trigger_rule(const std::string& rule_name);
 
-    // 模板方法（命令生成）
     /// @brief 根据规则名称和参数生成命令（旧式 {} 占位符传参）
     /// @tparam Args 参数类型（int）
     /// @param rule_name 规则名称
@@ -564,6 +672,8 @@ public:
 
     // 辅助（JSON 文件读写）
     /// @brief 从文件加载 JSON
+    /// @param filename 文件名
+    /// @return 解析后的 JSON
     nlohmann::json load_json_file(const std::string& filename) const;
 
 signals:
@@ -584,11 +694,9 @@ signals:
     void rule_result_changed(const QString& rule_name, const QString& channel, int value);
 
 private:
-    // 构造/析构（单例私有）
     RuleManager();
     ~RuleManager() override;
 
-    // 成员变量
     std::map<int, std::string> index_to_name_;      ///< 规则序号 → 名称（有序）
     std::unordered_map<std::string, Rule> rules_;   ///< 规则映射
     mutable std::mutex mutex_;                      ///< 保护规则映射
@@ -614,28 +722,55 @@ private:
     std::map<std::string, int> plugin_graph_outputs_;        ///< 插件标识 → 插件图默认输出最近求值结果
     std::map<std::string, int> channel_graph_outputs_;       ///< 通道 → 通道节点最近求值结果
 
-    // 私有辅助函数
-    std::vector<std::string> plugin_graph_plugins_locked() const;                  ///< 扫描插件图文件（需已持有锁）
-    nlohmann::json read_rule_graph_json_locked(const std::string& filename) const; ///< 读取规则图 JSON（需已持有锁）
-    RuleGraph load_plugin_rule_graph_locked(const std::string& plugin_id) const;   ///< 载入插件规则图（需已持有锁）
+    /// @brief 扫描插件图文件并列出插件标识（需已持有锁）
+    /// @return 插件标识列表
+    std::vector<std::string> plugin_graph_plugins_locked() const;
+    /// @brief 读取规则图 JSON（需已持有锁）
+    /// @param filename 规则图文件名
+    /// @return 规则图 JSON
+    nlohmann::json read_rule_graph_json_locked(const std::string& filename) const;
+    /// @brief 载入指定插件的规则图（需已持有锁）
+    /// @param plugin_id 插件标识
+    /// @return 规则图
+    RuleGraph load_plugin_rule_graph_locked(const std::string& plugin_id) const;
     bool write_plugin_rule_graph(const std::string& plugin_id, const RuleGraph& graph,
         bool& cascade_dirty);                                                    ///< 写插件图文件并按需重算级联（不重建引用列表）
-    RuleGraph load_top_rule_graph_locked() const;                                ///< 载入总规则图（需已持有锁）
-    RuleGraph load_rule_graph_by_ref_locked(const std::string& graph_ref) const; ///< 按图标识载入规则图（需已持有锁）
+    /// @brief 载入总规则图（需已持有锁）
+    /// @return 规则图
+    RuleGraph load_top_rule_graph_locked() const;
+    /// @brief 按图标识载入规则图（需已持有锁）
+    /// @param graph_ref 图标识
+    /// @return 规则图
+    RuleGraph load_rule_graph_by_ref_locked(const std::string& graph_ref) const;
     GraphDependency get_graph_dependencies_locked(const RuleGraph& graph,
         int from_node_id) const; ///< 依赖集合（需已持有锁）
     void apply_cascade_locked(const std::string& key, const RuleGraph& graph, int from_node_id,
         bool enabled, bool& changed); ///< 更新单个级联来源（需已持有锁）
-    void rebuild_cascade_locked();    ///< 由级联来源重算派生集合（需已持有锁）
-    bool refresh_cascades_locked();   ///< 图变化后按新图重算已启用来源（需已持有锁）
+    /// @brief 由级联来源重算派生集合（需已持有锁）
+    void rebuild_cascade_locked();
+    /// @brief 图变化后按新图重算已启用来源（需已持有锁）
+    /// @return 有变化返回 true
+    bool refresh_cascades_locked();
     void evaluate_graphs_locked(std::vector<QJsonObject>& pending_commands,
         std::vector<ResultEvent>& pending_results);                                        ///< 多图求值（需已持有锁）
-    void scan_directory();                                                                 ///< 扫描目录获取可用文件
-    std::string get_full_path(const std::string& filename) const;                          ///< 获取完整路径
-    bool save_json_file(const std::string& filename, const nlohmann::json& content) const; ///< 保存 JSON 文件
-    void parse_config(const nlohmann::json& config);                                       ///< 解析规则配置
-    void rebuild_indexes();                                                                ///< 重建序号映射与引用索引
-    void deduplicate_channel_parents();                                                    ///< 通道父级唯一性去重（加载时）
+    /// @brief 扫描目录获取可用规则文件
+    void scan_directory();
+    /// @brief 取文件的完整路径
+    /// @param filename 文件名
+    /// @return 完整路径
+    std::string get_full_path(const std::string& filename) const;
+    /// @brief 保存 JSON 文件
+    /// @param filename 文件名
+    /// @param content JSON 内容
+    /// @return 保存成功返回 true
+    bool save_json_file(const std::string& filename, const nlohmann::json& content) const;
+    /// @brief 解析规则配置
+    /// @param config 规则配置 JSON
+    void parse_config(const nlohmann::json& config);
+    /// @brief 重建序号映射与引用索引
+    void rebuild_indexes();
+    /// @brief 通道父级唯一性去重（加载时）
+    void deduplicate_channel_parents();
     void deduplicate_channel_parents_keep(const std::string& keep_name,
         const std::string& channel); ///< 通道父级唯一性去重（手动设置时保留指定规则）
     bool is_rule_effectively_enabled_locked(const std::string& rule_name,
@@ -657,12 +792,6 @@ private slots:
 };
 
 // 模板成员实现：模板必须在接口单元里可见
-// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
-// SPDX-License-Identifier: GPL-3.0-only
-
-
-// 模板方法实现
-
 export template<typename... Args>
 inline QJsonObject RuleManager::evaluate_command(const std::string& rule_name, Args... args) {
     std::lock_guard<std::mutex> lock(mutex_);

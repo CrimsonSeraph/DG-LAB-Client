@@ -2,9 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// 迷你窗：无边框置顶小窗。内容自下而上依次为标题条、A/B 强度块（大数字、上限、占比、状态、
-// 强度增减与通道启停）、透明度与大小档位、近 5 条触发流水、A/B 滚动波形。
-// 交互约定：按钮与滑杆全部由 C++（UiConnector）按 objectName 连接，QML 不写信号处理器；
+// 迷你窗：无边框置顶小窗。内容自下而上依次为标题条、A/B 强度块
 // 标题条拖动是登记在案的指针手势例外；波形滚动由 C++ 的 100 ms 计时器推进，QML 不开计时器。
 Window {
     id: root
@@ -23,8 +21,7 @@ Window {
     title: qsTr("迷你窗")
 
     // 三档宽度（逻辑像素）：小 280 / 中 340 / 大 420
-    readonly property int tierWidth: home.miniWindowSize === "small" ? 280
-        : (home.miniWindowSize === "large" ? 420 : 340)
+    readonly property int tierWidth: home.miniWindowSize === "small" ? 280 : (home.miniWindowSize === "large" ? 420 : 340)
     // 内容高度上限：窗口再高就不再跟着内容长
     readonly property int maxContentHeight: 640
     readonly property int triggerLimit: 5
@@ -76,9 +73,7 @@ Window {
         required property int limit
         required property bool running
 
-        readonly property int percent: block.limit > 0
-            ? Math.min(100, Math.round(block.strength * 100 / block.limit))
-            : 0
+        readonly property int percent: block.limit > 0 ? Math.min(100, Math.round(block.strength * 100 / block.limit)) : 0
 
         spacing: Metrics.spacingXs
 
@@ -134,8 +129,7 @@ Window {
             }
         }
 
-        // 强度增减与通道启停：objectName 里同时带 Strength<通道>{Increase,Decrease}、
-        // Channel<通道>ToggleButton，既有解析逻辑据此判定通道与增减方向
+        // 强度增减与通道启停
         RowLayout {
             Layout.fillWidth: true
             spacing: Metrics.spacingSm
@@ -197,23 +191,21 @@ Window {
                     anchors.fill: parent
                     enabled: !home.miniWindowLocked
 
-                    // 按下时的指针屏幕坐标与窗口坐标。位移必须按屏幕坐标算：窗口内的相对坐标
-                    // 会随窗口移动一起变化，拿它当基准会让窗口反过来追自己，表现为跟不上与来回抖动
+                    // 按下时的指针屏幕坐标与窗口坐标。位移按屏幕坐标算
                     property point pressCursor: Qt.point(0, 0)
                     property point pressWindow: Qt.point(0, 0)
 
-                    onPressed: (mouse) => {
+                    onPressed: mouse => {
                         if (mouse.button !== Qt.LeftButton) {
                             return;
                         }
-                        // 优先交给系统窗口管理器拖动：位移由系统计算，窗口与指针一比一跟手；
-                        // 系统不支持时下面按屏幕坐标的兜底逻辑仍然生效，两条路径算的是同一个落点
+                        // 优先交给系统窗口管理器拖动
                         root.startSystemMove();
                         const scene = dragArea.mapToItem(null, mouse.x, mouse.y);
                         dragArea.pressCursor = Qt.point(root.x + scene.x, root.y + scene.y);
                         dragArea.pressWindow = Qt.point(root.x, root.y);
                     }
-                    onPositionChanged: (mouse) => {
+                    onPositionChanged: mouse => {
                         if (!mouse.pressed) {
                             return;
                         }
@@ -354,8 +346,7 @@ Window {
 
                     objectName: "miniWindowTriggerList"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(triggerList.contentHeight,
-                        root.triggerLimit * root.triggerRowHeight)
+                    Layout.preferredHeight: Math.min(triggerList.contentHeight, root.triggerLimit * root.triggerRowHeight)
                     visible: root.triggerEntries.length > 0
                     clip: true
                     model: root.triggerEntries

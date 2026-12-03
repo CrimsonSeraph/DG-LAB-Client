@@ -134,7 +134,7 @@ int Rule::compute_value(const std::vector<int>& params) const {
 std::optional<int> Rule::compute_value(const std::vector<std::optional<int>>& values) const {
     // 空值模式：调用计算时忽略该项
     if (is_value_pattern_empty()) {
-        // 数值变化即触发计算，同一规则只上报一次，避免刷屏
+        // 数值变化即触发计算，同一规则只上报一次
         if (DebugLogUtil::should_log_once("rule-empty-pattern:" + name_)) {
             LOG_MODULE("Rule", "compute_value", LOG_WARN, "规则 " << name_ << " 值模式为空，忽略计算");
         }
@@ -270,7 +270,7 @@ std::string Rule::evaluate_value_pattern(const std::vector<std::optional<int>>& 
         return "";
     }
     std::string result = value_pattern_;
-    // 从后往前替换，避免位置偏移
+    // 从后往前替换
     for (size_t i = placeholder_count_; i > 0; --i) {
         const Placeholder& ph = placeholders_[i - 1];
         if (!values[i - 1].has_value()) {
@@ -287,7 +287,7 @@ int Rule::evaluate_expression(const std::string& expr) const {
     std::string error;
     int raw_value = evaluate_rule_expression(expr, evaluated, error);
     if (!evaluated) {
-        // 表达式按次求值，同一表达式的错误只上报一次，避免刷屏
+        // 表达式按次求值，同一表达式的错误只上报一次
         if (DebugLogUtil::should_log_once("rule-expression-error:" + expr)) {
             LOG_MODULE("Rule", "evaluate_expression", LOG_ERROR,
                 "表达式求值失败: " << expr << ", 错误: " << error);

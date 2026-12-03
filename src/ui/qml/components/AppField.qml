@@ -1,7 +1,6 @@
 import QtQuick
 
 // 表单行：标签在上、控件在下，间距走 Metrics，hint 为控件下方的补充说明。
-// 用法：AppField { label: "地址"; hint: "局域网 IP"; AppTextField { } }
 
 Column {
     id: root

@@ -4,15 +4,12 @@ import QtQuick.Layouts
 
 // 波形设置页：目标通道、A/B 波形预览、波形库入口、按分类展开的标签与可折叠的波形列表。
 // 内容随窗口高度滚动（外层 ScrollView 撑满窗口），页内分组只用「小标题 + 留白」。
-// 交互约定：本文件只有两处指针手势处理器（分类标题双击改名、拖动手柄调序，
-// 登记在 src/ui/README.md「信号处理器例外」），其余交互控件由 C++（UiConnector）按 objectName 连接。
 Item {
     id: page
 
     objectName: "wavePage"
 
-    // 展开集合与拖动 / 改名状态都是纯视图状态：只在本文件里维护，
-    // 点击展开由 C++ 按 objectName 翻转集合中的一项，拖动与改名由本文件的函数改写。
+    // 展开集合与拖动 / 改名状态都是纯视图状态：只在本文件里维护
     property var expandedCategories: []
     property var expandedWaves: []
     property string renamingCategory: ""
@@ -256,7 +253,7 @@ Item {
                         }
                     }
 
-                    // A 与 B 平级：两列权重相同（preferredWidth 0 + fillWidth），
+                    // A 与 B 平级：两列权重相同（preferredWidth 0 + fillWidth）
                     // 文本宽度与预览框隐含宽度都不参与列宽分配，只由布局权重等分。
                     RowLayout {
                         width: parent.width
@@ -634,8 +631,7 @@ Item {
                                     anchors.margins: Metrics.spacingMd
                                     spacing: Metrics.spacingXs
 
-                                    // 名称与标签同一行：名称占满剩余宽度并省略号截断，
-                                    // 标签条最多占行宽的 40%，超出部分裁剪后可用滚轮 / 拖动横向查看
+                                    // 名称与标签同一行：名称占满剩余宽度并省略号截断
                                     RowLayout {
                                         id: waveEntryRow
 

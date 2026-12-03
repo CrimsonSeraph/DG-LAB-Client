@@ -4,8 +4,6 @@ import QtQuick
 import QtQuick.Controls
 
 // 主题化下拉框：内容区 / 指示器 / 弹层 / 委托全部取自 Theme 令牌。
-// 交互约定：QML 不写信号处理器，选项切换由 C++（UiConnector）按 objectName 连接。
-// 状态：enabled / hovered / activeFocus / visualFocus 的底色与描边宽度统一从令牌取。
 ComboBox {
     id: control
 

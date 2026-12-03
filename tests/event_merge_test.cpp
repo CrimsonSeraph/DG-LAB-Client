@@ -13,13 +13,21 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @brief 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int(const char* case_name, long long expected, long long actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -29,7 +37,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -39,13 +51,18 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 打印一条通道合并记录（与 DeviceController 的 DEBUG 日志同格式）
+    /// @brief 打印一条通道合并记录（与 DeviceController 的 DEBUG 日志同格式）
+    /// @param channel 通道
+    /// @param event_value 事件侧取值
+    /// @param rule_value 规则侧取值
+    /// @param final_value 合并后的取值
+    /// @param dispatched 实际下发次数
     void print_merge(const char* channel, int event_value, int rule_value, int final_value, int dispatched) {
         std::printf("[DEBUG] DeviceController::update_channel_output 通道%s 事件 %d / 规则 %d → 最终 %d（下发 %d 次）\n",
             channel, event_value, rule_value, final_value, dispatched);
     }
 
-    // 事件输出大于规则命令时取事件值
+    /// @brief 事件输出大于规则命令时取事件值
     void test_event_over_rule() {
         const char* name = "merge/event_over_rule";
         ChannelOutputState state;
@@ -58,7 +75,7 @@ namespace {
         print_merge("A", state.event_value, state.rule_value, value, 1);
     }
 
-    // 规则命令大于事件输出时取规则值
+    /// @brief 规则命令大于事件输出时取规则值
     void test_rule_over_event() {
         const char* name = "merge/rule_over_event";
         ChannelOutputState state;
@@ -71,7 +88,7 @@ namespace {
         print_merge("B", state.event_value, state.rule_value, value, 1);
     }
 
-    // 规则与事件都超上限时按通道上限钳制
+    /// @brief 规则与事件都超上限时按通道上限钳制
     void test_clamp_to_limit() {
         const char* name = "merge/clamp_to_limit";
         ChannelOutputState state;
@@ -91,7 +108,7 @@ namespace {
         CHECK_INT(name, 0, state.final_value(0));
     }
 
-    // 相同最终值不重复下发
+    /// @brief 相同最终值不重复下发
     void test_no_duplicate_output() {
         const char* name = "merge/no_duplicate_output";
         ChannelOutputState state;
@@ -125,6 +142,8 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @return 成功时返回 0
 int main() {
     test_event_over_rule();
     test_rule_over_event();

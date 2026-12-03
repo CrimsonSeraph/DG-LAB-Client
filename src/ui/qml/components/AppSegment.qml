@@ -13,9 +13,7 @@ Item {
 
     readonly property int count: root.model ? root.model.length : 0
     readonly property real segmentInset: Metrics.spacing2xs
-    readonly property real segmentWidth: root.count > 0
-        ? (root.width - root.segmentInset * 2 - Metrics.spacingXs * (root.count - 1)) / root.count
-        : 0
+    readonly property real segmentWidth: root.count > 0 ? (root.width - root.segmentInset * 2 - Metrics.spacingXs * (root.count - 1)) / root.count : 0
 
     signal selected(int index)
 

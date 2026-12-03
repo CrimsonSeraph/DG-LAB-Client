@@ -3,7 +3,6 @@ import QtQuick.Shapes
 
 // 波形预览：强度曲线（主色）与频率曲线（副色）。
 // 常态视觉固定；仅在禁用（enabled=false）或获得焦点时改变外框描边与透明度。
-// 使用 Shape/PathPolyline（保留模式），不写任何信号处理器。
 Item {
     id: root
 

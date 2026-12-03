@@ -2,11 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// 配置页：连接（中转表单 + 扫码配对）与主题，以及规则编辑器入口；蓝牙直连已移到设备管理页。
-// 波形内容在波形设置页，日志内容在日志页，本页不再承载。
-// 卡片语言与首页一致：层级只在卡片这一层，卡片内分组一律「小标题 + 留白」，
-// 不画内层描边、不填内层底色，分组间距由 ComponentStyle.groupSpacing 承担。
-// 交互约定：本文件不写任何信号处理器；交互控件由 C++（UiConnector）按 objectName 连接。
+// 配置页：连接（中转表单 + 扫码配对）与主题，以及规则编辑器入口
+// 卡片语言与首页一致：层级只在卡片这一层，卡片内分组一律「小标题 + 留白」
 Item {
     id: page
 
@@ -29,8 +26,7 @@ Item {
             PageHeader {
                 Layout.fillWidth: true
                 title: qsTr("配置")
-                subtitle: device.pairingStage === 2 ? qsTr("已配对")
-                    : (device.pairingStage === 1 ? qsTr("等待 APP 扫码配对") : qsTr("未启动"))
+                subtitle: device.pairingStage === 2 ? qsTr("已配对") : (device.pairingStage === 1 ? qsTr("等待 APP 扫码配对") : qsTr("未启动"))
 
                 AppButton {
                     objectName: "configRuleEditorButton"
@@ -140,10 +136,8 @@ Item {
                             // 状态行：按配对阶段显示
                             Text {
                                 Layout.fillWidth: true
-                                text: device.pairingStage === 2 ? qsTr("已配对")
-                                    : (device.pairingStage === 1 ? qsTr("等待 APP 扫码配对") : qsTr("未启动"))
-                                color: device.pairingStage === 2 ? Theme.success
-                                    : (device.pairingStage === 1 ? Theme.warning : Theme.textMuted)
+                                text: device.pairingStage === 2 ? qsTr("已配对") : (device.pairingStage === 1 ? qsTr("等待 APP 扫码配对") : qsTr("未启动"))
+                                color: device.pairingStage === 2 ? Theme.success : (device.pairingStage === 1 ? Theme.warning : Theme.textMuted)
                                 font.pixelSize: Typography.fontBody
                                 elide: Text.ElideRight
                             }
@@ -206,8 +200,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 visible: device.connected
-                                text: device.v3Paired ? qsTr("APP 已配对")
-                                    : (device.v4Attached ? qsTr("V4 已接入，等待设备上报") : qsTr("等待 APP 扫码配对"))
+                                text: device.v3Paired ? qsTr("APP 已配对") : (device.v4Attached ? qsTr("V4 已接入，等待设备上报") : qsTr("等待 APP 扫码配对"))
                                 color: (device.v3Paired || device.v4Attached) ? Theme.accent : Theme.textMuted
                                 font.pixelSize: Typography.fontBody
                                 wrapMode: Text.WordWrap
@@ -233,7 +226,7 @@ Item {
                         font.bold: true
                     }
 
-                    // 主色：色块（描边取文字令牌，对卡片底色恒 ≥4.5:1，任意填充色都能看出边界）+ 标签，hex 作为次级文本
+                    // 主色：色块（描边取文字令牌，对卡片底色恒 ≥4.5:1，任意填充色都能看出边界）+ 标签
                     Rectangle {
                         Layout.preferredWidth: ComponentStyle.swatchMinWidth
                         Layout.preferredHeight: ComponentStyle.swatchHeight

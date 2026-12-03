@@ -13,7 +13,7 @@ export module Dglab.Event:EventMath;
 import :EventMapping;
 
 export {
-    // 事件引擎的纯函数：强度钳制、合并规则、数值归一、波形包络、通道输出合并与事件波形下发状态
+    // 事件引擎的纯函数：强度钳制、合并规则、数值归一、波形包络
 
     /// @brief 强度钳制
     /// @param value 原始强度

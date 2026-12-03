@@ -29,13 +29,21 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @brief 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int(const char* case_name, long long expected, long long actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -45,7 +53,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -55,7 +67,10 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 构造引用数值的事件声明（任意变化即触发）
+    /// @brief 构造引用数值的事件声明（任意变化即触发）
+    /// @param id 事件标识
+    /// @param value_id 触发数值标识
+    /// @return 事件声明
     EventDefinition make_definition(const std::string& id, const std::string& value_id) {
         EventDefinition definition;
         definition.id = id;
@@ -65,7 +80,10 @@ namespace {
         return definition;
     }
 
-    // 构造单一子选项的映射：SET + 百分比输出到指定通道
+    /// @brief 构造单一子选项的映射：SET + 百分比输出到指定通道
+    /// @param channel 通道
+    /// @param percent 强度百分比
+    /// @return 事件配置
     EventConfig make_config(const std::string& channel, int percent) {
         EventConfig config;
         config.enabled = true;
@@ -84,6 +102,10 @@ namespace {
 #define CHECK_INT(case_name, expected, actual) check_int((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_TRUE(case_name, expr) check_true((case_name), (expr), #expr, __LINE__)
 
+/// @brief 测试程序入口
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 

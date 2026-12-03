@@ -5,7 +5,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // 触发事件：事件芯片 + 选中事件的映射表单（事件级 + 子选项级）。
-// 所有写入都走 eventBridge，回显一律读桥接刷新后的数据。
 Item {
     id: root
 
@@ -14,10 +13,8 @@ Item {
 
     readonly property var eventList: (root.item !== null && root.item.events !== undefined) ? root.item.events : []
     readonly property var currentEvent: root.findEvent(root.selectedEventId)
-    readonly property var optionList: (root.currentEvent !== null && root.currentEvent.options !== undefined)
-        ? root.currentEvent.options
-        : []
-    // 触发数值的输出上下限与运行期当前值，全部来自桥接的只读字段；
+    readonly property var optionList: (root.currentEvent !== null && root.currentEvent.options !== undefined) ? root.currentEvent.options : []
+    // 触发数值的输出上下限与运行期当前值，全部来自桥接的只读字段
     // 数值未注册或未配置上下限时不给 0，直接显示范围未知
     readonly property string outputRangeText: {
         const event = root.currentEvent;
@@ -32,10 +29,7 @@ Item {
         }
         const current = event.valueCurrentKnown === true ? String(Number(event.valueCurrent)) : qsTr("暂无");
         if (minKnown && maxKnown) {
-            return qsTr("输出范围 %1 ~ %2，当前 %3")
-                .arg(Number(event.valueMin))
-                .arg(Number(event.valueMax))
-                .arg(current);
+            return qsTr("输出范围 %1 ~ %2，当前 %3").arg(Number(event.valueMin)).arg(Number(event.valueMax)).arg(current);
         }
         if (maxKnown) {
             return qsTr("输出范围 ≤ %1，当前 %2").arg(Number(event.valueMax)).arg(current);
@@ -52,9 +46,7 @@ Item {
         return names;
     }
     readonly property var waveModel: [qsTr("默认（按当前设备）")].concat(root.waveNames)
-    readonly property string currentWaveName: root.currentEvent === null
-        ? ""
-        : String(root.currentEvent.wave)
+    readonly property string currentWaveName: root.currentEvent === null ? "" : String(root.currentEvent.wave)
     // 预览点由 C++ 按 V3 帧解析；这里读 root.waveNames，让波形库内容变化时一并重算
     readonly property var wavePreviewPoints: {
         const name = root.currentWaveName;
@@ -63,8 +55,7 @@ Item {
         }
         return waveBridge.wavePoints(name);
     }
-    // AppSparkline 只吃数值序列：取每个 25ms 子单元的强度（0~100），
-    // 子单元在时间轴上等距（t 每次 +25），因此按下标绘制即为时间顺序
+    // AppSparkline 只吃数值序列：取每个 25ms 子单元的强度（0~100）
     readonly property var previewStrengths: {
         const points = root.wavePreviewPoints;
         const values = [];
@@ -74,9 +65,7 @@ Item {
         return values;
     }
     readonly property int previewFrameCount: Math.round(root.wavePreviewPoints.length / 4)
-    readonly property string previewEmptyText: root.currentWaveName.length === 0
-        ? qsTr("默认波形：该事件不附加波形，因此没有可预览的曲线")
-        : qsTr("波形《%1》没有可预览的帧，可能缺少 V3 帧或已不在波形库中").arg(root.currentWaveName)
+    readonly property string previewEmptyText: root.currentWaveName.length === 0 ? qsTr("默认波形：该事件不附加波形，因此没有可预览的曲线") : qsTr("波形《%1》没有可预览的帧，可能缺少 V3 帧或已不在波形库中").arg(root.currentWaveName)
     // 输出数据类型：strength 直接给强度值，percent 把强度值按数值上下限映射到 0-100，wave 让绑定波形参与叠加
     readonly property var dataTypeValues: ["strength", "percent", "wave"]
     readonly property var dataTypeModel: [qsTr("强度"), qsTr("百分比"), qsTr("波形")]
@@ -109,11 +98,7 @@ Item {
         if (event === null || root.item === null) {
             return;
         }
-        eventBridge.setEventConfig(root.item.module, event.id,
-            wave === undefined ? String(event.wave) : wave,
-            String(event.merge), Number(event.weight),
-            frames === undefined ? Number(event.frames) : frames,
-            dataType === undefined ? String(event.dataType) : dataType);
+        eventBridge.setEventConfig(root.item.module, event.id, wave === undefined ? String(event.wave) : wave, String(event.merge), Number(event.weight), frames === undefined ? Number(event.frames) : frames, dataType === undefined ? String(event.dataType) : dataType);
     }
 
     // 子选项只有数值模式可改：通道由规则决定，强度数值由事件决定
@@ -122,16 +107,11 @@ Item {
         if (event === null || root.item === null) {
             return;
         }
-        eventBridge.setOptionOutput(root.item.module, event.id, option.id,
-            String(option.channel), String(option.operation),
-            mode === undefined ? String(option.mode) : mode,
-            Number(option.value), Number(option.percent), Number(option.step));
+        eventBridge.setOptionOutput(root.item.module, event.id, option.id, String(option.channel), String(option.operation), mode === undefined ? String(option.mode) : mode, Number(option.value), Number(option.percent), Number(option.step));
     }
 
     function optionValueText(option) {
-        return String(option.mode) === "percent"
-            ? qsTr("%1 / 100").arg(Number(option.percent))
-            : String(Number(option.value));
+        return String(option.mode) === "percent" ? qsTr("%1 / 100").arg(Number(option.percent)) : String(Number(option.value));
     }
 
     ColumnLayout {
@@ -192,9 +172,7 @@ Item {
                     }
 
                     Text {
-                        text: root.currentEvent === null ? "" : qsTr("触发：%1 · 阈值 %2")
-                            .arg(String(root.currentEvent.trigger.value))
-                            .arg(Number(root.currentEvent.trigger.amount))
+                        text: root.currentEvent === null ? "" : qsTr("触发：%1 · 阈值 %2").arg(String(root.currentEvent.trigger.value)).arg(Number(root.currentEvent.trigger.amount))
                         color: Theme.textMuted
                         font.pixelSize: Typography.fontBody
                         elide: Text.ElideRight
@@ -230,8 +208,7 @@ Item {
                                 restoreMode: Binding.RestoreNone
                             }
                             onActivated: function (index) {
-                                root.writeEvent(index === 0 ? "" : root.waveNames[index - 1],
-                                    undefined, undefined);
+                                root.writeEvent(index === 0 ? "" : root.waveNames[index - 1], undefined, undefined);
                             }
                         }
                     }
@@ -249,9 +226,7 @@ Item {
                             from: 1
                             to: 60
                             Binding on value {
-                                value: root.currentEvent === null
-                                    ? 1
-                                    : Math.max(1, Math.round(Number(root.currentEvent.frames) / 10))
+                                value: root.currentEvent === null ? 1 : Math.max(1, Math.round(Number(root.currentEvent.frames) / 10))
                                 when: !framesSpin.activeFocus
                                 restoreMode: Binding.RestoreNone
                             }
@@ -364,9 +339,7 @@ Item {
                 AppField {
                     width: parent.width
                     label: qsTr("强度预览")
-                    hint: root.currentWaveName.length === 0
-                        ? qsTr("该事件不附加波形，按当前设备播放")
-                        : qsTr("%1 · %2 帧").arg(root.currentWaveName).arg(root.previewFrameCount)
+                    hint: root.currentWaveName.length === 0 ? qsTr("该事件不附加波形，按当前设备播放") : qsTr("%1 · %2 帧").arg(root.currentWaveName).arg(root.previewFrameCount)
 
                     Column {
                         width: parent.width

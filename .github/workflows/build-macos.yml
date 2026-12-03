@@ -1,4 +1,4 @@
-# DG-LAB-Client · macOS 桌面构建（通用二进制 arm64 + x86_64）
+# DG-LAB-Client · macOS 桌面构建（arm64）
 # 可选 secrets（缺失不报错，仅跳过签名/公证并输出 warning）：
 #   APPLE_CERT_P12_BASE64  —— Developer ID Application 证书（.p12）base64
 #   APPLE_CERT_PASSWORD    —— 上述 .p12 的口令
@@ -9,7 +9,7 @@
 #
 # 约定：
 #   1) install-qt-action 显式 modules
-#   2) 通过 CMAKE_OSX_ARCHITECTURES="arm64;x86_64" 一次构建通用二进制
+#   2) 单一架构 arm64：clang 的 -fmodule-output 不支持多 arch，无法构建通用二进制
 #   3) 签名顺序：编译 → macdeployqt → 签名 → dmg/zip → 公证 → stapler
 #   4) 产物精简：只产出 dmg 与 zip（不再产出 without-Python / CPack 重复格式），
 #      以降低 upload-artifact 的内存峰值并缩短上传时间
@@ -68,7 +68,7 @@ env:
 
 jobs:
   build:
-    name: macOS universal
+    name: macOS arm64
     runs-on: macos-latest
     timeout-minutes: 120
     steps:
@@ -124,14 +124,12 @@ jobs:
           test -f "$QT_ROOT_DIR/lib/cmake/Qt6Bluetooth/Qt6BluetoothConfig.cmake" \
             || { echo "::error title=缺少 qtconnectivity::Qt6BluetoothConfig.cmake 不存在，检查 install-qt-action 的 modules 配置"; exit 1; }
 
-      # C++20 模块的 GMF 头集合约定检查（规则见 docs/build.md）；构建时也会作为 dglab_modules 的依赖自动执行
+      # C++20 模块的 GMF 头集合约定检查（规则见 docs/architecture.md）；构建时也会作为 dglab_modules 的依赖自动执行
       - name: Check module GMF headers
         run: python3 scripts/check_module_gmf.py
-      # 模块依赖图的环检查（Ninja 生成器会对环直接失败，VS 生成器不报）：修环前此步预期为红，
-      # 已知条目与清零判据见 docs/architecture.md 的分类台账（阶段 12 条目）。
+      # 模块依赖图的环检查（Ninja 生成器会对环直接失败，VS 生成器不报）
       - name: Check module import cycles
         run: python3 scripts/check_module_cycles.py
-
 
       - name: 安装 LLVM Clang
         shell: bash
@@ -151,7 +149,7 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_PREFIX_PATH="$QTDIR" \
-            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_ARCHITECTURES="arm64" \
             -DCMAKE_MACOSX_BUNDLE=ON \
             -DPython_ROOT_DIR="${{ env.pythonLocation }}" \
             -DPYTHON_PACKAGES_DIR="${{ github.workspace }}/_packages" \
@@ -301,7 +299,7 @@ jobs:
           mkdir -p package
 
           hdiutil create -volname "DG-LAB-Client" -srcfolder "$APP_REL" \
-            -ov -format UDZO "package/DG-LAB-Client-${VERSION}-macos-universal.dmg"
+            -ov -format UDZO "package/DG-LAB-Client-${VERSION}-macos-arm64.dmg"
           ditto -c -k --sequesterRsrc --keepParent "$APP_REL" "$RUNNER_TEMP/notarize.zip"
           ls -lh package "$RUNNER_TEMP/notarize.zip"
 
@@ -347,18 +345,18 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$DG_LAB_VERSION"
-          rm -f "package/DG-LAB-Client-${VERSION}-macos-universal.zip"
+          rm -f "package/DG-LAB-Client-${VERSION}-macos-arm64.zip"
           ditto -c -k --sequesterRsrc --keepParent "$APP_REL" \
-            "package/DG-LAB-Client-${VERSION}-macos-universal.zip"
+            "package/DG-LAB-Client-${VERSION}-macos-arm64.zip"
           ls -lh package
 
       - name: 打包后包内容检查
         shell: bash
         run: |
           set -euo pipefail
-          ZIP=$(ls package/DG-LAB-Client-*-macos-universal.zip 2>/dev/null | head -n 1 || true)
+          ZIP=$(ls package/DG-LAB-Client-*-macos-arm64.zip 2>/dev/null | head -n 1 || true)
           if [ -z "$ZIP" ]; then
-            echo "::error title=未找到 zip::package 下没有 macos-universal.zip"
+            echo "::error title=未找到 zip::package 下没有 macos-arm64.zip"
             exit 1
           fi
           echo "检查 $ZIP"
@@ -375,15 +373,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SUMS="$RUNNER_TEMP/SHA256SUMS-macos-universal.txt"
+          SUMS="$RUNNER_TEMP/SHA256SUMS-macos-arm64.txt"
           ( cd package && shasum -a 256 $(find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -exec basename {} \; | sort) ) > "$SUMS"
-          cp "$SUMS" "package/SHA256SUMS-macos-universal.txt"
-          cat "package/SHA256SUMS-macos-universal.txt"
+          cp "$SUMS" "package/SHA256SUMS-macos-arm64.txt"
+          cat "package/SHA256SUMS-macos-arm64.txt"
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: DG-LAB-Client-macos-universal
+          name: DG-LAB-Client-macos-arm64
           path: |
             package/*.dmg
             package/*.zip

@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // 输入设备多实例测试：实例模块名生成（MAC 后四位）与同后四位消歧
-// 覆盖「注册 → 事件声明出现 → 断开注销 → 事件声明消失 → 再注册重新出现」全链路
-// 配置在临时目录内构造，不读写仓库里的 config/
 
 #include "ble/DglabBleHeaders.hpp"
 #include "core/DglabCoreHeaders.hpp"
@@ -31,13 +29,21 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @brief 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int(const char* case_name, long long expected, long long actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -47,7 +53,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -55,7 +65,12 @@ namespace {
         fail(case_name, expr, line);
     }
 
-    // 文本断言
+    /// @brief 文本断言
+    /// @param case_name 用例名
+    /// @param expected 期望文本
+    /// @param actual 实际文本
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_text(const char* case_name, const QString& expected, const QString& actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -66,7 +81,7 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 实例模块名：MAC 后四位（去分隔符、转大写）与显示名
+    /// @brief 实例模块名：MAC 后四位（去分隔符、转大写）与显示名
     void test_instance_names() {
         const QString mac = QStringLiteral("D3:3B:5A:FA:43:0C");
         check_text("suffix", QStringLiteral("430C"), InputModuleNames::mac_suffix(mac), "mac_suffix(D3:3B:5A:FA:43:0C)",
@@ -85,7 +100,7 @@ namespace {
             "base_name(paw, empty mac)", __LINE__);
     }
 
-    // 同后四位冲突消歧：追加 _2 / _3，释放后名字可被复用
+    /// @brief 同后四位冲突消歧：追加 _2 / _3，释放后名字可被复用
     void test_name_conflicts() {
         InputModuleNames table;
         int ordinal = 0;
@@ -112,7 +127,7 @@ namespace {
         check_text("conflict-other-prefix", QStringLiteral("civet_430C"), civet, "acquire(civet)", __LINE__);
     }
 
-    // 注册 / 断开注销：模块数值、内置事件声明与引擎运行期状态三者同步增删
+    /// @brief 注册 / 断开注销：模块数值、内置事件声明与引擎运行期状态三者同步增删
     void test_instance_registration() {
         QTemporaryDir temp(QDir::currentPath() + QStringLiteral("/dglab_input_link_XXXXXX"));
         if (!temp.isValid()) {
@@ -210,7 +225,7 @@ namespace {
             "engine.has_module(paw_430C) at end", __LINE__);
     }
 
-    // 旧配置迁移：单实例时代的 app.plugins.paw 搬到第一台连上的实例，只搬一次
+    /// @brief 旧配置迁移：单实例时代的 app.plugins.paw 搬到第一台连上的实例，只搬一次
     void test_legacy_mapping_migration() {
         QTemporaryDir temp(QDir::currentPath() + QStringLiteral("/dglab_input_migration_XXXXXX"));
         if (!temp.isValid()) {
@@ -262,7 +277,10 @@ namespace {
 
 } // namespace
 
-// 全部用例入口：返回失败断言数
+/// @brief 全部用例入口：返回失败断言数
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     test_instance_names();

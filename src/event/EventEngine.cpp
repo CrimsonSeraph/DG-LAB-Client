@@ -36,7 +36,10 @@ namespace {
 
     const char* const CHANNELS[2] = {"A", "B"}; // 输出通道标识（索引 0=A，1=B）
 
-    // 通道文本归一为 "A"/"B"（非法通道返回 false）
+    /// @brief 通道文本归一为 "A"/"B"（非法通道返回 false）
+    /// @param text 待解析文本
+    /// @param channel 解析出的通道
+    /// @return 是否解析出合法通道
     bool normalize_channel_text(const std::string& text, std::string& channel) {
         std::string upper = text;
         for (char& ch : upper) {
@@ -51,7 +54,9 @@ namespace {
         return true;
     }
 
-    // 通道索引（"A" -> 0，"B" -> 1，其它返回 -1）
+    /// @brief 通道索引（"A" -> 0，"B" -> 1，其它返回 -1）
+    /// @param channel 通道标识
+    /// @return 通道下标；非法通道返回 -1
     int channel_index(const std::string& channel) {
         if (channel == "A") {
             return 0;
@@ -62,7 +67,11 @@ namespace {
         return -1;
     }
 
-    // 触发判定：按比较方式判断本次数值是否触发事件
+    /// @brief 按比较方式判断本次数值是否触发事件
+    /// @param trigger 触发条件
+    /// @param previous 上一帧数值
+    /// @param value 当前数值
+    /// @return 是否匹配
     bool compare_matches(const EventTrigger& trigger, int previous, int value) {
         switch (trigger.compare) {
         case EventCompare::ANY:
@@ -174,7 +183,6 @@ void EventEngine::remove_module(const std::string& module_name) {
     if (module_name.empty()) {
         return;
     }
-    // 事件声明、激活窗口、斜坡与通道累计都挂在模块状态里，整项移除即全部丢弃
     modules_.erase(module_name);
     for (std::map<std::pair<std::string, std::string>, LastValue>::iterator value_it = last_values_.begin();
         value_it != last_values_.end();) {
@@ -209,7 +217,7 @@ void EventEngine::clear() {
 }
 
 void EventEngine::on_value_changed(const std::string& module_name, const std::string& value_id, int value) {
-    // 未载入事件声明的模块直接丢弃：卸载后不得因数值变化重建前值与运行期状态
+    // 未载入事件声明的模块直接丢弃
     const std::map<std::string, ModuleState>::iterator module_it = modules_.find(module_name);
     if (module_it == modules_.end()) {
         return;
@@ -237,7 +245,6 @@ void EventEngine::on_value_changed(const std::string& module_name, const std::st
         }
         event.triggered = true;
         event.remaining_frames = event.window_frames;
-        // dataType=wave 的事件把波形名登记为受影响通道下一帧要播放的波形
         if (event.data_type == EventDataType::WAVE && !event.wave_name.empty()) {
             for (int index = 0; index < 2; ++index) {
                 if (event.on_channel[index]) {

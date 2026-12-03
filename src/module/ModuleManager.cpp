@@ -63,19 +63,21 @@ using PluginDestroyFn = void (*)(IPlugin*);
 
 namespace {
 
-    // 解压防护口径与波形 zip（wave_io::parse_zip）一致：单文件 4 MiB、总量 32 MiB、最多 512 个条目
+    // 单文件 4 MiB、总量 32 MiB、最多 512 个条目
     constexpr qint64 kMaxEntryBytes = 4 * 1024 * 1024;
     constexpr qint64 kMaxTotalBytes = 32 * 1024 * 1024;
     constexpr int kMaxEntries = 512;
     // 下载体积上限（压缩后 64 MiB）：超出立即中止，不落无界临时文件
     constexpr qint64 kMaxDownloadBytes = 64 * 1024 * 1024;
-    // 暂存与备份目录：都放在插件目录内，同一文件系统上目录改名才是原子的
+    // 暂存与备份目录
     const char* const kStagingDirName = ".staging";
     const char* const kBackupDirName = ".backup";
     // 插件动态库扩展名（比较时统一转小写）
     const char* const kLibrarySuffixes[] = {"dll", "so", "dylib"};
 
-    // SHA256 文本是否为小写十六进制 64 位
+    /// @brief SHA256 文本是否为小写十六进制 64 位
+    /// @param text 待校验文本
+    /// @return 是否为合法摘要文本
     bool is_sha256_text(const QString& text) {
         if (text.size() != 64) {
             return false;
@@ -90,7 +92,9 @@ namespace {
         return true;
     }
 
-    // 按 UTF-8 解码 zip 条目名；非法 UTF-8 回退本地 8 位编码（部分压缩工具写 GBK）
+    /// @brief 按 UTF-8 解码 zip 条目名；非法 UTF-8 回退本地 8 位编码（部分压缩工具写 GBK）
+    /// @param raw 原始条目名
+    /// @return 解码出的条目名
     QString decode_entry_name(const char* raw) {
         const QByteArray bytes(raw);
         const QString name = QString::fromUtf8(bytes);
@@ -100,7 +104,9 @@ namespace {
         return name;
     }
 
-    // 条目名是否含绝对路径或 .. 路径段（路径穿越）
+    /// @brief 条目名是否含绝对路径或 .. 路径段（路径穿越）
+    /// @param name 条目名
+    /// @return 是否为不安全条目名
     bool unsafe_entry_name(const QString& name) {
         if (name.startsWith(QLatin1Char('/')) || name.startsWith(QLatin1Char('\\'))) {
             return true;
@@ -117,7 +123,9 @@ namespace {
         return false;
     }
 
-    // 是否为插件动态库文件（.dll / .so / .dylib）
+    /// @brief 是否为插件动态库文件（.dll / .so / .dylib）
+    /// @param name 文件名
+    /// @return 是否为动态库
     bool is_library_file(const QString& name) {
         const QString suffix = QFileInfo(name).suffix().toLower();
         for (const char* candidate : kLibrarySuffixes) {
@@ -128,7 +136,9 @@ namespace {
         return false;
     }
 
-    // 递归删除目录，目录不存在视为成功
+    /// @brief 递归删除目录，目录不存在视为成功
+    /// @param path 目录路径
+    /// @return 是否删除成功
     bool remove_dir_tree(const QString& path) {
         QDir dir(path);
         if (!dir.exists()) {
@@ -137,7 +147,9 @@ namespace {
         return dir.removeRecursively();
     }
 
-    // 读取 JSON 对象文件；缺失、损坏或顶层非对象返回空对象
+    /// @brief 读取 JSON 对象文件；缺失、损坏或顶层非对象返回空对象
+    /// @param path JSON 文件路径
+    /// @return 解析出的对象；失败时为空对象
     QJsonObject read_json_object(const QString& path) {
         QFile file(path);
         if (!file.exists() || !file.open(QIODevice::ReadOnly)) {
@@ -152,13 +164,19 @@ namespace {
         return document.object();
     }
 
-    // 读取 JSON 字符串字段（缺失或类型不符返回空串）
+    /// @brief 读取 JSON 字符串字段（缺失或类型不符返回空串）
+    /// @param object 来源对象
+    /// @param key 字段名
+    /// @return 字段值；缺失时为空串
     QString json_string(const QJsonObject& object, const char* key) {
         const QJsonValue value = object.value(QString::fromUtf8(key));
         return value.isString() ? value.toString() : QString();
     }
 
-    // 读取 JSON 字符串数组字段（跳过非字符串与空串）
+    /// @brief 读取 JSON 字符串数组字段（跳过非字符串与空串）
+    /// @param object 来源对象
+    /// @param key 字段名
+    /// @return 字段值列表；缺失时为空列表
     QStringList json_string_list(const QJsonObject& object, const char* key) {
         QStringList list;
         const QJsonValue value = object.value(QString::fromUtf8(key));
@@ -178,13 +196,14 @@ namespace {
         return list;
     }
 
-    // 本地已装插件标识：<插件目录>/<目录>/plugin.json 的 id 与目录名都算（依赖按插件标识声明）
+    /// @brief 本地已装插件标识：<插件目录>/<目录>/plugin.json 的 id 与目录名都算（依赖按插件标识声明）
+    /// @param plugin_dir 插件目录
+    /// @return 已安装插件标识集合
     QSet<QString> installed_plugin_ids(const QString& plugin_dir) {
         QSet<QString> ids;
         QDir root(plugin_dir);
         const QStringList subdirs = root.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
         for (const QString& name : subdirs) {
-            // .staging / .backup 是安装过程的临时目录，不算已安装
             if (name.startsWith(QLatin1Char('.'))) {
                 continue;
             }
@@ -199,7 +218,11 @@ namespace {
         return ids;
     }
 
-    // 依赖校验：暂存目录里 plugin.json 声明的依赖必须都已安装在插件目录
+    /// @brief 依赖校验：暂存目录里 plugin.json 声明的依赖必须都已安装在插件目录
+    /// @param staging_top 暂存目录
+    /// @param plugin_dir 插件安装目录
+    /// @param missing 缺失的依赖
+    /// @return 依赖是否齐备
     bool dependencies_satisfied(const QString& staging_top, const QString& plugin_dir, QString& missing) {
         missing.clear();
         const QStringList dependencies = json_string_list(
@@ -347,7 +370,7 @@ namespace {
             error = QStringLiteral("插件包顶层目录是隐藏目录（%1），已拒绝解压").arg(root);
             return false;
         }
-        // 第二轮解压并落盘：全部写在暂存目录里，插件目录此时还没有任何改动
+        // 第二轮解压并落盘：全部写在暂存目录里
         bool has_library = false;
         QString write_error;
         for (const QPair<int, QString>& entry : entries) {
@@ -405,22 +428,22 @@ ModuleManager& ModuleManager::instance() {
 void ModuleManager::init() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        // 幂等处理：避免重复初始化
+        // 幂等处理
         if (initialized_) {
             return;
         }
-        // 数据源由外部通过 set_data_source 提供（真实 GSI 接入前无数据，数值保持"未获取"状态）
+        // 数据源由外部通过 set_data_source 提供（
         if (!data_source_) {
             LOG_MODULE("ModuleManager", "init", LOG_WARN,
                 "未设置数据源，数值模块保持无数据状态（可通过 set_data_source 接入真实数据）");
         }
-        // 以最短查询周期为基准启动调度器（模块由插件加载后注册）
+        // 以最短查询周期为基准启动调度器
         rebuild_scheduler();
         initialized_ = true;
     }
-    // 扫描插件目录（config app.module.path，默认 <程序目录>/plugins）
+    // 扫描插件目录
     scan_plugins();
-    // 扫描即加载（config app.module.scan_load，用于调试或特定场景）
+    // 扫描即加载
     if (scan_load_) {
         LOG_MODULE("ModuleManager", "init", LOG_INFO, "扫描即加载已开启，开始加载全部插件");
         for (auto& entry : plugins_) {
@@ -660,7 +683,6 @@ std::vector<ModuleManager::PluginInfo> ModuleManager::get_plugins() const {
         PluginInfo info;
         info.file_name = entry.file_name;
         info.file_path = entry.file_path;
-        // 展示名称优先级：侧车 name -> 已加载插件的 name() -> 动态库主干名
         if (!entry.meta.display_name.empty()) {
             info.display_name = entry.meta.display_name;
         }
@@ -707,7 +729,6 @@ bool ModuleManager::unload_plugin(const std::string& file_name) {
     }
     unload_plugin_entry(*entry);
     emit plugin_state_changed();
-    // 卸载成功（entry 已回到 NotLoaded）返回 true；插件拒绝卸载时保持 Loaded 返回 false
     return entry->state != PluginLoadState::Loaded;
 }
 
@@ -738,7 +759,6 @@ void ModuleManager::download_plugin(const std::string& url, const std::string& s
     install_expected_sha256_ = expected_sha256;
     install_busy_ = true;
     install_error_.clear();
-    // 临时文件落在系统临时目录：文件名带进程号与时间戳，多开实例也不会互相覆盖
     install_temp_path_ = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
                              .filePath(QStringLiteral("dglab_plugin_%1_%2.zip")
                                      .arg(QCoreApplication::applicationPid())
@@ -762,7 +782,6 @@ void ModuleManager::download_plugin(const std::string& url, const std::string& s
 #endif
     install_reply_ = install_network_->get(request);
     QObject::connect(install_reply_, &QNetworkReply::readyRead, this, &ModuleManager::on_install_ready_read);
-    // 下载阶段还不知道顶层目录名，进度里的 target 先留空，由调用方按当前安装项关联
     QObject::connect(install_reply_, &QNetworkReply::downloadProgress, this,
         [this](qint64 received, qint64 total) {
             emit plugin_install_progress(QString(), received, total);
@@ -838,7 +857,7 @@ void ModuleManager::unregister_module(const std::string& module_name) {
             return;
         }
     }
-    // 先广播注销（事件层据此刻丢弃该模块的事件声明与运行期状态），再刷新周期显示
+    // 先广播注销，再刷新周期显示
     emit module_unregistered(QString::fromStdString(module_name));
     emit_period_changed();
     LOG_MODULE("ModuleManager", "unregister_module", LOG_INFO,
@@ -866,7 +885,7 @@ bool ModuleManager::register_data_handler(const std::string& source, const std::
     if (!shared_listener_) {
         shared_listener_ = new DataListener(this);
     }
-    // 无信封数据（如 CS2 GSI）回退默认来源：首次注册的来源+类型作为默认值
+    // 无信封数据回退默认来源：首次注册的来源+类型作为默认值
     if (shared_listener_->default_source().isEmpty() && shared_listener_->default_type().isEmpty()) {
         shared_listener_->set_default_source(QString::fromStdString(source));
         shared_listener_->set_default_type(QString::fromStdString(type));
@@ -906,7 +925,7 @@ void ModuleManager::notify(const std::string& title, const std::string& message)
 
 void ModuleManager::on_timer_tick() {
     ++tick_count_;
-    // 收集本周期内发生变化的数值（先查后发，避免持锁发信号）
+    // 收集本周期内发生变化的数值
     std::vector<std::tuple<std::string, std::string, int>> changes;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -917,7 +936,7 @@ void ModuleManager::on_timer_tick() {
                 if (interval < 1) {
                     interval = 1;
                 }
-                // 按基准周期取模：周期越短的数值被查询的次数越多
+                // 按基准周期取模
                 if (tick_count_ % interval != 0) {
                     continue;
                 }
@@ -928,7 +947,7 @@ void ModuleManager::on_timer_tick() {
             }
         }
     }
-    // 数值变化时推送（触发规则计算与界面刷新）
+    // 数值变化时推送
     for (const auto& [module_name, value_id, new_value] : changes) {
         emit value_changed(QString::fromStdString(module_name),
             QString::fromStdString(value_id), new_value);
@@ -967,7 +986,6 @@ void ModuleManager::on_install_download_finished() {
         return;
     }
     reply->deleteLater();
-    // 尾部残余数据写进同一句柄后再统一落盘：校验读到的是磁盘上的完整文件
     if (!install_write_error_ && reply->error() == QNetworkReply::NoError && install_file_ != nullptr && install_file_->isOpen()) {
         const QByteArray tail = reply->readAll();
         if (!tail.isEmpty() && install_file_->write(tail) != static_cast<qint64>(tail.size())) {
@@ -1017,7 +1035,7 @@ void ModuleManager::on_install_download_finished() {
             outcome.error = QStringLiteral("下载的插件包为空");
             return outcome;
         }
-        // 摘要不符时插件目录还没有任何改动，直接丢弃下载内容
+        // 摘要不符时直接丢弃下载内容
         const QString actual_sha256 = QString::fromLatin1(
             QCryptographicHash::hash(archive, QCryptographicHash::Sha256).toHex());
         if (actual_sha256 != expected_sha256) {
@@ -1025,7 +1043,7 @@ void ModuleManager::on_install_download_finished() {
             return outcome;
         }
         const QString staging_root = QDir(plugin_dir).filePath(QString::fromLatin1(kStagingDirName));
-        // 暂存目录每次安装前清空，避免上一轮半成品混进本次校验
+        // 暂存目录清空
         if (!remove_dir_tree(staging_root)) {
             outcome.error = QStringLiteral("无法清理插件暂存目录: ") + staging_root;
             return outcome;
@@ -1069,15 +1087,12 @@ void ModuleManager::on_install_task_finished() {
         finish_install(outcome.target, false, outcome.error);
         return;
     }
-    // 重新扫描：新装的插件按插件目录里的实际内容重新登记为候选，插件中心与事件层一起刷新
     scan_plugins();
     emit plugin_state_changed();
     LOG_MODULE("ModuleManager", "on_install_task_finished", LOG_INFO,
         "插件包安装完成: " << outcome.target.toStdString());
     finish_install(outcome.target, true, QString());
 }
-
-// 构造/析构（private）
 
 ModuleManager::ModuleManager()
     : QObject(nullptr) {
@@ -1091,12 +1106,12 @@ ModuleManager::~ModuleManager() {
     if (timer_) {
         timer_->stop();
     }
-    // 安装进行中：先等后台校验解压任务收尾，再清掉临时文件
+    // 安装进行中：等后台校验解压任务收尾，再清掉临时文件
     if (install_watcher_ != nullptr && install_watcher_->isRunning()) {
         install_watcher_->future().waitForFinished();
     }
     reset_install_state();
-    // 卸载所有已加载插件（反初始化并销毁实例）
+    // 卸载所有已加载插件
     for (auto& entry : plugins_) {
         if (entry.state == PluginLoadState::Loaded) {
             unload_plugin_entry(entry);
@@ -1121,7 +1136,7 @@ void ModuleManager::rebuild_scheduler() {
 }
 
 void ModuleManager::emit_period_changed() {
-    // 周期变化通知：先通知已加载插件（如 GSI 插件据此更新配置文件 throttle），再发出信号
+    // 周期变化通知：通知已加载插件，再发出信号
     for (const auto& entry : plugins_) {
         if (entry.state == PluginLoadState::Loaded && entry.instance) {
             entry.instance->on_host_period_changed();
@@ -1136,7 +1151,7 @@ bool ModuleManager::query_value_locked(Module& module, ModuleValue& value) {
         return false;
     }
     int new_value = data_source_(value.get_id());
-    // 钳制到配置范围后检测变化：无历史值（首次获取）或与钳制后不同均返回 true（触发推送）
+    // 钳制到配置范围后检测变化
     new_value = value.clamp_value(new_value);
     bool changed = !value.get_has_value() || value.get_last_value() != new_value;
     value.set_last_value(new_value);
@@ -1150,7 +1165,7 @@ std::string ModuleManager::resolve_plugin_dir() const {
     std::string configured = config.get_value<std::string>("app.module.path", "./plugins");
     QDir dir(QString::fromStdString(configured));
     if (dir.isRelative()) {
-        // 相对路径相对于程序目录解析（与 config/python 复制行为一致）
+        // 相对路径相对于程序目录解析
         dir = QDir(QCoreApplication::applicationDirPath() + "/" + QString::fromStdString(configured));
     }
     return QDir::cleanPath(dir.absolutePath()).toStdString();
@@ -1166,8 +1181,6 @@ void ModuleManager::scan_plugins() {
             "插件目录不存在，跳过扫描: " << plugin_dir_);
         return;
     }
-    // 动态库文件即插件候选（*.dll / *.so / *.dylib）：先扫插件目录顶层（随程序部署的内置插件在这里），
-    // 再扫一层子目录（插件市场安装的包解压为 <插件目录>/<顶层目录>/<动态库>）
     const QStringList filters = {"*.dll", "*.so", "*.dylib"};
     QList<QPair<QString, QString>> candidates;
     const QStringList top_files = dir.entryList(filters, QDir::Files, QDir::Name);
@@ -1176,7 +1189,6 @@ void ModuleManager::scan_plugins() {
     }
     const QStringList subdirs = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
     for (const QString& subdir : subdirs) {
-        // .staging / .backup 是安装过程的临时目录，不参与扫描
         if (subdir.startsWith(QLatin1Char('.'))) {
             continue;
         }
@@ -1190,7 +1202,7 @@ void ModuleManager::scan_plugins() {
                     break;
                 }
             }
-            // 同名动态库以插件目录顶层为准，避免侧车目录解析到另一份
+            // 同名动态库以插件目录顶层为准
             if (duplicated) {
                 continue;
             }
@@ -1350,10 +1362,10 @@ void ModuleManager::unload_plugin_entry(PluginEntry& entry) {
             entry.error << ": " << entry.file_name);
         return;
     }
-    // 反初始化（插件在此通过 host_ 注销数值）与资源清理
+    // 反初始化与资源清理
     plugin->uninitialize();
     plugin->cleanup();
-    // 兜底：确保插件模块已从模块列表移除
+    // 确保插件模块已从模块列表移除
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = std::remove_if(modules_.begin(), modules_.end(),
@@ -1363,7 +1375,7 @@ void ModuleManager::unload_plugin_entry(PluginEntry& entry) {
             rebuild_scheduler();
         }
     }
-    // 销毁实例（插件内部 delete）并卸载动态库
+    // 销毁实例并卸载动态库
     auto destroy_fn = reinterpret_cast<PluginDestroyFn>(library->resolve("destroy_plugin"));
     if (destroy_fn) {
         destroy_fn(plugin);
@@ -1422,7 +1434,7 @@ void ModuleManager::reset_install_state() {
 
 void ModuleManager::finish_install(const QString& target, bool ok, const QString& error) {
     install_busy_ = false;
-    // 失败路径也清掉下载的临时文件，系统临时目录里不留半成品
+    // 失败路径移除下载的临时文件
     if (!install_temp_path_.isEmpty()) {
         QFile::remove(install_temp_path_);
         install_temp_path_.clear();
@@ -1430,5 +1442,5 @@ void ModuleManager::finish_install(const QString& target, bool ok, const QString
     emit plugin_install_finished(target, ok, error);
 }
 
-// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+// moc -i 的原始输出：元对象定义（
 #include "moc_ModuleManager.inc"

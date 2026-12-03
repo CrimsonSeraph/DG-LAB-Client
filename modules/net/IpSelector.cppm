@@ -10,9 +10,6 @@ module;
 export module Dglab.Net:IpSelector;
 
 // IpSelector - 中转服务的局域网 IPv4 地址选择器（QML 上下文属性 device.ipSelector）
-// 职责：枚举可用网卡的 IPv4、按黑名单过滤与白名单优先排序、维护手动选中地址，
-//      并把名单与选中地址持久化到 config/user.json 的 app.network.*
-// 依赖：QNetworkInterface 与 AppConfig，不含任何 Widgets 类型
 export class IpSelector : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList candidates READ candidates NOTIFY candidatesChanged)
@@ -22,21 +19,29 @@ export class IpSelector : public QObject {
     Q_PROPERTY(QString activeIp READ active_ip NOTIFY activeIpChanged)
 
 public:
+    /// @brief 构造网卡选择器
+    /// @param parent 父对象
     explicit IpSelector(QObject* parent = nullptr);
     ~IpSelector() override = default;
 
     /// @brief 过滤后的候选网卡列表（name / description / address 三个字段）
+    /// @return 网卡列表
     QVariantList candidates() const { return candidates_; }
     /// @brief 当前黑名单关键词（网卡名或描述包含则忽略）
+    /// @return 关键词列表
     QStringList blacklist() const { return blacklist_; }
     /// @brief 当前白名单关键词（匹配则优先选择）
+    /// @return 关键词列表
     QStringList whitelist() const { return whitelist_; }
     /// @brief 手动选中的地址（空字符串表示按名单自动选择）
+    /// @return 地址；未手动选择时为空字符串
     QString selected_ip() const { return selected_ip_; }
 
     /// @brief 实际使用的地址：手动选中优先，其次按名单自动选择，都没有则回退 127.0.0.1
+    /// @return 实际使用的地址
     QString active_ip() const;
     /// @brief 按名单自动选择地址（白名单优先，其次首个有效地址，无有效值回退 127.0.0.1）
+    /// @return 自动选择的地址
     QString auto_select_ip() const;
     /// @brief 检查字符串是否包含任意关键词（大小写不敏感）
     /// @param str 待检查字符串
@@ -67,9 +72,13 @@ public:
     Q_INVOKABLE void set_selected_ip(const QString& ip);
 
 signals:
+    /// @brief 候选网卡列表变化时发出
     void candidatesChanged();
+    /// @brief 黑白名单变化时发出
     void listsChanged();
+    /// @brief 手动选中地址变化时发出
     void selectedIpChanged();
+    /// @brief 实际使用地址变化时发出
     void activeIpChanged();
 
 private:
@@ -79,12 +88,20 @@ private:
     QString selected_ip_;     ///< 手动选中的 IPv4 地址（空表示自动选择）
 
     /// @brief 判断网卡是否可作为候选（已启用、正在运行、非回环）
+    /// @param interface 待判定网卡
+    /// @return 可用返回 true
     static bool is_interface_usable(const QNetworkInterface& interface);
     /// @brief 取网卡描述（humanReadableName 为空时回退网卡名）
+    /// @param interface 待描述网卡
+    /// @return 网卡描述
     static QString describe_interface(const QNetworkInterface& interface);
     /// @brief 判断网卡是否被黑名单过滤
+    /// @param interface 待判定网卡
+    /// @return 被过滤返回 true
     bool is_interface_excluded(const QNetworkInterface& interface) const;
     /// @brief 取网卡的非回环 IPv4 地址（无则返回空字符串）
+    /// @param interface 待取址网卡
+    /// @return IPv4 地址；无则空字符串
     QString ipv4_of_interface(const QNetworkInterface& interface) const;
     /// @brief 从 user.json 读取名单与手动选中地址
     void load_config();

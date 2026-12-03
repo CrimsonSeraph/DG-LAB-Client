@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // 规则图求值链路与启用级联的回归测试
-// 覆盖上游子图求值 → 总图插件输出节点 → 通道节点，启停通道与图输出时依赖集合的级联启用
-// 覆盖事件侧运行期启用集合对映射 enabled 的覆盖
-// 全部用例在临时目录内构造规则图与配置，不读写仓库里的 config/
 
 #include "core/DglabCoreHeaders.hpp"
 #include "event/DglabEventHeaders.hpp"
@@ -38,13 +35,21 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @brief 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int(const char* case_name, long long expected, long long actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -54,7 +59,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param expr 被断言的布尔表达式
+    /// @param text 断言失败时输出的说明
+    /// @param line 源码行号
     void check_true(const char* case_name, bool expr, const char* text, int line) {
         if (expr) {
             return;
@@ -72,7 +81,10 @@ namespace {
         fail(case_name, detail.c_str(), line);
     }
 
-    // 写文本文件（父目录须已存在）
+    /// @brief 写文本文件（父目录须已存在）
+    /// @param path 文件路径
+    /// @param text 文件内容
+    /// @return 是否写入成功
     bool write_text(const std::string& path, const std::string& text) {
         std::ofstream file(path, std::ios::binary | std::ios::trunc);
         if (!file.is_open()) {
@@ -82,7 +94,10 @@ namespace {
         return true;
     }
 
-    // 字符串列表中是否含某值
+    /// @brief 字符串列表中是否含某值
+    /// @param values 取值列表
+    /// @param target 目标取值
+    /// @return 是否命中
     bool contains(const std::vector<std::string>& values, const std::string& target) {
         for (const auto& value : values) {
             if (value == target) {
@@ -92,7 +107,9 @@ namespace {
         return false;
     }
 
-    // 读取 user 层的原始 JSON 子树（缺失返回空对象）
+    /// @brief 读取 user 层的原始 JSON 子树（缺失返回空对象）
+    /// @param key 配置键
+    /// @return 子树内容；缺失时为空对象
     nlohmann::json raw_subtree(const std::string& key) {
         return AppConfig::instance().get_value<nlohmann::json>(key, nlohmann::json::object());
     }
@@ -155,6 +172,10 @@ namespace {
 #define CHECK_STRING(case_name, expected, actual) check_string((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_TRUE(case_name, expr) check_true((case_name), (expr), #expr, __LINE__)
 
+/// @brief 测试程序入口
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 

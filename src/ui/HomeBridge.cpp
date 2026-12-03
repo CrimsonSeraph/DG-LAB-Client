@@ -25,7 +25,9 @@ namespace {
 
     constexpr qreal kMiniWindowOpacityMin = 0.3; // 迷你窗透明度下限（与滑杆量程一致）
 
-    // 透明度量化到两位小数（滑杆按 0.05 步进，避免 0.599999… 落盘）
+    /// @brief 透明度量化到两位小数（滑杆按 0.05 步进，避免 0.599999… 落盘）
+    /// @param opacity 原始不透明度
+    /// @return 量化后的不透明度
     qreal quantize_opacity(qreal opacity) {
         return std::round(std::clamp(opacity, kMiniWindowOpacityMin, 1.0) * 100.0) / 100.0;
     }
@@ -52,13 +54,12 @@ void HomeBridge::initialize() {
                 emit dataChanged();
             });
         connect(device_, &DeviceController::connectedChanged, this, &HomeBridge::dataChanged);
-        // 通道状态包含输出可用性，蓝牙 / 中转任一路变化都要重算
         connect(device_, &DeviceController::outputReadyChanged, this, &HomeBridge::dataChanged);
         // 设备列表与默认设备变化：下拉重排，通道上下限随默认设备切换
         connect(device_, &DeviceController::outputDevicesChanged, this, &HomeBridge::deviceChanged);
         connect(device_, &DeviceController::defaultDeviceChanged, this, &HomeBridge::deviceChanged);
         connect(device_, &DeviceController::limitsChanged, this, &HomeBridge::dataChanged);
-        // 波形下发状态（蓝牙帧推进）单独走一条信号，避免每帧连带刷新整张看板
+        // 波形下发状态（蓝牙帧推进）单独走一条信号
         connect(device_, &DeviceController::waveOutputChanged, this, &HomeBridge::refresh_wave_state);
         refresh_wave_state();
     }
@@ -332,5 +333,5 @@ void HomeBridge::refresh_wave_state() {
     emit waveStateChanged();
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_HomeBridge.inc"

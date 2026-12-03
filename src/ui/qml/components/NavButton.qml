@@ -2,9 +2,6 @@ import QtQuick
 import QtQuick.Controls
 
 // 左侧导航按钮。
-// 交互约定：QML 不写 onClicked，点击由 C++（UiConnector）按 objectName 连接；
-// 选中态由调用方绑定 selected（不使用 checkable，避免内部 checked 破坏绑定）。
-// 状态：selected / hovered / down / enabled / activeFocus，选中态为 selectionBg + selectionText（对比度由 ThemeManager 保证）。
 Button {
     id: control
 

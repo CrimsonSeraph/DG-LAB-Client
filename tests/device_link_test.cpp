@@ -1,8 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 多链路设备登记与默认设备评选（MAC 登记表增删、用户覆盖、同类型先连接者优先、
-// 断开一台不影响其它）：纯逻辑用例，用合成输出设备（StubOutputDevice）驱动，不连接真实蓝牙
+// 多链路设备登记与默认设备评选
 
 #include "ble/DglabBleHeaders.hpp"
 
@@ -26,13 +25,21 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 整型断言
+    /// @brief 整型断言
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int(const char* case_name, long long expected, long long actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -42,7 +49,12 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 文本断言
+    /// @brief 文本断言
+    /// @param case_name 用例名
+    /// @param expected 期望文本
+    /// @param actual 实际文本
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_text(const char* case_name, const QString& expected, const QString& actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -53,7 +65,12 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_bool(const char* case_name, bool expected, bool actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -64,7 +81,13 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 构造一条带型号与显示名的合成设备并置为已连接
+    /// @brief 构造一条带型号与显示名的合成设备并置为已连接
+    /// @param address 设备地址
+    /// @param type 设备类型
+    /// @param model 型号段
+    /// @param label 显示名
+    /// @param battery 电量
+    /// @return 合成设备实例
     StubOutputDevice* make_link(const char* address, const char* type, const char* model, const char* label, int battery) {
         auto* device = new StubOutputDevice(QString::fromLatin1(address), QString::fromLatin1(type));
         device->set_identity(QString::fromLatin1(model), QString::fromUtf8(label));
@@ -73,7 +96,11 @@ namespace {
         return device;
     }
 
-    // 构造一台已连接设备的评选候选
+    /// @brief 构造一台已连接设备的评选候选
+    /// @param address 设备地址
+    /// @param type 设备类型
+    /// @param order 枚举顺序
+    /// @return 默认设备候选
     DefaultDeviceCandidate make_candidate(const char* address, const char* type, int order) {
         DefaultDeviceCandidate candidate;
         candidate.address = QString::fromLatin1(address);
@@ -82,7 +109,7 @@ namespace {
         return candidate;
     }
 
-    // MAC 登记表的增删：按 MAC 去重、连接序号递增、删一台只影响该 MAC
+    /// @brief MAC 登记表的增删：按 MAC 去重、连接序号递增、删一台只影响该 MAC
     void test_registry_add_remove() {
         LinkRegistry registry;
         StubOutputDevice coyote(QStringLiteral("AA:BB:CC:DD:EE:01"), QStringLiteral("coyote"));
@@ -115,7 +142,7 @@ namespace {
             registry.order_of(QStringLiteral("00:00:00:00:00:00")));
     }
 
-    // 默认设备评选：郊狼 > 负鼠、用户覆盖优先、同类型先连接者优先
+    /// @brief 默认设备评选：郊狼 > 负鼠、用户覆盖优先、同类型先连接者优先
     void test_default_device_selection() {
         QList<DefaultDeviceCandidate> candidates;
         candidates.append(make_candidate("AA:BB:CC:DD:EE:02", "opossum", 2));
@@ -151,7 +178,7 @@ namespace {
         CHECK_INT("空候选没有默认设备", -1, pick_default_device(QList<DefaultDeviceCandidate>(), QString()));
     }
 
-    // 断开一台不影响其它：被移除的设备退出快照，另一台状态原样保留
+    /// @brief 断开一台不影响其它：被移除的设备退出快照，另一台状态原样保留
     void test_disconnect_isolation() {
         LinkRegistry registry;
         StubOutputDevice coyote(QStringLiteral("AA:BB:CC:DD:EE:11"), QStringLiteral("coyote"));
@@ -195,7 +222,7 @@ namespace {
         CHECK_INT("郊狼电量保持原值", 80, coyote.battery());
     }
 
-    // 纯输入设备不进入已连接设备快照（不参与输出链路）
+    /// @brief 纯输入设备不进入已连接设备快照（不参与输出链路）
     void test_input_device_excluded() {
         LinkRegistry registry;
         StubOutputDevice paw(QStringLiteral("AA:BB:CC:DD:EE:21"), QStringLiteral("pawprint"));
@@ -208,7 +235,8 @@ namespace {
         CHECK_FALSE("非输出设备不具备输出能力", paw.output_capable());
     }
 
-    // 全部用例入口：返回失败断言数
+    /// @brief 全部用例入口：返回失败断言数
+    /// @return 成功时返回 0
     int run_all() {
         test_registry_add_remove();
         test_default_device_selection();
@@ -219,6 +247,8 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @return 成功时返回 0
 int main() {
     const int failed = run_all();
     if (failed == 0) {

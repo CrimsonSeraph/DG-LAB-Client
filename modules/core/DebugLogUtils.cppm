@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // DebugLogUtil 分区的接口单元：日志工具的 inline 函数与 QString 流重载
-// QJson* / QString 与标准库都放 GMF，消费方需自行 include 同版本头
 module;
 
 #include "core/DglabCoreHeaders.hpp"

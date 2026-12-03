@@ -20,8 +20,7 @@ QtObject {
     readonly property int waveStrokeWidth: 2
     readonly property int waveFrequencyStrokeWidth: 1
 
-    // 波形标签分类：展开栏标题行高度、拖动调序手柄的命中宽度、
-    // 展开行里静态波形图的高度（收起态行高即标题行高度，调序的目标下标按它换算）
+    // 波形标签分类：展开栏标题行高度、拖动调序手柄的命中宽度
     readonly property int waveTagHeaderHeight: 32
     readonly property int waveTagHandleWidth: 28
     readonly property int waveTagWaveChartHeight: 68
@@ -52,8 +51,7 @@ QtObject {
     readonly property int configIpFieldWidth: 180
     readonly property int configPortFieldWidth: 100
 
-    // 插件卡：插件中心网格统一卡片高度——有无头图、头图是否加载失败都占同一格，
-    // 无头图的卡片保留同高占位并居中显示内容，不再比有图卡片矮一截
+    // 插件卡：插件中心网格统一卡片高度——有无头图、头图是否加载失败都占同一格
     readonly property int pluginCardHeight: 168
 
     // 模块卡片

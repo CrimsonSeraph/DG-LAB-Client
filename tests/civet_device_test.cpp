@@ -1,8 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// 灵猫输入侧测试：50 指令构造、D0 气压的宽容解析与换算、66 指令的 13 / 14 两形态、
-// 气压落值阈值抑制、数值钳制，以及内置事件声明进入 EventRuntime 的最小链路（注册 → 载入 → 数值变化触发）
+// 灵猫输入侧测试：50 指令构造、D0 气压的宽容解析与换算、66 指令的 13 / 14 两形态
 // 配置与通道上限在临时目录内构造，不读写仓库里的 config/
 
 #include "ble/DglabBleHeaders.hpp"
@@ -35,13 +34,21 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @brief 整型断言：形参用 long long 与 %lld 直配，避免 qsizetype / size_t 传入时的收窄告警
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int(const char* case_name, long long expected, long long actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -51,7 +58,12 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 整型下界断言：用于会随新增事件 / 数值而增长的清单类条数，失败时同时给出下界与实际值
+    /// @brief 整型下界断言：用于会随新增事件 / 数值而增长的清单类条数，失败时同时给出下界与实际值
+    /// @param case_name 用例名
+    /// @param minimum 下界
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int_at_least(const char* case_name, long long minimum, long long actual, const char* expr, int line) {
         if (actual >= minimum) {
             return;
@@ -61,7 +73,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -83,7 +99,12 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 浮点断言（气压换算按 0.01 kPa 精度比较）
+    /// @brief 浮点断言（气压换算按 0.01 kPa 精度比较）
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_double(const char* case_name, double expected, double actual, const char* expr, int line) {
         if (std::fabs(expected - actual) < 1e-6) {
             return;
@@ -93,7 +114,7 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 50 指令：17 字节，头 + 指示灯色 + 开启/停止 + 14 字节 0x00
+    /// @brief 50 指令：17 字节，头 + 指示灯色 + 开启/停止 + 14 字节 0x00
     void test_report_command() {
         const QByteArray start = civet_frames::build_report_start();
         check_int("50-start-length", 17, start.size(), "build_report_start().size()", __LINE__);
@@ -117,7 +138,7 @@ namespace {
         check_int("50-custom-length", 17, custom.size(), "custom.size()", __LINE__);
     }
 
-    // 66 指令：13 字节形态与文档示例字面值一致，14 字节为回退形态
+    /// @brief 66 指令：13 字节形态与文档示例字面值一致，14 字节为回退形态
     void test_command66() {
         const QByteArray reset = civet_frames::build_command66(civet_frames::kScreenRotateKeep,
             civet_frames::kPressureResetWord);
@@ -146,7 +167,7 @@ namespace {
             QString::fromLatin1(wide.toHex()), "build_command66_wide().toHex()", __LINE__);
     }
 
-    // D0 气压消息：文档标称 17 字节、示例串实际 15 字节，解析按实际长度宽容
+    /// @brief D0 气压消息：文档标称 17 字节、示例串实际 15 字节，解析按实际长度宽容
     void test_parse_report() {
         // 文档示例一：0xD001xxxxxxxxxxxx1603xxxxxxxxxx（15 字节），气压 0x0316 = 790 → 7.9 kPa
         const QByteArray doc15 = QByteArray::fromHex("d0010000000000001603"
@@ -200,7 +221,7 @@ namespace {
             "parse 0x50 head invalid", __LINE__);
     }
 
-    // 电量特征：1 字节百分比，空值与越界值有确定行为
+    /// @brief 电量特征：1 字节百分比，空值与越界值有确定行为
     void test_battery() {
         check_int("battery-55", 85, civet_frames::battery_percent(QByteArray::fromHex("55")), "battery 0x55",
             __LINE__);
@@ -212,7 +233,7 @@ namespace {
             "battery empty", __LINE__);
     }
 
-    // 气压落值阈值：达到阈值才写值，阈值 0 退化为「与原值不同即落值」
+    /// @brief 气压落值阈值：达到阈值才写值，阈值 0 退化为「与原值不同即落值」
     void test_epsilon() {
         check_true("epsilon-below", !civet_values::pressure_changed(0, 9, 10), "pressure_changed(0,9,10)",
             __LINE__);
@@ -236,7 +257,7 @@ namespace {
             __LINE__);
     }
 
-    // 数值桥钳制：按登记范围钳制，未登记 id 原样返回，注册列表范围与定义表一致
+    /// @brief 数值桥钳制：按登记范围钳制，未登记 id 原样返回，注册列表范围与定义表一致
     void test_value_clamp() {
         // 数值定义表会随新增数值增长：只校验下界，三个基础数值必须登记在表里
         check_int_at_least("clamp-count", 3, civet_values::kValueCount, "kValueCount", __LINE__);
@@ -270,7 +291,7 @@ namespace {
         }
     }
 
-    // 型号识别三态：47L124 实验性且可连接、纯输入设备；郊狼与爪印的三态不受本批影响
+    /// @brief 型号识别三态：47L124 实验性且可连接、纯输入设备；郊狼与爪印的三态不受本批影响
     void test_identify_models() {
         const CoyoteBleController::DeviceProfile civet =
             CoyoteBleController::identify(QStringLiteral("47L124000"));
@@ -303,7 +324,7 @@ namespace {
             static_cast<int>(unknown.state), "identify 47L199000 state", __LINE__);
     }
 
-    // 内置事件声明：注册 → 载入 → 数值变化触发（上升与下降各一条），重复注册不累积
+    /// @brief 内置事件声明：注册 → 载入 → 数值变化触发（上升与下降各一条），重复注册不累积
     void test_builtin_events_into_runtime() {
         QTemporaryDir temp(QDir::currentPath() + QStringLiteral("/dglab_civet_device_XXXXXX"));
         if (!temp.isValid()) {
@@ -403,7 +424,8 @@ namespace {
             "engine().has_module(civet) after clear", __LINE__);
     }
 
-    // 全部用例入口：返回失败断言数
+    /// @brief 全部用例入口：返回失败断言数
+    /// @return 成功时返回 0
     int run_all() {
         test_report_command();
         test_command66();
@@ -418,6 +440,10 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     const int failed = run_all();

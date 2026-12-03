@@ -46,14 +46,22 @@ namespace {
     // 官方二维码规范的载荷前缀（来源：上游 socket/v2/README.md「终端二维码协议」）
     constexpr char PAIRING_PAYLOAD_PREFIX[] = "https://www.dungeon-lab.com/app-download.php#DGLAB-SOCKET#";
 
+    /// @brief 生成新的会话标识
+    /// @return 新的标识文本
     QString new_id() {
         return QUuid::createUuid().toString(QUuid::WithoutBraces);
     }
 
+    /// @brief 通道号转通道字母
+    /// @param channel 通道号
+    /// @return 通道字母
     QString channel_letter(int channel) {
         return channel == 1 ? QStringLiteral("A") : QStringLiteral("B");
     }
 
+    /// @brief JSON 对象转紧凑文本
+    /// @param object JSON 对象
+    /// @return 序列化出的文本
     QString to_text(const QJsonObject& object) {
         return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
     }
@@ -393,7 +401,7 @@ void DglabRelayServer::on_v4_connection() {
         }
 
         if (tid.isEmpty()) {
-            // 外部控制方接入（协议完整性支持；本应用自身不需要）
+            // 外部控制方接入
             QJsonObject hello;
             hello["type"] = "hello";
             hello["clientId"] = new_id();
@@ -461,8 +469,7 @@ void DglabRelayServer::handle_v3_bind(QWebSocket* ws, const QJsonObject& message
     const QString client_id = message.value("clientId").toString();
     const QString target_id = message.value("targetId").toString();
 
-    // APP 扫码后会把二维码里的控制方 ID 作为 clientId、自己的 ID 作为 targetId 发回；
-    // 也兼容相反的写法
+    // APP 扫码后把二维码里的控制方 ID 作为 clientId、自己的 ID 作为 targetId 发回
     QString app_id;
     if (client_id == controller_id_) {
         app_id = target_id;

@@ -11,8 +11,6 @@
 class QNetworkAccessManager;
 
 // ModuleBridge - 模块页桥接（QML 上下文属性 moduleBridge）
-// 职责：汇总插件卡片与内置模块卡片、统一查询周期选项、被选中模块的数值列表，
-//      并转发统一周期设置与插件启用/禁用操作
 class ModuleBridge : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList modules READ modules NOTIFY dataChanged)
@@ -24,38 +22,67 @@ class ModuleBridge : public QObject {
     Q_PROPERTY(QVariantList selectedValues READ selected_values NOTIFY selectedChanged)
 
 public:
+    /// @brief 构造模块页桥接
+    /// @param parent 父对象
     explicit ModuleBridge(QObject* parent = nullptr);
 
     /// @brief 接入模块管理器信号
     void initialize();
 
+    /// @brief 模块页展示的模块条目（数值模块与事件模块）
+    /// @return 每个模块一项的变体列表
     QVariantList modules() const;
+    /// @brief 查询周期下拉选项
+    /// @return 周期选项列表，下标与 uniform_period_index 一致
     QVariantList period_options() const;
+    /// @brief 基准查询周期
+    /// @return 基准周期毫秒数
     int base_period_ms() const;
+
     /// @brief 全部已注册数值周期一致时该周期在 periodOptions 的下标，不一致返回 -1
+    /// @return 一致的周期下标，不一致返回 -1
     int uniform_period_index() const;
+
+    /// @brief 当前选中模块的标识
+    /// @return 模块标识，未选中时为空串
     QString selected_module() const { return selected_; }
+
     /// @brief 选中模块的展示名（命中插件取侧车 display_name，缺失回退模块标识）
+    /// @return 展示名（无侧车 display_name 时为模块标识）
     QString selected_display_name() const;
+
+    /// @brief 选中模块当前的数值列表
+    /// @return 数值项列表
     QVariantList selected_values() const;
 
     /// @brief 统一设置所有数值的查询周期（index 为 periodOptions 下标）
+    /// @param index periodOptions 的下标
     Q_INVOKABLE void applyAllPeriod(int index);
+
     /// @brief 启用/禁用插件（按插件文件名）
+    /// @param file_name 插件文件名（动态库文件名）
     Q_INVOKABLE void togglePlugin(const QString& file_name);
+
     /// @brief 选中模块（用于数值展示弹窗）
+    /// @param module_name 模块标识
     Q_INVOKABLE void selectModule(const QString& module_name);
+
     /// @brief 头图源：纯文件名交给 modulebanner 提供器，绝对 http(s) URL 先查本地缓存
     /// @param file_name 插件文件名（动态库文件名，提供器据此定位侧车目录）
     /// @param banner 侧车 banner 字段原值
     /// @return 可直接赋给 Image.source 的串；无图或不认识的写法返回空串
-    /// @note 远程头图首次显示仍用远程地址，同时异步落盘到插件目录，落盘后改走 image://
     Q_INVOKABLE QString bannerSource(const QString& file_name, const QString& banner);
 
 signals:
+    /// @brief 模块列表、周期或数值变化
     void dataChanged();
+    /// @brief 选中模块或其数值变化
     void selectedChanged();
+
     /// @brief 插件启用/禁用结果（ok 为 false 时 error 为真实失败原因）
+    /// @param file 插件文件名
+    /// @param ok 是否启用成功
+    /// @param error 失败原因（成功为空串）
     void pluginToggled(const QString& file, bool ok, const QString& error);
 
 private:

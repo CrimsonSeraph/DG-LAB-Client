@@ -46,7 +46,9 @@ namespace {
     // 发送协议配置键
     const char* const PROTOCOL_KEY = "app.wave.protocol";
 
-    // 协议取值规范化：只接受 v2 / v3，其余返回空串
+    /// @brief 协议取值规范化：只接受 v2 / v3，其余返回空串
+    /// @param value 协议配置值
+    /// @return 归一后的协议标识
     QString normalize_protocol(const QString& value) {
         const QString lower = value.trimmed().toLower();
         if (lower == QStringLiteral("v2") || lower == QStringLiteral("v3")) {
@@ -70,7 +72,10 @@ namespace {
     // 旧版（version 1）扁平标签数组的键名，读取时整体迁入「用户自定义」分类
     const char* const LEGACY_TAGS_KEY = "tags";
 
-    // 名称在列表中的下标（大小写不敏感），未找到返回 -1
+    /// @brief 名称在列表中的下标（大小写不敏感），未找到返回 -1
+    /// @param tags 标签列表
+    /// @param tag 待查找的标签
+    /// @return 标签下标；未找到返回 -1
     int index_of_tag(const QStringList& tags, const QString& tag) {
         for (int index = 0; index < tags.size(); ++index) {
             if (tags.at(index).compare(tag, Qt::CaseInsensitive) == 0) {
@@ -80,7 +85,10 @@ namespace {
         return -1;
     }
 
-    // 分类在列表中的下标（大小写不敏感），未找到返回 -1
+    /// @brief 分类在列表中的下标（大小写不敏感），未找到返回 -1
+    /// @param categories 分类列表
+    /// @param name 分类名
+    /// @return 分类下标；未找到返回 -1
     int index_of_category(const std::vector<WaveTagCategory>& categories, const QString& name) {
         for (int index = 0; index < static_cast<int>(categories.size()); ++index) {
             if (categories.at(index).name.compare(name.trimmed(), Qt::CaseInsensitive) == 0) {
@@ -90,7 +98,11 @@ namespace {
         return -1;
     }
 
-    // 逐条规范化 JSON 帧数组；任一帧不合规即判整条失败
+    /// @brief 逐条规范化 JSON 帧数组；任一帧不合规即判整条失败
+    /// @param array 帧数据数组
+    /// @param byte_count 单帧字节数
+    /// @param out 读出的帧
+    /// @return 是否全部合法
     bool read_frames_strict(const nlohmann::json& array, int byte_count, QStringList& out) {
         out.clear();
         if (!array.is_array() || array.empty()) {
@@ -112,7 +124,11 @@ namespace {
     // zip 归档内的名称清单文件名
     const char* const INDEX_ENTRY_NAME = "index.json";
 
-    // 以二进制写入文件
+    /// @brief 以二进制写入文件
+    /// @param path 目标文件路径
+    /// @param data 文件内容
+    /// @param error 失败原因
+    /// @return 是否写出成功
     bool write_bytes_file(const QString& path, const QByteArray& data, QString& error) {
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -128,12 +144,18 @@ namespace {
         return true;
     }
 
-    // 以 UTF-8 无 BOM 写入文本文件
+    /// @brief 以 UTF-8 无 BOM 写入文本文件
+    /// @param path 目标文件路径
+    /// @param text 文件内容
+    /// @param error 失败原因
+    /// @return 是否写出成功
     bool write_text_file(const QString& path, const QString& text, QString& error) {
         return write_bytes_file(path, text.toUtf8(), error);
     }
 
-    // 波形名转换为安全的文件名主干：非法字符替换为下划线，去掉结尾的点与空白
+    /// @brief 波形名转换为安全的文件名主干：非法字符替换为下划线，去掉结尾的点与空白
+    /// @param name 波形名
+    /// @return 可用的文件名主干
     QString sanitize_file_stem(const QString& name) {
         QString stem;
         for (const QChar ch : name) {
@@ -154,7 +176,10 @@ namespace {
         return stem;
     }
 
-    // 生成归档内不重复的文件名主干，重复时在名称后追加带括号的递增数字，比较忽略大小写
+    /// @brief 生成归档内不重复的文件名主干，重复时在名称后追加带括号的递增数字，比较忽略大小写
+    /// @param stem 文件名主干
+    /// @param used 已占用的主干
+    /// @return 不重复的文件名主干
     QString unique_file_stem(const QString& stem, QStringList& used) {
         QString candidate = stem;
         int index = 2;
@@ -166,7 +191,10 @@ namespace {
         return candidate;
     }
 
-    // 读取 zip 内 index.json 清单：条目名到波形名的映射与清单列出的文件顺序
+    /// @brief 读取 zip 内 index.json 清单：条目名到波形名的映射与清单列出的文件顺序
+    /// @param text 清单文本
+    /// @param names 文件名到波形名的映射
+    /// @param files 清单内的文件
     void read_index_manifest(const QString& text, QHash<QString, QString>& names, QStringList& files) {
         names.clear();
         files.clear();
@@ -1592,8 +1620,7 @@ void WaveLibrary::persist_tags() const {
         if (!wave.is_official()) {
             continue;
         }
-        // 每个波形只算一次内置挂载集合（TagCatalog 内置表 + TagRule 规则判定），
-        // 避免对波形的每个标签重复调用 builtin_tags_of_wave()
+        // 每个波形只算一次内置挂载集合（TagCatalog 内置表 + TagRule 规则判定）
         const QStringList builtin = builtin_tags_of_wave(name);
 
         nlohmann::json tags_of_wave = nlohmann::json::array();
@@ -1728,5 +1755,5 @@ QStringList WaveLibrary::builtin_tags_of_wave(const std::string& wave_name) cons
     return Wave::normalize_tags(result);
 }
 
-// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+// moc -i 的原始输出：元对象定义
 #include "moc_WaveLibrary.inc"

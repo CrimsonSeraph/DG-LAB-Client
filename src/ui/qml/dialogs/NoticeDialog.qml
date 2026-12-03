@@ -3,24 +3,19 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // 版本注意事项对话框：升级后提示一次（例如插件运行期目录变更）。
-// 交互约定：QML 不写信号处理器，按钮点击由 UiConnector 按 objectName 连接；
-// 内容由 NoticeBridge 提供，「我知道了」会把它写进 user.json 的 app.notice_acknowledged。
 AppDialog {
     id: dialog
 
     objectName: "noticeDialog"
     title: notice.title !== "" ? notice.title : qsTr("版本注意事项")
     preferredWidth: Metrics.navWidth * 3 + Metrics.spacing3xl * 2
-    // 高度随内容自适应（标题 + 徽标 + 正文 + footer），正文自身另有上限；
-    // preferredHeight 保持 0，AppDialog 才会退回按 implicitHeight 计算
+    // 高度随内容自适应（标题 + 徽标 + 正文 + footer），正文自身另有上限
     preferredHeight: 0
     // 只认「我知道了」：点遮罩或 Esc 不会静默关掉，避免用户没看就被当成已读
     closePolicy: Popup.NoAutoClose
 
     // 正文区高度上限：窗口高度的 40%，短内容按内容收紧；Overlay 尚未就位时退回令牌值
-    readonly property real maxBodyHeight: Overlay.overlay.height > 0
-        ? Overlay.overlay.height * 0.40
-        : Metrics.navWidth * 2
+    readonly property real maxBodyHeight: Overlay.overlay.height > 0 ? Overlay.overlay.height * 0.40 : Metrics.navWidth * 2
 
     contentItem: ColumnLayout {
         spacing: Metrics.spacingMd
@@ -30,19 +25,15 @@ AppDialog {
             objectName: "noticeDialogLevelBadge"
             Layout.fillWidth: false
             visible: notice.level !== ""
-            text: notice.level === "error"
-                ? qsTr("错误")
-                : (notice.level === "warn" ? qsTr("注意") : qsTr("提示"))
+            text: notice.level === "error" ? qsTr("错误") : (notice.level === "warn" ? qsTr("注意") : qsTr("提示"))
             level: notice.level === "error" ? 3 : (notice.level === "warn" ? 2 : 0)
         }
 
-        // 正文：容器高度取「文本实际高度」与「上限」的较小值——短内容不留空白，
+        // 正文：容器高度取「文本实际高度」与「上限」的较小值——短内容不留空白
         // 超出上限才滚动；不再用 Layout.fillHeight 撑满对话框
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(
-                bodyText.implicitHeight + Metrics.spacingMd * 2 + Metrics.borderWidth * 2,
-                dialog.maxBodyHeight)
+            Layout.preferredHeight: Math.min(bodyText.implicitHeight + Metrics.spacingMd * 2 + Metrics.borderWidth * 2, dialog.maxBodyHeight)
             radius: Metrics.radiusSm
             color: Theme.surfaceAlt
             border.width: Metrics.borderWidth
@@ -62,10 +53,7 @@ AppDialog {
                     id: bodyScrollBar
 
                     objectName: "noticeDialogScrollBar"
-                    // 只有确实溢出时才出现：否则整条（含轨道）不参与渲染，不留空白
-                    policy: bodyView.contentHeight > bodyView.height + Metrics.borderWidth
-                        ? ScrollBar.AsNeeded
-                        : ScrollBar.AlwaysOff
+                    policy: bodyView.contentHeight > bodyView.height + Metrics.borderWidth ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
                     width: Metrics.spacingSm
                     padding: 0
 

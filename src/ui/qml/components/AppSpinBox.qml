@@ -2,13 +2,10 @@ import QtQuick
 import QtQuick.Controls
 
 // 主题化 SpinBox：内容区 / 上下指示器 / 背景全部取自 Theme 令牌。
-// 交互约定：QML 不写信号处理器，数值变化由 C++（UiConnector）按 objectName 连接。
-// 状态：enabled / activeFocus / visualFocus / 指示器 pressed 全部取令牌。
 SpinBox {
     id: control
 
-    // 通道卡等场景用「键入 + 外侧 ± 按钮」，不需要内置上下箭头：
-    // 置 false 时指示器宽度收成 0 并隐藏，原本留给箭头的横向空间回到数值区。
+    // 通道卡等场景用「键入 + 外侧 ± 按钮」，不需要内置上下箭头
     property bool showIndicator: true
 
     contentItem: TextInput {

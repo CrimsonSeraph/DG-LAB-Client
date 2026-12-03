@@ -14,8 +14,6 @@ import Dglab.EventModel;
 
 export {
     // PluginMeta - 插件展示元数据（侧车 plugin.json 的解析结果）
-    // 侧车位于 <插件目录>/<动态库主干名>/plugin.json，头图等资源与该文件同目录；
-    // 所有字段均为可选，缺失即为空
     struct PluginMeta {
         std::string display_name;            ///< 展示名称（JSON 字段 name）
         std::string author;                  ///< 作者

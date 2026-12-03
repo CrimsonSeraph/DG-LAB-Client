@@ -134,7 +134,9 @@ namespace {
 
 } // namespace
 
-// 内部辅助函数（非成员，用于复用写入逻辑）
+/// @brief 写出默认配置到文件
+/// @param config 默认配置内容
+/// @param path 目标文件路径
 static void write_default_config_to_file(const nlohmann::json& config, const std::string& path) {
     try {
         std::ofstream out_file(path);
@@ -155,7 +157,6 @@ static void write_default_config_to_file(const nlohmann::json& config, const std
     }
 }
 
-// 构造/析构（public）
 
 ConfigManager::ConfigManager(const std::string& path)
     : config_path_(path) {
@@ -265,8 +266,7 @@ bool ConfigManager::save() {
             LOG_MODULE("ConfigManager", "save", LOG_ERROR, "配置写入失败，保留内存数据: " << config_path_);
             return false;
         }
-        // 写盘后回读校验：只有磁盘确实拿到这份内容，才把它记成「已同步」
-        // 否则后续合并会把「从未落盘的键」当成磁盘已有，一次外部覆盖就会把它判成磁盘删除
+        // 写盘后回读校验
         std::string verify_raw;
         nlohmann::json verify_parsed;
         if (read_disk_config(verify_raw, verify_parsed) != DiskReadResult::kOk || verify_raw != payload) {
@@ -456,8 +456,6 @@ bool ConfigManager::validate_json(const nlohmann::json& candidate) const {
     return true;
 }
 
-// 私有辅助函数实现（private）
-
 std::vector<std::string> ConfigManager::split_key_path(const std::string& key_path) const {
     // 注意: 调用此函数前必须已持有 mutex_，因此内部不再加锁
     auto it = split_cache_.find(key_path);
@@ -542,7 +540,7 @@ bool ConfigManager::consume_self_write_event() const {
 
     std::string raw;
     nlohmann::json parsed;
-    // 磁盘内容仍等于最近一次自写内容 → 这次事件是自己的保存引起的，丢弃避免重读循环
+    // 磁盘内容仍等于最近一次自写内容，丢弃避免重读循环
     if (read_disk_config(raw, parsed) != DiskReadResult::kOk || raw != self_write_content_) {
         has_self_write_ = false;
         return false;
@@ -564,8 +562,7 @@ void ConfigManager::align_with_disk_before_save() {
         return;
     }
 
-    // 基准只能是「最后一次从磁盘读到的内容」：自身写盘不更新它，
-    // 否则应用刚写出的新键会被当成磁盘上早已存在的键，一次外部整份覆盖就会被判成「磁盘删除」
+    // 基准只能是「最后一次从磁盘读到的内容」
     nlohmann::json base = nlohmann::json::object();
     if (!base_content_.empty()) {
         base = nlohmann::json::parse(base_content_, nullptr, false);

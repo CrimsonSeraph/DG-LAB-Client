@@ -56,18 +56,14 @@ void Console::destroy() {
 #endif
 }
 
-// 构造/析构（private）
 
 Console::Console()
     : is_created_(false) {
-    // 构造函数不自动创建控制台
 }
 
 Console::~Console() {
     destroy();
 }
-
-// 私有辅助函数（private）
 
 #ifdef _WIN32
 bool Console::create_debug_console() {

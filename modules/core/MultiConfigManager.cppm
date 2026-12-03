@@ -19,12 +19,12 @@ export class MultiConfigManager {
 public:
     // 单例
     /// @brief 获取全局唯一实例
+    /// @return 单例引用
     static MultiConfigManager& instance() {
         static MultiConfigManager instance;
         return instance;
     }
 
-    // 公共接口
     /// @brief 注册配置文件（延迟加载）
     /// @param name 配置名称（唯一标识）
     /// @param file_path 文件路径
@@ -38,7 +38,6 @@ public:
     /// @return 配置管理器指针（若未注册则抛出异常）
     std::shared_ptr<ConfigManager> get_config(const std::string& name);
 
-    // 模板方法（取值/设值）
     /// @brief 获取配置值（按优先级合并，返回最高优先级的有效值）
     /// @tparam T 值类型
     /// @param key_path 键路径
@@ -47,6 +46,8 @@ public:
     std::optional<T> get(const std::string& key_path) const;
 
     /// @brief 获取配置值（不加锁，需外部同步）
+    /// @param key_path 配置键路径
+    /// @return 配置值；不存在时为空
     template<typename T>
     std::optional<T> get_unsafe(const std::string& key_path) const;
 
@@ -54,10 +55,14 @@ public:
     /// @tparam T 值类型
     /// @param key_path 键路径
     /// @param key_name 配置名称
+    /// @return 配置值；不存在时为空
     template<typename T>
     std::optional<T> get_with_name(const std::string& key_path, const std::string& key_name) const;
 
     /// @brief 获取指定配置名称中的值（不加锁）
+    /// @param key_path 配置键路径
+    /// @param key_name 配置名称
+    /// @return 配置值；不存在时为空
     template<typename T>
     std::optional<T> get_with_name_unsafe(const std::string& key_path, const std::string& key_name) const;
 
@@ -106,16 +111,20 @@ public:
 
     // 热重载
     /// @brief 启用/禁用文件热重载（监控文件变化自动重载）
+    /// @param enabled 启用热重载
     void enable_hot_reload(bool enabled);
 
     // 查询
     /// @brief 获取所有已注册配置名称
+    /// @return 配置名称列表
     std::vector<std::string> get_config_names() const;
 
     /// @brief 获取按优先级排序的配置管理器列表（加锁）
+    /// @return 配置管理器列表
     std::vector<std::shared_ptr<ConfigManager>> get_sorted_configs() const;
 
     /// @brief 获取按优先级排序的配置管理器列表（不加锁，需外部同步）
+    /// @return 配置管理器列表
     std::vector<std::shared_ptr<ConfigManager>> get_sorted_configs_unsafe() const;
 
     // 优先级冲突检查
@@ -125,10 +134,13 @@ public:
     bool has_priority_conflict(std::string& error_msg) const;
 
     /// @brief 检查是否存在优先级冲突（不加锁）
+    /// @param error_msg 冲突描述输出
+    /// @return 存在冲突返回 true
     bool has_priority_conflict_unsafe(std::string& error_msg) const;
 
     // 辅助访问
     /// @brief 获取注册表互斥锁（用于高级同步）
+    /// @return 互斥锁引用
     inline std::mutex& get_registry_mutex() { return registry_mutex_; }
 
     /// @brief 析构函数（保存所有配置并停止监控线程）
@@ -141,7 +153,6 @@ private:
     // 友元声明（允许 unique_ptr 删除）
     friend struct std::default_delete<MultiConfigManager>;
 
-    // 成员变量
     struct ConfigInfo {
         std::string file_path;
         std::shared_ptr<ConfigManager> manager;
@@ -160,15 +171,20 @@ private:
     std::thread file_watcher_thread_;  ///< 文件监控线程
     std::atomic<bool> running_{false}; ///< 监控线程运行标志
 
-    // 私有辅助函数
-    void start_file_watcher();                                    ///< 启动文件监控线程
-    void stop_file_watcher();                                     ///< 停止文件监控线程
-    void file_watcher_loop();                                     ///< 文件监控循环
-    std::time_t get_file_mod_time(const std::string& path) const; ///< 获取文件修改时间
+    /// @brief 启动文件监控线程
+    void start_file_watcher();
+    /// @brief 停止文件监控线程
+    void stop_file_watcher();
+    /// @brief 文件监控循环
+    void file_watcher_loop();
+    /// @brief 获取文件修改时间
+    /// @param path 文件路径
+    /// @return 修改时间戳
+    std::time_t get_file_mod_time(const std::string& path) const;
 };
 
 
-// 模板方法实现（顺序与头文件 public 区一致）
+// 模板方法实现
 
 template<typename T>
 inline std::optional<T> MultiConfigManager::get(const std::string& key_path) const {

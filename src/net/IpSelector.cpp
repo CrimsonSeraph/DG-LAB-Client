@@ -35,17 +35,21 @@ namespace {
     constexpr char CONFIG_SELECTED_IP[] = "app.network.selected_ip"; // 手动选中地址配置键
     constexpr char FALLBACK_IP[] = "127.0.0.1";                      // 无有效网卡时的回退地址
 
-    // 默认黑名单：虚拟网卡、VPN 与蓝牙网络（覆盖 Hyper-V / VMware / WSL / Radmin / TAP）
+    /// @brief 默认黑名单：虚拟网卡、VPN 与蓝牙网络（覆盖 Hyper-V / VMware / WSL / Radmin / TAP）
+    /// @return 默认黑名单条目
     std::vector<std::string> default_blacklist() {
         return {"vmware", "virtual", "vethernet", "hyper-v", "docker", "vbox", "vpn", "tap", "bluetooth"};
     }
 
-    // 默认白名单：实体网卡名（有线 / 无线）
+    /// @brief 默认白名单：实体网卡名（有线 / 无线）
+    /// @return 默认白名单条目
     std::vector<std::string> default_whitelist() {
         return {"以太网", "ethernet", "wlan", "wi-fi", "en0"};
     }
 
-    // 配置里的字符串数组转 QStringList
+    /// @brief 配置里的字符串数组转 QStringList
+    /// @param values 来源列表
+    /// @return 转换后的列表
     QStringList to_qstring_list(const std::vector<std::string>& values) {
         QStringList result;
         for (const auto& value : values) {
@@ -54,7 +58,9 @@ namespace {
         return result;
     }
 
-    // QStringList 转配置里的字符串数组
+    /// @brief QStringList 转配置里的字符串数组
+    /// @param values 来源列表
+    /// @return 转换后的列表
     std::vector<std::string> to_string_vector(const QStringList& values) {
         std::vector<std::string> result;
         result.reserve(static_cast<std::size_t>(values.size()));

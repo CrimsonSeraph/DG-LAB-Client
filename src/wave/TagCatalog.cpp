@@ -18,9 +18,8 @@ import :Wave;
 
 namespace {
 
-    // 内置分类与内置标签：七类固定，顺序即波形上标签的显示顺序
-    // 各分类下的标签按官方 App 的标签清单逐条追加，未追加时为空列表
-    // 「用户自定义」是内置分类（名字不可改）：用户在该分类下新建的标签属用户侧数据，不写在这里
+    /// @brief 「用户自定义」是内置分类（名字不可改）：用户在该分类下新建的标签属用户侧数据
+    /// @return 标签分类定义
     const std::vector<TagCategoryDef>& category_table() {
         static const std::vector<TagCategoryDef> table = {
             {QStringLiteral("使用部位"), {
@@ -61,8 +60,8 @@ namespace {
         return table;
     }
 
-    // 官方波形名 → 内置标签：内置波形每次加载后按此表自动挂载，界面锁定不可移除
-    // 条目按官方 App 的标签清单逐条追加，未追加时为空表
+    /// @brief 官方波形名 → 内置标签：内置波形每次加载后按此表自动挂载，界面锁定不可移除
+    /// @return 按分类索引的标签列表
     const std::map<QString, QStringList>& official_wave_tag_table() {
         static const std::map<QString, QStringList> table = {
             {QStringLiteral("信号灯"), {
@@ -149,12 +148,18 @@ namespace {
         return table;
     }
 
-    // 名称是否相同（忽略首尾空白与大小写）
+    /// @brief 名称是否相同（忽略首尾空白与大小写）
+    /// @param left 左侧标签
+    /// @param right 右侧标签
+    /// @return 是否视为同名
     bool same_name(const QString& left, const QString& right) {
         return left.trimmed().compare(right.trimmed(), Qt::CaseInsensitive) == 0;
     }
 
-    // 标签在列表中的下标（大小写不敏感），未找到返回 -1
+    /// @brief 标签在列表中的下标（大小写不敏感），未找到返回 -1
+    /// @param tags 标签列表
+    /// @param tag 待查找的标签
+    /// @return 标签下标；未找到返回 -1
     int index_of_tag(const QStringList& tags, const QString& tag) {
         for (int index = 0; index < tags.size(); ++index) {
             if (tags.at(index).compare(tag, Qt::CaseInsensitive) == 0) {

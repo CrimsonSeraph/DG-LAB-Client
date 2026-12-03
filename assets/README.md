@@ -6,7 +6,6 @@
 
 | 文件夹名称 | 描述 |
 | --- | --- |
-| `banners` | 第三方头图版权声明（`NOTICE.md`）：目录内不放图片，游戏封面由 DG-LAB-Client-Plugin 仓库分发 |
 | `dmg` | macOS DMG 背景 |
 | `font` | 存放界面图标字体（Font Awesome Free）与其许可文本，供 QML 组件 `AppIcon` 渲染导航等处的图标。 |
 | `icon` | 存放应用图标资源：源矢量 SVG、多尺寸 PNG 与 Windows 多尺寸 ICO，供窗口图标与可执行文件图标使用。 |
@@ -38,7 +37,7 @@
 - `dglab-client-256/64/32/16.png` 经 `DGLABClient.qrc` 的 `/icon` 前缀打进 Qt 资源（`:/icon/assets/icon/...`），由 `main.cpp` 组合成多尺寸 `QIcon` 设为窗口图标，标题栏、任务栏与 Alt-Tab 共用。
 - `dglab-client.ico` 只交给 Windows 资源脚本 `app.rc` 编译进 `DG-LAB-Client.exe`，不进入 Qt 资源：Qt 读取 ico 依赖 imageformats 插件，运行时用 PNG 组更稳妥。
 
-**来源声明**：本图标为本项目内的任务中原创生成，非第三方素材，无外部版权与授权限制，可随项目一同分发。图形含义：深色方形底代表设备与客户端的运行底色，居中的粉色左右对称脉冲对应 DG-LAB 设备的 A/B 双通道输出。
+**来源声明**：本图标为本项目内的任务中原创生成，非第三方素材，无外部版权与授权限制，可随项目一同分发。
 
 > **重新生成提醒**：图形若有改动，必须从 `dglab-client.svg` 同时重新导出**全部 PNG 尺寸**与**`.ico`**。只更新 PNG 会让窗口图标（PNG 组）与 exe 文件图标（ico）显示成两版不同的图；只更新 ico 则任务栏与 Alt-Tab 仍是旧图。导出后逐个核对像素尺寸，再重新构建，ico 才会被重新编入可执行文件。
 

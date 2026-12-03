@@ -3,8 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // 规则图编辑器关闭前的三选确认：保存并关闭 / 放弃改动 / 取消。
-// 交互约定与 ConfirmDialog 一致：QML 不写信号处理器，三个按钮由 UiConnector 按 objectName 连接；
-// 键位由 UiConnector::eventFilter 在弹层可见时接管——Esc = 取消，Enter = 保存并关闭。
 AppDialog {
     id: dialog
 

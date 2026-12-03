@@ -25,8 +25,9 @@ namespace {
     constexpr double kPortSpacing = 18.0;
     constexpr double kPortInset = 16.0;
 
-    // 插件显示名（未加载时退回插件标识）
-    // 参数 plugin_id：插件（模块）标识
+    /// @brief 获取插件显示名（未加载时退回插件标识）
+    /// @param plugin_id 插件（模块）标识
+    /// @return 插件显示名
     QString plugin_display_name(const QString& plugin_id) {
         for (const auto& info : ModuleManager::instance().get_plugins()) {
             if (QString::fromStdString(info.module_name) != plugin_id) {
@@ -38,7 +39,9 @@ namespace {
         return plugin_id;
     }
 
-    // 字符串列表转换（依赖集合输出）
+    /// @brief 字符串列表转换（依赖集合输出）
+    /// @param values 来源列表
+    /// @return 转换后的列表
     QStringList to_qstring_list(const std::vector<std::string>& values) {
         QStringList list;
         for (const auto& value : values) {
@@ -243,7 +246,7 @@ void RuleGraphBridge::loadRuleFile(const QString& file_name) {
     }
     current_rule_file_ = file_name;
     current_graph_plugin_.clear();
-    // 换规则文件等于重新打开编辑器：全部草稿与脏标记作废，避免把旧文件的图写进新文件
+    // 换规则文件等于重新打开编辑器：全部草稿与脏标记作废
     drafts_.clear();
     dirty_graphs_.clear();
     graph_ = load_graph_from_disk(QString());
@@ -630,7 +633,7 @@ void RuleGraphBridge::setChannelDeviceTargetByIndex(int node_id, int index) {
 }
 
 void RuleGraphBridge::connectNodes(int from, int to, int port) {
-    // 唯一入边按「设备 + 通道」判定：先把当前默认设备写进图，跟随默认设备的节点才能落成同一作用域
+    // 唯一入边按「设备 + 通道」判定
     apply_default_device();
     if (graph_.connect_nodes(from, to, port) > 0) {
         mark_dirty();
@@ -703,8 +706,7 @@ void RuleGraphBridge::switch_graph(const QString& plugin_id) {
     if (plugin_id == current_graph_plugin_) {
         return;
     }
-    // 切图只换视图：当前图连同未保存改动一起存入草稿，目标图优先取草稿，
-    // 草稿里没有（首次进入该图）才读盘并纳入草稿；整个过程不写盘
+    // 切图只换视图：当前图连同未保存改动一起存入草稿，目标图优先取草稿
     drafts_[current_graph_plugin_] = graph_;
     const auto draft = drafts_.find(plugin_id);
     if (draft != drafts_.end()) {
@@ -728,7 +730,7 @@ RuleGraph RuleGraphBridge::load_graph_from_disk(const QString& plugin_id) const 
     if (plugin_id.isEmpty()) {
         RuleGraph graph;
         if (current_rule_file_.isEmpty()) {
-            // 没有可用的规则文件：按规则集生成图（不落盘，保存时才写）
+            // 没有可用的规则文件：按规则集生成图
             graph.import_from_rules();
             return graph;
         }
@@ -756,7 +758,7 @@ void RuleGraphBridge::apply_default_device() {
 
 QString RuleGraphBridge::device_label_for(const QString& target_device) const {
     const QString device = rule_graph_normalize_device(target_device);
-    // 跟随默认设备：文案带上当前默认设备，避免用户不知道会打在哪台设备上
+    // 跟随默认设备
     if (device.isEmpty()) {
         const QString fallback = device_ == nullptr ? QString() : device_->default_device_address();
         return fallback.isEmpty() ? QStringLiteral("跟随默认设备（当前无默认设备）")
@@ -830,5 +832,5 @@ QPointF RuleGraphBridge::output_port_position(const GraphNode& node) const {
     return QPointF(node.x + kNodeWidth, node.y + kHeaderHeight / 2.0);
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_RuleGraphBridge.inc"

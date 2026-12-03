@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 
 // 插件中心：两列卡片网格 + 右侧已启用栏，点卡片或「配置」进入同页详情。
-// 卡片状态与已启用栏都读 moduleBridge.modules，启停后由桥接刷新驱动；
 // 详情定位统一走 app.openPluginDetail()（带插件键），页面自身不改选中项。
 Item {
     id: page
@@ -16,8 +15,7 @@ Item {
     property int viewMode: 0
     property string selectedFile: ""
     property bool detailVisible: false
-    // C++ 写入：已有 config/rules/plugin_<插件标识>.json 的插件标识（moduleName）列表，
-    // 加载插件列表 / 启停插件 / 保存规则后由 UiConnector 刷新，决定卡片显示「创建规则」还是「编辑规则」
+    // C++ 写入：已有 config/rules/plugin_<插件标识>.json 的插件标识（moduleName）列表
     property var ruleGraphPlugins: []
 
     // 分类判定：游戏 = 标签含「游戏」或「HTTP」；外设 = 标签含「WebSocket」「桥接」「串口」「HID」「外设」
@@ -51,9 +49,7 @@ Item {
         if (page.categoryIndex === 0) {
             return true;
         }
-        const keywords = page.categoryIndex === 1
-            ? ["游戏", "http"]
-            : ["websocket", "桥接", "串口", "hid", "外设"];
+        const keywords = page.categoryIndex === 1 ? ["游戏", "http"] : ["websocket", "桥接", "串口", "hid", "外设"];
         const tags = page.tagList(item);
         for (let t = 0; t < tags.length; ++t) {
             const value = String(tags[t]).toLowerCase();
@@ -133,9 +129,7 @@ Item {
     }
 
     readonly property var selectedPlugin: page.findPlugin(page.selectedFile)
-    readonly property var selectedEvents: page.selectedPlugin === null
-        ? null
-        : page.eventsFor(String(page.selectedPlugin.moduleName))
+    readonly property var selectedEvents: page.selectedPlugin === null ? null : page.eventsFor(String(page.selectedPlugin.moduleName))
 
     ColumnLayout {
         anchors.fill: parent
@@ -145,9 +139,7 @@ Item {
         PageHeader {
             Layout.fillWidth: true
             title: qsTr("插件中心")
-            subtitle: page.detailVisible
-                ? qsTr("插件详情与事件映射")
-                : qsTr("%1 个插件 · %2 个已启用").arg(page.pluginList().length).arg(page.enabledPlugins().length)
+            subtitle: page.detailVisible ? qsTr("插件详情与事件映射") : qsTr("%1 个插件 · %2 个已启用").arg(page.pluginList().length).arg(page.enabledPlugins().length)
         }
 
         // 查询周期：原模块页的统一周期控件，objectName 不变，UiConnector 的既有连接继续生效
@@ -311,8 +303,7 @@ Item {
                 item: page.selectedPlugin
                 eventsItem: page.selectedEvents
                 // 与网格卡片同一份数据：详情页的规则按钮据此在「创建规则 / 编辑规则」之间切换
-                hasRuleGraph: page.selectedPlugin !== null
-                    && page.hasRuleGraph(page.selectedPlugin.moduleName)
+                hasRuleGraph: page.selectedPlugin !== null && page.hasRuleGraph(page.selectedPlugin.moduleName)
                 onBack: page.detailVisible = false
             }
 

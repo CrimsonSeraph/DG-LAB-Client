@@ -20,7 +20,10 @@ import :EventDefinition;
 
 namespace {
 
-    // 读取字符串字段（缺失或类型不符返回空串）
+    /// @brief 读取字符串字段（缺失或类型不符返回空串）
+    /// @param object 来源对象
+    /// @param key 字段名
+    /// @return 字段值；缺失或类型不符时为空串
     std::string read_string_field(const QJsonObject& object, const char* key) {
         const QJsonValue value = object.value(QString::fromUtf8(key));
         if (!value.isString()) {
@@ -29,7 +32,9 @@ namespace {
         return value.toString().toStdString();
     }
 
-    // 解析子选项数组（缺失、非数组返回空列表，非法项跳过）
+    /// @brief 解析子选项数组（缺失、非数组返回空列表，非法项跳过）
+    /// @param value 子选项 JSON 值
+    /// @return 解析出的子选项列表
     std::vector<EventOption> parse_options(const QJsonValue& value) {
         std::vector<EventOption> options;
         if (!value.isArray()) {
@@ -53,7 +58,10 @@ namespace {
         return options;
     }
 
-    // 判断列表中是否已存在同名事件
+    /// @brief 判断列表中是否已存在同名事件
+    /// @param definitions 事件声明集合
+    /// @param id 事件标识
+    /// @return 是否存在
     bool has_event_id(const std::vector<EventDefinition>& definitions, const std::string& id) {
         for (const auto& definition : definitions) {
             if (definition.id == id) {
@@ -65,6 +73,9 @@ namespace {
 
 } // namespace
 
+/// @brief 字符串转比较方式
+/// @param text 比较方式文本
+/// @return 对应的比较方式
 EventCompare event_compare_from_string(const std::string& text) {
     if (text == "increase") {
         return EventCompare::INCREASE;
@@ -81,6 +92,9 @@ EventCompare event_compare_from_string(const std::string& text) {
     return EventCompare::ANY;
 }
 
+/// @brief 解析单个事件声明
+/// @param object 事件声明对象
+/// @return 解析出的事件声明
 EventDefinition parse_event_definition(const QJsonObject& object) {
     EventDefinition definition;
     definition.id = read_string_field(object, "id");
@@ -108,6 +122,9 @@ EventDefinition parse_event_definition(const QJsonObject& object) {
     return definition;
 }
 
+/// @brief 解析事件声明文档
+/// @param sidecar 事件声明旁挂对象
+/// @return 解析出的事件声明列表
 std::vector<EventDefinition> parse_event_definitions(const QJsonObject& sidecar) {
     std::vector<EventDefinition> definitions;
     const QJsonValue events_value = sidecar.value(QStringLiteral("events"));

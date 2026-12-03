@@ -44,7 +44,6 @@ void AppBridge::navigate(int page) {
 }
 
 void AppBridge::openPluginDetail(const QString& plugin_key) {
-    // 先切页再请求定位：插件中心随页面栈常驻实例化，定位由 UiConnector 在页面属性上完成
     set_current_page(PluginCenterPage);
     if (plugin_key.isEmpty()) {
         return;

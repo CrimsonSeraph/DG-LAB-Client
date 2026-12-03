@@ -102,12 +102,11 @@ GlassCard {
                 cursorShape: Qt.PointingHandCursor
 
                 onClicked: {
-                    const fileName = String(pluginRow.modelData.fileName)
+                    const fileName = String(pluginRow.modelData.fileName);
                     if (fileName.length > 0) {
-                        app.openPluginDetail(fileName)
-                    }
-                    else if (root.pluginCenterPage > 0) {
-                        app.navigate(root.pluginCenterPage)
+                        app.openPluginDetail(fileName);
+                    } else if (root.pluginCenterPage > 0) {
+                        app.navigate(root.pluginCenterPage);
                     }
                 }
             }

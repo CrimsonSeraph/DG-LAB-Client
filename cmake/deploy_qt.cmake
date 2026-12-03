@@ -5,11 +5,6 @@
 # （Qt6<模块>[d].dll），逐个确认 TARGET_DIR 下存在同名文件，另加 QtQuick Controls 的
 # QML 插件检查。
 #
-# 不用手工模块清单来判断，因为 windeployqt 只按真实导入部署：被链接但未引用符号的
-# 模块（如 Qt 6 里近乎纯头文件的 Concurrent）不会产出 DLL，按清单校验会长期误报。
-# 反过来，新增模块一旦真被引用就会出现在导入表里，旧构建目录只有部分 Qt DLL 时
-# 仍会触发补部署。
-#
 # 入参：
 #   WINDEPLOYQT     windeployqt 可执行文件
 #   TARGET_FILE     目标可执行文件

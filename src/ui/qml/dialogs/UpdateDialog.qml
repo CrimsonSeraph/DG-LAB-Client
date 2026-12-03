@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // 软件更新对话框：当前版本、完整更新说明、下载进度与更新动作。
-// 交互约定：QML 不写信号处理器，按钮点击由 UiConnector 按 objectName 连接；
 // 关闭只隐藏窗口，下载状态保存在 UpdateBridge，重新打开后接着显示进度。
 AppDialog {
     id: dialog

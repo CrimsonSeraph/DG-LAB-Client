@@ -18,13 +18,20 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 断言字符串相等
+    /// @brief 断言字符串相等
+    /// @param case_name 用例名
+    /// @param actual 实际文本
+    /// @param expected 期望文本
+    /// @param line 源码行号
     void expect_text(const char* case_name, const QString& actual, const QString& expected, int line) {
         if (actual == expected) {
             return;
@@ -35,7 +42,11 @@ namespace {
         fail(case_name, detail.c_str(), line);
     }
 
-    // 断言整数相等
+    /// @brief 断言整数相等
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expected 期望值
+    /// @param line 源码行号
     void expect_int(const char* case_name, int actual, int expected, int line) {
         if (actual == expected) {
             return;
@@ -44,7 +55,11 @@ namespace {
         fail(case_name, detail.c_str(), line);
     }
 
-    // 断言布尔相等
+    /// @brief 断言布尔相等
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expected 期望值
+    /// @param line 源码行号
     void expect_bool(const char* case_name, bool actual, bool expected, int line) {
         if (actual == expected) {
             return;
@@ -58,7 +73,7 @@ namespace {
 
     using SupportState = CoyoteBleController::SupportState;
 
-    // 名称命中型号表：五个登记型号 + 未登记的 47L1 前缀 + 非 47L1 名字（后两类不支持）
+    /// @brief 名称命中型号表：五个登记型号 + 未登记的 47L1 前缀 + 非 47L1 名字（后两类不支持）
     void test_identify_by_name() {
         const char* c = "identify_by_name";
         auto coyote = CoyoteBleController::identify(QStringLiteral("47L121000"));
@@ -105,7 +120,7 @@ namespace {
         EXPECT_TEXT(c, other_device.hint, QStringLiteral("非 DG-LAB 设备"));
     }
 
-    // 四类口径：已支持 / 实验性 / 需升级固件 / 不支持（未登记 47L1、非 DG-LAB）
+    /// @brief 四类口径：已支持 / 实验性 / 需升级固件 / 不支持（未登记 47L1、非 DG-LAB）
     void test_support_categories() {
         const char* c = "support_categories";
         // 已支持：唯一实机验证过的郊狼 V3，可连接
@@ -135,7 +150,7 @@ namespace {
         EXPECT_BOOL(c, unregistered.supported || other_device.supported, false);
     }
 
-    // 记忆命中优先于名称：占位名与相互矛盾的名称都按记忆处理
+    /// @brief 记忆命中优先于名称：占位名与相互矛盾的名称都按记忆处理
     void test_identify_by_memory() {
         const char* c = "identify_by_memory";
         const QString placeholder = QStringLiteral("Bluetooth d3:3b:5a:fa:43:0c");
@@ -195,7 +210,7 @@ namespace {
         EXPECT_TEXT(c, no_memory.model, QString());
     }
 
-    // 首帧反推：可判定的首字节给出型号，0xD0 与无映射首字节返回空
+    /// @brief 首帧反推：可判定的首字节给出型号，0xD0 与无映射首字节返回空
     void test_model_from_frame_head() {
         const char* c = "model_from_frame_head";
         EXPECT_TEXT(c, CoyoteBleController::model_from_frame_head(0xB1), QStringLiteral("coyote"));
@@ -210,7 +225,8 @@ namespace {
         EXPECT_TEXT(c, CoyoteBleController::model_from_frame_head(0x00), QString());
     }
 
-    // 汇总执行
+    /// @brief 汇总执行
+    /// @return 成功时返回 0
     int run_all() {
         test_identify_by_name();
         test_support_categories();
@@ -221,6 +237,10 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     Q_UNUSED(argc);
     Q_UNUSED(argv);

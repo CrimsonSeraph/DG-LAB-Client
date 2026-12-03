@@ -68,22 +68,53 @@ public:
     /// @param state 支持程度
     void set_support_state(SupportState state) { support_state_ = state; }
 
+    /// @brief 是否已连接
+    /// @return 连接状态
     bool connected() const override { return connected_; }
+    /// @brief 电量
+    /// @return 电量百分比
     int battery() const override { return battery_; }
+    /// @brief A 通道当前强度
+    /// @return 强度值
     int strength_a() const override { return strength_a_; }
+    /// @brief B 通道当前强度
+    /// @return 强度值
     int strength_b() const override { return strength_b_; }
+    /// @brief 设备地址
+    /// @return 地址
     QString device_address() const override { return address_; }
+    /// @brief 设备显示名
+    /// @return 显示名
     QString device_label() const override { return label_; }
+    /// @brief 设备型号段
+    /// @return 型号段
     QString device_model() const override { return model_; }
+    /// @brief 设备类型
+    /// @return 类型标识
     QString device_type() const override { return type_; }
+    /// @brief 是否具备输出能力
+    /// @return 是否具备输出能力
     bool output_capable() const override { return output_capable_; }
+    /// @brief 驱动支持程度
+    /// @return 支持程度
     SupportState support_state() const override { return support_state_; }
+    /// @brief 通道是否正在下发波形
+    /// @param channel 通道号
+    /// @return 是否正在下发
     bool wave_sending(int channel) const override { return (channel == 1 ? frames_a_ : frames_b_) > 0; }
+    /// @brief 通道当前波形帧
+    /// @param channel 通道号
+    /// @return 当前帧下标
     int wave_frame(int channel) const override { return (channel == 1 ? frame_a_ : frame_b_); }
-    // 帧数内部按 qsizetype 记账（与 QStringList::size() 同宽），对外接口保持 IOutputDevice 的 int
+    /// @brief 帧数内部按 qsizetype 记账（与 QStringList::size() 同宽），对外接口保持 IOutputDevice 的 int
+    /// @param channel 通道号
+    /// @return 剩余帧数
     int wave_frames(int channel) const override { return static_cast<int>(channel == 1 ? frames_a_ : frames_b_); }
 
     /// @brief 记录强度指令（合成设备不下发）
+    /// @param channel 通道号
+    /// @param mode 强度模式
+    /// @param value 强度值
     void set_strength(int channel, int mode, int value) override {
         last_channel_ = channel;
         last_mode_ = mode;
@@ -91,6 +122,8 @@ public:
     }
 
     /// @brief 记录波形下发（循环帧数用于验证波形状态按设备隔离）
+    /// @param channel 通道号
+    /// @param frames 循环下发的帧
     void play_wave(int channel, const QStringList& frames) override {
         if (channel == 1) {
             frames_a_ = frames.size();
@@ -104,6 +137,7 @@ public:
     }
 
     /// @brief 停止通道波形
+    /// @param channel 通道号
     void stop_wave(int channel) override {
         if (channel == 1) {
             frames_a_ = 0;
@@ -117,6 +151,8 @@ public:
     }
 
     /// @brief 记录软上限（合成设备不写入）
+    /// @param limit_a A 通道软上限
+    /// @param limit_b B 通道软上限
     void apply_limits(int limit_a, int limit_b) override {
         limit_a_ = limit_a;
         limit_b_ = limit_b;
@@ -126,10 +162,20 @@ public:
     /// @param capable 是否具备输出能力
     void set_output_capable(bool capable) { output_capable_ = capable; }
 
+    /// @brief 最近一次强度指令的通道
+    /// @return 通道号
     int last_channel() const { return last_channel_; } ///< 最近一次强度指令的通道
+    /// @brief 最近一次强度指令的模式
+    /// @return 强度模式
     int last_mode() const { return last_mode_; }       ///< 最近一次强度指令的模式
+    /// @brief 最近一次强度指令的值
+    /// @return 强度值
     int last_value() const { return last_value_; }     ///< 最近一次强度指令的值
+    /// @brief 最近一次软上限（A）
+    /// @return 软上限
     int limit_a() const { return limit_a_; }           ///< 最近一次软上限（A）
+    /// @brief 最近一次软上限（B）
+    /// @return 软上限
     int limit_b() const { return limit_b_; }           ///< 最近一次软上限（B）
 
 private:

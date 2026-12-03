@@ -3,9 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 
-// 强度曲线预览：淡黄描边 + 向底色收拢的渐变填充，含 100/75/50/25 四条相对网格线，
-// showAxisLabels 打开时在右侧显示刻度。points 与 frames 取先有值的那个序列。
-// 用法：AppSparkline { points: [0, 20, 60, 100]; maxValue: 100; showAxisLabels: true }
+// 强度曲线预览：淡黄描边 + 向底色收拢的渐变填充，含 100/75/50/25 四条相对网格线
 
 Item {
     id: root
@@ -64,9 +62,7 @@ Item {
         if (root.count === 0) {
             return "";
         }
-        return root.buildStrokePath()
-            + " L " + root.xAt(root.count - 1).toFixed(2) + " " + root.plotBottom.toFixed(2)
-            + " L " + root.xAt(0).toFixed(2) + " " + root.plotBottom.toFixed(2) + " Z";
+        return root.buildStrokePath() + " L " + root.xAt(root.count - 1).toFixed(2) + " " + root.plotBottom.toFixed(2) + " L " + root.xAt(0).toFixed(2) + " " + root.plotBottom.toFixed(2) + " Z";
     }
 
     Rectangle {
@@ -110,8 +106,14 @@ Item {
                 x2: 0
                 y2: root.plotBottom
 
-                GradientStop { position: 0.0; color: Theme.accent }
-                GradientStop { position: 1.0; color: Theme.surfaceAlt }
+                GradientStop {
+                    position: 0.0
+                    color: Theme.accent
+                }
+                GradientStop {
+                    position: 1.0
+                    color: Theme.surfaceAlt
+                }
             }
 
             PathSvg {

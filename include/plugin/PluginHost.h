@@ -13,9 +13,6 @@
 #include <vector>
 
 // IPluginHost - 宿主上下文接口
-// 宿主在加载插件后通过 IPlugin::attach_host 注入；
-// 插件在 initialize / uninitialize 中调用宿主能力：
-// 数值注册/写入、数据接收（监听与分发）、配置读写、基础周期与通知
 class IPluginHost {
 public:
     virtual ~IPluginHost() = default;

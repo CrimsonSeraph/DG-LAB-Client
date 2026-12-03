@@ -106,8 +106,7 @@ AppDialog {
         }
     }
 
-    // 底部按钮区：左次要（关闭）、右主操作（创建波形）；
-    // 间距与上边距由令牌给定，不再贴着内容区下沿
+    // 底部按钮区：左次要（关闭）、右主操作（创建波形）
     footer: Item {
         // 上边距 = spacingLg（与内容区留白），左右与下边距 = spacingMd（与内容区内缩对齐）
         implicitHeight: waveSelectFooter.implicitHeight + Metrics.spacingLg + Metrics.spacingMd

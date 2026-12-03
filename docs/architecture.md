@@ -167,6 +167,9 @@ DG-LAB-Client/
 | Linux | LLVM Clang 18+ | GCC 14 有模块缺陷（gcc bug 118049，`conflicting global module declaration`） |
 | macOS | Homebrew LLVM Clang | AppleClang 不支持：CMake 的模块扫描只认 Clang / GCC / MSVC 三个编译器 ID，`find_package(Qt6)` 时即报「compiler does not provide a way to discover the import graph dependencies」，CMakeLists 对此显式报错 |
 
+macOS 构建单一架构（arm64）：clang 的 `-fmodule-output` 不能与多个 `-arch` 同用，通用二进制无法构建。
+
+
 CI 的 Linux 任务装 `clang-18` 并设 `CC/CXX`，macOS 任务 `brew install llvm` 后把 `CC/CXX` 指向 `$(brew --prefix llvm)/bin/clang(++)`。CI 的 Windows 任务用 VS 生成器，Linux / macOS 任务用 Ninja。
 
 第三方库：
@@ -266,21 +269,6 @@ GitHub Actions 在推送到 `main` 或创建 `v` 开头的标签时，于 Ubuntu
 4. 文档同步项已更新（接口、字段、objectName、节点表）。
 5. 数据落盘位置正确（`user.json` 的 `app.channels.*`、`app.plugins.<模块>.events.*`、`config/rules/*.json`）。
 6. `python scripts/check_module_gmf.py` 与 `python scripts/check_module_cycles.py` 返回 0。
-
-## 模块构建常见错误
-
-| 现象 | 处理 |
-| --- | --- |
-| `error C7620: some CMake module properties have not been filled` | 接口单元（`.cppm`）都在 `dglab_modules` 的 `FILE_SET CXX_MODULES` 里，实现单元（`.cpp`）不在里面、只作普通源文件。放错一侧时 IFC 收尾时报它 |
-| 实现单元里 `error C2653: '<名字>': is not a class or namespace name` | 实现单元显式 `import :<Name>;`——分区单元对同模块其它分区没有隐式可见性 |
-| `error C2953` / `C7756 'X': declaration attached to module … conflicts with … global module`（定位到别的层） | 同一个 `.cpp` 既在 `FILE_SET` 又在普通源分组里，或未迁移头里留着同名前置声明。修 `FILE_SET` 尾部与 `set()` 括号，删掉前置声明 |
-| `error C7684` / `C7621`（同一文件被编两次） | 同 `C2953`：实现单元只出现在 `dglab_modules` 的普通源列表里，不同时进 `add_executable` / 普通源分组或 `FILE_SET` |
-| `Circular dependency detected in the C++ module import graph`（Ninja 报，VS 生成器不报） | 见「C++20 模块」的依赖环检查：合并强耦合分区，或把具体类型从接口签名挪走 |
-| `multiple rules generate CMakeFiles/…/Dglab.X-Y.ifc`（Ninja 报） | 实现单元写成主模块实现单元 `module Dglab.X;` 并显式 `import :Y;` |
-| `error C2230: could not find module 'Dglab.X'`（只出现在 `_autogen/mocs_compilation.cpp`，Ninja 报） | Ninja 生成器不扫描 AUTOGEN 产物，而 Q_OBJECT 头（Ui 桥接头、`tests/StubOutputDevice.h`）里有 `import Dglab.X;`。对该目标调 `dglab_fix_automoc_module_import(<目标> dglab_modules)`（cmake/Modules.cmake） |
-| `error C1001: Internal compiler error`（落在 `module/utilities.h`，位置指向 `.cppm` 的 EOF） | 编译器缺陷。已复现的边界：`<QJSEngine>` 进模块 GMF、Ui 层 Q_OBJECT 桥接类作为模块接口单元、`Q_DECLARE_METATYPE` 类宏进 purview。这些结构留在模块外（见「分层与模块」） |
-| `error C1083: Cannot open include file: 'QBluetoothDeviceDiscoveryAgent'` | 声明里暴露了某 Qt 模块的类型，但该模块只作 PRIVATE 链接。按「声明暴露 → PUBLIC / 仅实现用 → PRIVATE」提为 PUBLIC，并加进该层的 GMF 头集合 |
-| 构建通过但链接报 `cannot convert 'X *' to 'X *'`（同名类型两份） | 未迁移头里的前置声明遮蔽了模块实体。删掉前置声明，改成「GMF 头集合 include + import」 |
 
 ## 开发约束
 

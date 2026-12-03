@@ -15,8 +15,7 @@ import :EventMath;
 import Dglab.EventModel;
 
 export {
-    // 事件引擎：触发判定、每帧强度合成与触发流水；
-    // 不依赖 QObject 与定时器，时间由外部传入，波形帧按调用次数推进
+    // 事件引擎：触发判定、每帧强度合成与触发流水
 
     /// @brief 触发流水条目
     struct TriggerRecord {
@@ -32,8 +31,6 @@ export {
     };
 
     // EventEngine - 事件映射引擎
-    // 载入事件声明与用户映射后，按外部传入的时间逐帧合成 A/B 通道强度并记录触发流水；
-    // 事件触发后按 events.<事件>.frames 维持激活窗口，到期把该事件的通道累计状态整体归零
     class EventEngine {
     public:
         EventEngine() = default;
@@ -153,7 +150,6 @@ export {
         static constexpr int TRIGGER_CAPACITY = 200; ///< 触发流水容量
         static constexpr int RAMP_MAX_FRAMES = 100;  ///< 单个 ramp 的帧数保护上限
 
-        // 成员变量
         std::map<std::string, ModuleState> modules_;                           ///< 模块运行期状态（键为模块名）
         std::map<std::pair<std::string, std::string>, LastValue> last_values_; ///< 上一次数值（键为模块 + 数值）
         std::deque<TriggerRecord> triggers_;                                   ///< 触发流水（最新在后）
@@ -163,7 +159,6 @@ export {
         std::int64_t last_time_ms_ = 0;                                        ///< 最近一次帧时间
         std::int64_t frame_index_ = 0;                                         ///< 帧计数（波形帧推进）
 
-        // 私有辅助函数
         /// @brief 解析子选项实际生效的通道
         /// @param option 子选项（channel 为空串时跟随模块默认通道）
         /// @param module 模块运行期状态

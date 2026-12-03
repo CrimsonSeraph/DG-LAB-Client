@@ -8,8 +8,7 @@ AppDialog {
 
     objectName: "waveEditorDialog"
     // 标题按草稿是否已对应库中波形区分：新建 →「新建波形」，载入/已保存 →「波形编辑 · 名称」。
-    // 判定只用既有 API（draftName 与 waves 列表）；WaveBridge 未暴露「是否编辑中」标志，
-    // 因此「新建的草稿被命名成库里已有的名字」会被视为编辑，见 src/ui/README.md。
+    // 判定只用既有 API（draftName 与 waves 列表）；WaveBridge 未暴露「是否编辑中」标志
     title: {
         var list = waveBridge.waves;
         for (var i = 0; i < list.length; i++) {
@@ -314,8 +313,7 @@ AppDialog {
         }
     }
 
-    // 底部按钮区：左次要（关闭）、右主操作（保存到波形库）；
-    // 间距与上边距由令牌给定，不再贴着内容区下沿
+    // 底部按钮区：左次要（关闭）、右主操作（保存到波形库）
     footer: Item {
         // 上边距 = spacingLg（与内容区留白），左右与下边距 = spacingMd（与内容区内缩对齐）
         implicitHeight: waveFooter.implicitHeight + Metrics.spacingLg + Metrics.spacingMd

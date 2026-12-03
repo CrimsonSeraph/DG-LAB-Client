@@ -7,9 +7,7 @@
 #include <QString>
 
 // NoticeBridge - 版本注意事项桥接
-// 载体是随 Qt 资源打包的 assets/notices.json（运行期 :/notices/assets/notices.json）
 // 已读记忆写在 config/user.json 的 app.notice_acknowledged，同一条只提示一次
-// 结构与健壮性口径见 docs/architecture.md 的 NoticeBridge 一段
 class NoticeBridge : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool has_notice READ has_notice NOTIFY notice_changed)  ///< 是否有待提示的注意事项

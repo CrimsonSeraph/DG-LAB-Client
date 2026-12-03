@@ -1,8 +1,6 @@
 import QtQuick
 
 // 状态徽标：胶囊标签，底色统一 surfaceAlt，文字与描边按 level 取语义色。
-// level：0 信息 / 1 成功 / 2 警示 / 3 危险；信息态用次级文字色 + 常规描边，不抢视觉。
-// 交互约定：纯展示控件，无信号处理器；objectName 由调用方给出。
 Rectangle {
     id: root
 

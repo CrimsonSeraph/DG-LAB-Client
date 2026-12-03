@@ -5,9 +5,6 @@
 
 // Dglab.Core 的 GMF 头集合唯一来源，只有 include 段
 // 任何 import Dglab.Core 的编译单元都要在本文件就位之后再 import
-// 导出签名里用到 nlohmann::json，所以 <nlohmann/json.hpp> 也在这里
-// 新增分区要用的 GMF 头加到这里，不要另抄一份集合
-// 约定见 docs/architecture.md 的「模块与分区」
 #include <nlohmann/json.hpp>
 
 #include <QFile>

@@ -42,17 +42,23 @@ namespace {
     constexpr int MODE_SET = 2;                     // 强度模式：设为（其余为相对增减）
     constexpr const char* kTargetCoyote = "coyote"; // 输出目标：郊狼 V3 蓝牙直连
 
-    // 通道输出目标配置键（app.output.<A|B>.target）
+    /// @brief 通道输出目标配置键（app.output.<A|B>.target）
+    /// @param index 通道索引
+    /// @return 配置键
     QString output_target_key(int index) {
         return QStringLiteral("app.output.%1.target").arg(index == 0 ? QStringLiteral("A") : QStringLiteral("B"));
     }
 
-    // 通道索引对应的通道名
+    /// @brief 通道索引对应的通道名
+    /// @param index 通道索引
+    /// @return 通道名
     QString channel_name_of(int index) {
         return index == 0 ? QStringLiteral("A") : QStringLiteral("B");
     }
 
-    // 通道名归一为索引（0=A，1=B，其它返回 -1）
+    /// @brief 通道名归一为索引（0=A，1=B，其它返回 -1）
+    /// @param channel 通道名
+    /// @return 通道索引；非法通道名返回 -1
     int channel_index_of(const QString& channel) {
         if (channel.compare(QStringLiteral("A"), Qt::CaseInsensitive) == 0) {
             return 0;
@@ -63,7 +69,9 @@ namespace {
         return -1;
     }
 
-    // 读取 app.devices.<MAC> 设备段（MAC 大小写不敏感；设备段不存在时返回空对象）
+    /// @brief 读取 app.devices.<MAC> 设备段（MAC 大小写不敏感；设备段不存在时返回空对象）
+    /// @param mac 设备 MAC
+    /// @return 设备配置段；不存在时为空对象
     nlohmann::json device_section_of(const QString& mac) {
         const nlohmann::json devices = AppConfig::instance().get_value<nlohmann::json>(
             "app.devices", nlohmann::json::object());
@@ -79,7 +87,11 @@ namespace {
         return nlohmann::json::object();
     }
 
-    // 取设备段里的数值键（键缺失或不是数字时返回 false，value 保持原值）
+    /// @brief 取设备段里的数值键（键缺失或不是数字时返回 false，value 保持原值）
+    /// @param section 设备配置段
+    /// @param key 键名
+    /// @param value 读出的数值
+    /// @return 是否取到数值
     bool device_section_value(const nlohmann::json& section, const char* key, int* value) {
         const nlohmann::json::const_iterator it = section.find(key);
         if (it == section.end() || !it->is_number()) {
@@ -89,7 +101,9 @@ namespace {
         return true;
     }
 
-    // 强度命令的通道号（字符串 "A"/"B" 或数字 1/2，其它按 A 处理）
+    /// @brief 强度命令的通道号（字符串 "A"/"B" 或数字 1/2，其它按 A 处理）
+    /// @param value 通道参数
+    /// @return 通道号
     int strength_channel(const QJsonValue& value) {
         if (value.isString()) {
             const int index = channel_index_of(value.toString());
@@ -161,8 +175,7 @@ void DeviceController::initialize() {
         rule_wave_[1] = RuleWaveState();
     });
 
-    // 配置变化（外部手改文件或应用内写入）后按新上下限广播；延到事件循环再读，
-    // 避免在配置通知持锁期间回调 AppConfig 的加锁接口
+    // 配置变化（外部手改文件或应用内写入）后按新上下限广播；延到事件循环再读
     AppConfig::instance().add_config_listener("all", [self = QPointer<DeviceController>(this)]() {
         if (self.isNull()) {
             return;
@@ -179,7 +192,7 @@ void DeviceController::initialize() {
     connect(&RuleManager::instance(), &RuleManager::rule_command_ready,
         this, [this](const QJsonObject& cmd) { send_command(cmd); });
 
-    // 内置中转服务随应用启动，配置页可立即展示配对二维码
+    // 内置中转服务随应用启动，配置页立即展示配对二维码
     connectDevice();
 }
 
@@ -188,8 +201,7 @@ void DeviceController::attach_output(IOutputDevice* output) {
         return;
     }
     outputs_.append(output);
-    // 设备先于本类销毁时把它移出列表：设备析构期间仍会发状态信号，回调一路走到
-    // online_outputs() 逐个解引用，残留裸指针会踩到已销毁对象（实测段错误）
+    // 设备先于本类销毁时把它移出列表
     connect(output, &QObject::destroyed, this, [this, output]() {
         outputs_.removeAll(output);
         connection_order_.remove(output);
@@ -197,7 +209,6 @@ void DeviceController::attach_output(IOutputDevice* output) {
             last_default_output_ = nullptr;
         }
     });
-    // 蓝牙连接状态直接决定输出可用性，属性需要跟着广播
     connect(output, &IOutputDevice::outputStateChanged, this, [this, output]() {
         if (output->connected()) {
             // 连接顺序用于同类型多台设备时「先连接的优先」评选
@@ -206,7 +217,7 @@ void DeviceController::attach_output(IOutputDevice* output) {
             }
             notify_experimental_device(output);
         }
-        // 只有默认设备换了（离线或另一台接管）才清空通道波形；其它设备断开重连不影响在用链路
+        // 默认设备换了（离线或另一台接管）清空通道波形
         if (IOutputDevice* current = default_output(); current != last_default_output_) {
             const bool had_default = last_default_output_ != nullptr;
             last_default_output_ = current;
@@ -251,7 +262,7 @@ void DeviceController::detach_output(IOutputDevice* output) {
     if (last_default_output_ == output) {
         last_default_output_ = nullptr;
     }
-    // 登记表变化后在线设备与默认设备都要重新评选（波形与强度由随后的一次链路状态变化接管）
+    // 登记表变化后在线设备与默认设备重新评选
     emit outputReadyChanged();
     emit outputDevicesChanged();
     emit defaultDeviceChanged();
@@ -302,7 +313,7 @@ EventChannelConfig DeviceController::limits_for(const QString& mac, const QStrin
     if (device.isEmpty() || (!is_a && !is_b)) {
         return config;
     }
-    // 设备特有键直接读配置：配置改动经配置系统重读后进入内存，本类不另存快照
+    // 设备特有键直接读配置：配置改动经配置系统重读后进入内存
     const nlohmann::json section = device_section_of(device);
     device_section_value(section, is_a ? "limit_a" : "limit_b", &config.limit);
     device_section_value(section, is_a ? "safety_a" : "safety_b", &config.safety);
@@ -347,10 +358,8 @@ bool DeviceController::setDeviceLimit(const QString& mac, const QString& channel
     config.save_all();
     LOG_MODULE("DeviceController", "setDeviceLimit", LOG_INFO,
         "设备通道上限已写入 " << key.toStdString() << "=" << clamped);
-    // 默认设备的生效值可能随之变化：广播一次让看板与迷你窗跟上
     refresh_limits();
-    // 写入的是设备键而不是通道键：refresh_limits() 只在通道值变化时广播，
-    // 这里补一次广播，让上下限输入框按新值立即回读（离线设备同样适用）
+    // 写入的是设备键而不是通道键：refresh_limits() 只在通道值变化时广播
     emit limitsChanged();
     return true;
 }
@@ -424,7 +433,7 @@ QVariantList DeviceController::outputDeviceTargets() const {
         entry.insert(QStringLiteral("online"), true);
         targets.append(entry);
     }
-    // 已记忆设备：app.devices 里出现过的 MAC，设备下线后仍可选中（规则会记 WARN 且不输出）
+    // 已记忆设备：app.devices 里出现过的 MAC，设备下线后仍可选中
     const nlohmann::json devices = AppConfig::instance().get_value<nlohmann::json>(
         "app.devices", nlohmann::json::object());
     if (!devices.is_object()) {
@@ -722,7 +731,7 @@ void DeviceController::setOutputTarget(const QString& channel, const QString& ta
     if (outputTarget(channel) == target) {
         return;
     }
-    // 切目标：先停旧目标波形（事件与规则波形状态一并清空），再落盘，最后按当前强度重发
+    // 切目标：先停旧目标波形，再落盘，最后按当前强度重发
     if (IOutputDevice* device = active_output(index)) {
         device->stop_wave(index + 1);
     }
@@ -1120,5 +1129,5 @@ int DeviceController::take_event_wave_writes(int index) {
     return writes;
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_DeviceController.inc"

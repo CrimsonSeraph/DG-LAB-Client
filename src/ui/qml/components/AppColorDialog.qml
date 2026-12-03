@@ -3,8 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // 自绘取色对话框：颜色预览 + HEX 输入 + 色相/饱和度/明度三条滑杆，确定后由 C++ 写回主题。
-// 交互约定：本文件不写任何信号处理器；滑杆 moved()、输入框 textEdited / editingFinished 与
-// 两个按钮的点击全部由 UiConnector 按 objectName 连接，HSV 与 HEX 的换算也在 C++ 侧完成。
 // 对外只有两个属性：selectedColor（预览与写回用）与 hexError（格式校验提示），都由 C++ 写入。
 AppDialog {
     id: root

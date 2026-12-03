@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 
 // 滑块：细轨道 + 强调色已选段 + 圆形强调色手柄，showValue 打开时右侧显示 valueText。
-// 用法：AppSlider { from: 0; to: 100; value: 30; step: 1; showValue: true }
 
 Item {
     id: root
@@ -21,7 +20,7 @@ Item {
     readonly property int handleSize: ComponentStyle.checkIndicatorSize
     readonly property int valueLabelWidth: 40
 
-    signal moved()
+    signal moved
 
     implicitWidth: 220
     implicitHeight: ComponentStyle.swatchHeight

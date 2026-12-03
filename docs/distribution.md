@@ -141,24 +141,6 @@ binding = "ASSETS"
 
 `wrangler deploy` 把 `public/` 当作完整的静态资源集合整体替换：少放一个文件等于删掉线上那一份。应用发布线写 `manifest.json` 与 `registry.json` 并在上传前逐个 `test -f` 校验，插件发布线写 `registry.json` 与镜像后的 `banners/`。
 
-## 常见失败与处置
-
-| 现象 | 原因 | 处置 |
-| --- | --- | --- |
-| 插件工作流报「标签归属错误」 | 打了 `v1.2.3` 这类应用标签 | 插件标签改成 `<插件>-v<版本>` |
-| 报「版本不一致」 | 标签版本与 `plugins/<插件>/meta/plugin.json` 的 `version` 不同 | 改 `plugin.json` 后重打标签 |
-| 报「标识不一致」 | 侧车 `id` 与 `plugins/` 下的目录名不同 | 让两者一致，`id` 同时是市场里的插件键 |
-| 报「插件未注册」 | `plugins/<插件>/CMakeLists.txt` 里没有 `dgl_add_plugin(dgl_<插件>_plugin ...)` | 补注册，目标名固定为 `dgl_<插件>_plugin` |
-| 报「侧车缺失」或 `build 下没有 */plugins/<目标名>/plugin.json` | `META_DIR` 没指向侧车目录，或 `dgl_add_plugin` 参数漏写 | 检查 `META_DIR` 与构建后的复制路径 |
-| 报「产物缺失」 | 动态库没落到 `plugins/` | 看失败日志里的候选路径，确认 CMake 目标构建成功 |
-| 报「zip 结构错误」 | 根目录不是 `<目标名>/` 或缺少 `plugin.json` | 回到 `dgl_add_plugin` 的配置 |
-| 应用发版报「缺少 Windows 安装包 / macOS dmg / Linux AppImage」 | `dist/` 里没有匹配挑包通配的文件 | 补构建产物，或核对产物命名 |
-| `wrangler deploy` 报 `Cannot use assets with a binding in an assets-only Worker` | `[assets]` 里有 `binding` 却没有 `main` | 恢复 `main = "worker.js"` |
-| 线上请求 HTTP 500 `error code: 1101` | 部署成了无脚本的纯 assets Worker | 同上，恢复「脚本 + ASSETS 绑定」 |
-| 部署后某份清单 404 | 最近一次 deploy 的 `public/` 里没有该文件，整体替换把它删了 | 补齐 `public/` 后重新 `wrangler deploy`，两条线都要确认该带的文件 |
-| 插件启用后提示缺少 `dglab_plugin_sdk` | 手动解压时只放了 `<目标名>/`，或用了被裁过的残包 | 重跑应用安装包，确认 SDK 与可执行文件同级 |
-| 插件已发布但市场里看不到 | 资产命名不符 `<插件>-<版本>-<平台>.zip`，或 tag 不合契约 | 按契约重命名资产并重传 |
-
 ## 插件发布操作清单
 
 1. 在 `plugins/<插件>/` 下写源码，侧车目录放 `plugin.json`，在该目录的 `CMakeLists.txt` 里用 `dgl_add_plugin(dgl_<插件>_plugin ... META_DIR meta)` 注册；用到 SDK 就补 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`；Python 脚本放 `plugins/<插件>/meta/python/`。

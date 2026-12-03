@@ -4,7 +4,6 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 
 // 主窗口：左侧导航（图标 + 文字）+ 内容区 + 底部状态栏。
-// 交互约定：本文件不写信号处理器，导航与左下角面板入口由 C++（UiConnector）按 objectName 连接。
 ApplicationWindow {
     id: root
 
@@ -450,8 +449,7 @@ ApplicationWindow {
         nameFilters: [qsTr("波形文件 (*.json *.pulse *.zip)"), qsTr("JSON (*.json)"), qsTr(".pulse (*.pulse)"), qsTr("波形归档 (*.zip)")]
     }
 
-    // 规则可视化编辑器：独立顶层窗口（首页 / 配置页入口打开），
-    // 未保存改动的三选确认声明在编辑器窗口内部，跟着它一起显示
+    // 规则可视化编辑器：独立顶层窗口（首页 / 配置页入口打开）
     RuleEditorDialog {
         id: ruleEditorDialog
     }

@@ -15,11 +15,9 @@ Item {
     // 与插件卡同一份数据（pluginCenterPage.ruleGraphPlugins）派生：该插件已有规则图文件时为真
     property bool hasRuleGraph: false
 
-    signal back()
+    signal back
 
-    readonly property string moduleName: (root.item !== null && root.item.moduleName !== undefined)
-        ? String(root.item.moduleName)
-        : ""
+    readonly property string moduleName: (root.item !== null && root.item.moduleName !== undefined) ? String(root.item.moduleName) : ""
     readonly property bool enabledState: root.item !== null && root.item.enabled === true
     // 头图遮罩不透明度：压暗图片左侧，保证叠在上面的文字可读
     readonly property real bannerScrimOpacity: 0.9
@@ -110,9 +108,18 @@ Item {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
 
-                    GradientStop { position: 0.0; color: Theme.windowBg }
-                    GradientStop { position: 0.6; color: Theme.windowBg }
-                    GradientStop { position: 1.0; color: Theme.transparentFill }
+                    GradientStop {
+                        position: 0.0
+                        color: Theme.windowBg
+                    }
+                    GradientStop {
+                        position: 0.6
+                        color: Theme.windowBg
+                    }
+                    GradientStop {
+                        position: 1.0
+                        color: Theme.transparentFill
+                    }
                 }
             }
 
@@ -153,9 +160,7 @@ Item {
                     }
 
                     Text {
-                        visible: root.item !== null
-                            && root.item.version !== undefined
-                            && String(root.item.version).length > 0
+                        visible: root.item !== null && root.item.version !== undefined && String(root.item.version).length > 0
                         text: visible ? qsTr("v%1").arg(String(root.item.version)) : ""
                         color: Theme.textMuted
                         font.pixelSize: Typography.fontBody
@@ -165,9 +170,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: (root.item === null || root.item.description === undefined)
-                        ? ""
-                        : String(root.item.description)
+                    text: (root.item === null || root.item.description === undefined) ? "" : String(root.item.description)
                     color: Theme.textSecondary
                     font.pixelSize: Typography.fontBody
                     wrapMode: Text.WordWrap
@@ -183,8 +186,7 @@ Item {
                 anchors.rightMargin: Metrics.spacing2xl
                 spacing: Metrics.spacingMd
 
-                // 规则入口：口径与插件卡一致（未启用不显示；无规则图文件为「创建规则」，有则「编辑规则」），
-                // 点击由 C++（UiConnector）按 objectName 连接并直达该插件图
+                // 规则入口：口径与插件卡一致
                 AppButton {
                     id: ruleEntryButton
 

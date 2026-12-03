@@ -17,11 +17,7 @@ class QNetworkAccessManager;
 class QNetworkReply;
 
 // MarketBridge - 插件市场桥接（QML 上下文属性 market）
-// 职责：拉取插件清单、与本地已装版本比对给出 install / update / installed 三态，
-//      把安装入口转发给 ModuleManager（下载、校验、解压与替换都在那边完成），
-//      并把下载进度与安装结果回写到清单项上
-// 清单落盘：拉取成功后写 <config>/market/registry.json，启动只读这份缓存不联网，
-// 只有 refresh()（用户点刷新清单）才强制走网络并覆盖缓存
+// 清单落盘：拉取成功后写 <config>/market/registry.json，启动只读这份缓存不联网
 class MarketBridge : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString sourceUrl READ source_url CONSTANT)
@@ -31,15 +27,27 @@ class MarketBridge : public QObject {
     Q_PROPERTY(QString updatedAt READ updated_at NOTIFY pluginsChanged)
 
 public:
+    /// @brief 构造插件市场桥接
+    /// @param parent 父对象
     explicit MarketBridge(QObject* parent = nullptr);
 
     /// @brief 接入模块管理器的安装进度与结果信号
     void initialize();
 
+    /// @brief 清单源地址（app.market.registry_url）
+    /// @return 清单源地址
     QString source_url() const { return source_url_; }
+    /// @brief 是否正在拉取清单
+    /// @return 正在拉取返回 true
     bool loading() const { return loading_; }
+    /// @brief 最近一次刷新失败的原因
+    /// @return 失败原因，刷新成功时为空串
     QString last_error() const { return last_error_; }
+    /// @brief 插件清单条目（含已装版本、三态与下载进度）
+    /// @return 每个插件一项的变体列表
     QVariantList plugins() const;
+    /// @brief 清单生成时间（registry 的 generatedAt）
+    /// @return 清单生成时间文本，未知时为空串
     QString updated_at() const { return updated_at_; }
 
     /// @brief 重新拉取插件清单
@@ -50,7 +58,9 @@ public:
     Q_INVOKABLE void install(const QString& id);
 
 signals:
+    /// @brief 加载状态或错误信息变化
     void stateChanged();
+    /// @brief 清单条目或清单生成时间变化
     void pluginsChanged();
 
     /// @brief 清单刷新结束

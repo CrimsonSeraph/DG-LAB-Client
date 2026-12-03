@@ -14,6 +14,9 @@ import :DebugLogUtils;
 
 namespace DebugLogUtil {
 
+    /// @brief 同一去重键是否首次打点
+    /// @param key 去重键
+    /// @return 是否为该键首次打点
     bool should_log_once(const std::string& key) {
         static thread_local std::set<std::string> reported;
         constexpr std::size_t kMaxKeys = 64;

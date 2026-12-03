@@ -28,7 +28,12 @@ import :ConfigStructs;
 import :DebugLog;
 
 namespace {
-    // 解析日志行中的级别标签并按过滤条件判断是否导出（手动导出逐行过滤用）
+    /// @brief 解析日志行中的级别标签并按过滤条件判断是否导出（手动导出逐行过滤用）
+    /// @param line 日志行
+    /// @param filter_level 过滤档位
+    /// @param only_level 是否只导出该档位
+    /// @param level_above 是否导出不低于该档位的行
+    /// @return 是否导出该行
     bool should_export_line(const QString& line, int filter_level, bool only_level, bool level_above) {
         static const QRegularExpression level_re("\\((DEBUG|INFO|WARN|ERROR|NONE)\\)");
         QRegularExpressionMatch match = level_re.match(line);
@@ -48,8 +53,6 @@ namespace {
         return level_above ? (value >= filter_level) : (value <= filter_level);
     }
 } // namespace
-
-// 构造/析构（public）
 
 LogExporter::LogExporter() = default;
 

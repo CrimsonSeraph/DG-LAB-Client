@@ -11,8 +11,6 @@ export module Dglab.Ble:OpossumFrames;
 
 export {
     // OpossumFrames - 负鼠振动控制器 V1 的指令构造与波形转换（纯函数）
-    // GATT 与郊狼 V3 相同（0x180C / 写 0x150A / 通知 0x150B），指令集见上游
-    // DG-LAB-OPENSOURCE/opossum-vibrate-controller/README_CN.md
     namespace opossum_frames {
 
         constexpr quint8 kNoChange = 0xFF; ///< B3「该通道强度不改」
@@ -23,13 +21,17 @@ export {
         constexpr int kB2Size = 24;        ///< B2 指令完整长度
         constexpr int kB2ShortSize = 20;   ///< B2 指令截断长度（写特征标称上限）
 
-        // 判断字符是否为十六进制数字
+        /// @brief 判断字符是否为十六进制数字
+        /// @param ch 待判定字符
+        /// @return 是返回 true
         inline bool is_hex_digit(QChar ch) {
             const ushort code = ch.unicode();
             return (code >= '0' && code <= '9') || (code >= 'A' && code <= 'F') || (code >= 'a' && code <= 'f');
         }
 
-        // 判断 4 字节波形数据是否全部落在 0 ~ 100
+        /// @brief 判断 4 字节波形数据是否全部落在 0 ~ 100
+        /// @param bytes 4 字节波形数据
+        /// @return 合法返回 true
         inline bool wave_bytes_valid(const QByteArray& bytes) {
             if (bytes.size() != 4) {
                 return false;
@@ -73,7 +75,9 @@ export {
             return frame;
         }
 
-        // 强度值转 1 字节：负数表示该通道不改（0xFF），其余钳制在 0 ~ 200
+        /// @brief 强度值转 1 字节（负数表示该通道不改，其余钳制在 0 ~ 200）
+        /// @param value 强度值
+        /// @return 协议字节
         inline char intensity_byte(int value) {
             if (value < 0) {
                 return static_cast<char>(kNoChange);
@@ -93,7 +97,8 @@ export {
             return frame;
         }
 
-        // B2 指令的 21 字节固定写入段
+        /// @brief B2 指令的 21 字节固定写入段
+        /// @return 固定字节块
         inline QByteArray b2_fixed_block() {
             return QByteArray::fromHex("FFFF00FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF0809");
         }

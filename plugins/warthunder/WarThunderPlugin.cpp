@@ -49,7 +49,9 @@ static const FieldSpec k_fields[] = {
 // 数值表条目数
 static const int k_field_count = static_cast<int>(sizeof(k_fields) / sizeof(k_fields[0]));
 
-// 键名规范化：转小写并去掉空白，用于大小写与空格不敏感匹配
+/// @brief 键名规范化：转小写并去掉空白，用于大小写与空格不敏感匹配
+/// @param key 原始字段名
+/// @return 归一后的字段名
 static QString normalize_key(const QString& key) {
     QString normalized;
     normalized.reserve(key.size());
@@ -63,7 +65,9 @@ static QString normalize_key(const QString& key) {
     return normalized;
 }
 
-// 建立规范化键名索引；同一规范化键名重复出现时保留首个
+/// @brief 建立规范化键名索引；同一规范化键名重复出现时保留首个
+/// @param state 遥测状态对象
+/// @return 归一字段名到取值的映射
 static QHash<QString, QJsonValue> build_index(const QJsonObject& state) {
     QHash<QString, QJsonValue> index;
     index.reserve(state.size());
@@ -77,7 +81,10 @@ static QHash<QString, QJsonValue> build_index(const QJsonObject& state) {
     return index;
 }
 
-// 取数值：接受数字、布尔（false → 0，true → 1）与数字字符串，其它类型视为缺失
+/// @brief 取数值：接受数字、布尔（false → 0，true → 1）与数字字符串，其它类型视为缺失
+/// @param value JSON 取值
+/// @param out 读出的数值
+/// @return 是否取到数值
 static bool read_number(const QJsonValue& value, double* out) {
     if (value.isDouble()) {
         const double number = value.toDouble();
@@ -122,7 +129,10 @@ static bool find_number(const QHash<QString, QJsonValue>& index, const char* pri
     return false;
 }
 
-// 定标：原值乘倍数四舍五入后钳到写入范围
+/// @brief 定标：原值乘倍数四舍五入后钳到写入范围
+/// @param raw 原始数值
+/// @param spec 字段规格
+/// @return 定标后的整数值
 static int scale_value(double raw, const FieldSpec& spec) {
     if (!std::isfinite(raw)) {
         return 0;
@@ -277,17 +287,21 @@ void WarThunderPlugin::log_throttled(const std::string& message) {
 
 // 动态库导出（extern "C" 工厂函数）
 extern "C" {
+/// @brief 插件接口版本号
+/// @return 接口版本号
 PLUGIN_EXPORT int get_plugin_api_version() {
     // 宿主加载时校验：返回值必须等于 PLUGIN_API_VERSION
     return PLUGIN_API_VERSION;
 }
 
+/// @brief 创建插件实例
+/// @return 插件实例
 PLUGIN_EXPORT IPlugin* create_plugin() {
-    // 内存隔离：实例在插件内部 new，由 destroy_plugin 在插件内部 delete，
-    // 宿主不得直接 delete 或跨模块分配内存
     return new WarThunderPlugin();
 }
 
+/// @brief 销毁插件实例
+/// @param plugin 插件实例
 PLUGIN_EXPORT void destroy_plugin(IPlugin* plugin) {
     delete plugin;
 }

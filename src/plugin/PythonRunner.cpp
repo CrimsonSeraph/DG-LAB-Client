@@ -22,7 +22,9 @@ namespace {
     // kill 之后回收进程的等待上限
     constexpr int kKillTimeoutMs = 2000;
 
-    // 参数串切分：空白分隔，双引号包住的部分整体作为一个参数
+    /// @brief 参数串切分：空白分隔，双引号包住的部分整体作为一个参数
+    /// @param text 命令行文本
+    /// @return 切分出的参数列表
     QStringList split_arguments(const QString& text) {
         QStringList arguments;
         QString current;
@@ -49,7 +51,11 @@ namespace {
         return arguments;
     }
 
-    // 按容量写缓冲区：始终 NUL 结尾，容量为 0 或指针为空时不写任何字节
+    /// @brief 按容量写缓冲区：始终 NUL 结尾，容量为 0 或指针为空时不写任何字节
+    /// @param buffer 输出缓冲
+    /// @param capacity 缓冲容量
+    /// @param data 写入内容
+    /// @param truncated 是否被截断
     void write_buffer(char* buffer, std::size_t capacity, const QByteArray& data, bool* truncated) {
         if (truncated != nullptr) *truncated = false;
         const std::size_t size = static_cast<std::size_t>(data.size());
@@ -63,11 +69,18 @@ namespace {
         if (truncated != nullptr) *truncated = size > copied;
     }
 
-    // 容量大于 0 时缓冲必须非空，否则无处可写
+    /// @brief 容量大于 0 时缓冲为非空
+    /// @param buffer 待检查缓冲
+    /// @param capacity 缓冲容量
+    /// @return 缓冲是否可用
     bool buffer_ok(const char* buffer, std::size_t capacity) {
         return capacity == 0 || buffer != nullptr;
     }
 
+    /// @brief 写入消息到缓冲
+    /// @param buffer 输出缓冲
+    /// @param capacity 缓冲容量
+    /// @param message 消息内容
     void write_message(char* buffer, std::size_t capacity, const QByteArray& message) {
         write_buffer(buffer, capacity, message, nullptr);
     }

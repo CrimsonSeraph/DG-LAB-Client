@@ -3,8 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 // 插件市场：registry 清单驱动的插件安装与更新入口。
-// 清单项的三态（install / update / installed）与安装进度都来自 C++ 桥接 market；
-// 交互约定：本文件不写信号处理器，刷新与卡片上的操作按钮都由 C++（UiConnector）按 objectName 连接。
 Item {
     id: page
 
@@ -28,9 +26,7 @@ Item {
                 objectName: "marketHeader"
                 Layout.fillWidth: true
                 title: qsTr("插件市场")
-                subtitle: market.loading
-                    ? qsTr("正在获取插件清单…")
-                    : qsTr("清单 %1 个插件").arg(market.plugins.length)
+                subtitle: market.loading ? qsTr("正在获取插件清单…") : qsTr("清单 %1 个插件").arg(market.plugins.length)
 
                 AppButton {
                     objectName: "marketRefreshButton"
@@ -60,9 +56,7 @@ Item {
                     Text {
                         objectName: "marketUpdatedText"
                         Layout.fillWidth: true
-                        text: market.updatedAt.length > 0
-                            ? qsTr("清单时间 %1").arg(market.updatedAt)
-                            : qsTr("尚未获取清单")
+                        text: market.updatedAt.length > 0 ? qsTr("清单时间 %1").arg(market.updatedAt) : qsTr("尚未获取清单")
                         color: Theme.textMuted
                         font.pixelSize: Typography.fontBody
                         elide: Text.ElideRight
@@ -96,8 +90,7 @@ Item {
                         font.pixelSize: Typography.fontBody
                     }
 
-                    // 与插件中心同一套网格：固定两列、行数不限，卡片各按统一高度顶对齐；
-                    // 窄窗口下两列照旧（不对宽度分档），与插件中心的行为一致
+                    // 与插件中心同一套网格：固定两列、行数不限，卡片各按统一高度顶对齐
                     GridLayout {
                         objectName: "marketList"
                         Layout.fillWidth: true

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // 事件 schema 分区的接口单元，只放声明；实现单元见 src/event/EventDefinition.cpp
-// 实体：EventCompare / EventTrigger / EventOption / EventDefinition 与三个解析函数
 
 module;
 

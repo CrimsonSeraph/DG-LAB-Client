@@ -14,8 +14,7 @@ import :EventEngine;
 import Dglab.EventModel;
 
 // EventRuntime - 事件引擎宿主（数值变化入口与固定帧推进）
-// 连接模块管理器的数值变化与插件状态变化，按 100ms 帧推进引擎，
-// 对外暴露通道强度与触发流水；不参与蓝牙与网络输出
+// 连接模块管理器的数值变化与插件状态变化，按 100ms 帧推进引擎
 export class EventRuntime : public QObject {
     Q_OBJECT
 

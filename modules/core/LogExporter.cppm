@@ -36,7 +36,6 @@ public:
         std::string dir = "./log/handle"; ///< 手动日志目录（相对程序目录）
     };
 
-    // 构造/析构
     LogExporter();
     ~LogExporter();
 
@@ -93,7 +92,6 @@ public:
     QString manual_dir_absolute() const;
 
 private:
-    // 成员变量
     AutoSettings auto_settings_;         ///< 自动日志设置
     ManualSettings manual_settings_;     ///< 手动日志设置
     mutable std::recursive_mutex mutex_; ///< 保护自动日志文件写入（持锁内 LOG_MODULE 递归进入 sink 需可重入）
@@ -104,7 +102,6 @@ private:
     qint64 auto_log_size_ = 0;     ///< 自动日志当前文件大小
     bool auto_log_active_ = false; ///< 自动日志运行标志
 
-    // 私有辅助函数
     /// @brief 判断日志级别是否满足过滤条件
     /// @param level 日志级别
     /// @param filter_level 过滤级别

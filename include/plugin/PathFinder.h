@@ -4,7 +4,6 @@
 #pragma once
 
 // 插件 SDK 导出宏：Windows 区分导出与导入，其余平台用默认可见性
-// 两个公开头各自守卫定义一份，调用方的包含顺序不影响结果
 #ifndef DGLAB_SDK_EXPORT
 #if defined(_WIN32)
 #if defined(DGLAB_SDK_BUILD)

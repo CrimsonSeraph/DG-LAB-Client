@@ -4,17 +4,13 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 
 // 规则可视化编辑器（ComfyUI / UE 蓝图风格）。
-//
-// 信号处理器例外：本编辑器的画布与节点手势（拖动、滚轮缩放、右键菜单、快捷键）
 // 属于 src/ui/README.md 中登记的"必须使用手势的视图"，允许写处理器；处理器只改画布自身的
-// 视图属性（平移、缩放、拖动增量）或调用 ruleGraph（C++）的方法，图的增删改/复制粘贴/写回
-// 全部在 C++ 完成。
 Window {
     id: dialog
 
     objectName: "ruleEditorDialog"
     title: qsTr("规则编辑器")
-    // 独立窗口：原生标题栏提供拖四边缩放、最大化、最小化与关闭；
+    // 独立窗口：原生标题栏提供拖四边缩放、最大化、最小化与关闭
     // 尺寸下限取令牌，默认尺寸取令牌，用户拉伸后的尺寸由窗口自己保存
     width: ComponentStyle.dialogRuleEditorWidth
     height: ComponentStyle.dialogRuleEditorHeight
@@ -23,7 +19,6 @@ Window {
     color: Theme.surface
     visible: false
 
-    // 当前图标题：无插件 = 总规则图，否则取插件显示名
     function currentGraphTitle() {
         var plugin = ruleGraph.currentGraphPlugin;
         if (plugin === "") {
@@ -348,8 +343,7 @@ Window {
                     return (y - panY) / zoom;
                 }
 
-                // 节点高度：行数由 C++ 给出（输入端口 + 通道节点的目标设备行 + 默认输出节点的引用行），
-                // 代理、命中测试与 C++ 的适配视图共用同一个 rowCount
+                // 节点高度：行数由 C++ 给出（输入端口 + 通道节点的目标设备行 + 默认输出节点的引用行）
                 function nodeHeight(n) {
                     return n.headerHeight + n.portInset + n.rowCount * n.portSpacing + Metrics.spacingLg;
                 }
@@ -414,8 +408,7 @@ Window {
                     }
                 }
 
-                // 端口命中容差是屏幕像素，换算成世界单位要除以 zoom，
-                // 否则 0.4 倍下命中区缩水、2 倍下过大
+                // 端口命中容差是屏幕像素，换算成世界单位要除以 zoom
                 function portHitTolerance() {
                     return ComponentStyle.graphPortHitTolerance / zoom;
                 }
@@ -454,7 +447,6 @@ Window {
                 }
 
                 // 连线命中：把连线曲线按等参折线采样，取容差内距离最近的一条，返回连线 id（0 = 未命中）。
-                // 参数是画布内（屏幕）坐标；曲线控制点与绘制使用同一组偏移，容差同样按屏幕恒定。
                 function edgeAt(sx, sy) {
                     var wx = toWorldX(sx);
                     var wy = toWorldY(sy);
@@ -486,8 +478,7 @@ Window {
                     return hit;
                 }
 
-                // 无限网格背景：网格线铺满可视区域，起点由画布平移量对步长取模得到，
-                // 因此任意平移距离下网格都不会跑出视口；间距与缩放同步，缩放过小时整体隐藏
+                // 无限网格背景：网格线铺满可视区域，起点由画布平移量对步长取模得到
                 Item {
                     id: infiniteGrid
 
@@ -495,7 +486,7 @@ Window {
                     z: -1
 
                     readonly property real gridStep: ComponentStyle.graphGridSize * canvas.zoom
-                    // 取模偏移落回 (-步长, 0]，保证第一根线画在视口外一格之内，平移任意距离都不会留白
+                    // 取模偏移落回
                     readonly property real offsetX: {
                         if (infiniteGrid.gridStep <= 0) {
                             return 0;
@@ -511,12 +502,8 @@ Window {
                         return remainder > 0 ? remainder - infiniteGrid.gridStep : remainder;
                     }
                     // 竖线与横线的条数：铺满当前视口，多留一条盖住右边缘与下边缘
-                    readonly property int columnCount: infiniteGrid.gridStep <= 0
-                        ? 0
-                        : Math.ceil(infiniteGrid.width / infiniteGrid.gridStep) + 1
-                    readonly property int rowCount: infiniteGrid.gridStep <= 0
-                        ? 0
-                        : Math.ceil(infiniteGrid.height / infiniteGrid.gridStep) + 1
+                    readonly property int columnCount: infiniteGrid.gridStep <= 0 ? 0 : Math.ceil(infiniteGrid.width / infiniteGrid.gridStep) + 1
+                    readonly property int rowCount: infiniteGrid.gridStep <= 0 ? 0 : Math.ceil(infiniteGrid.height / infiniteGrid.gridStep) + 1
 
                     visible: gridStep >= 6
 
@@ -1133,7 +1120,6 @@ Window {
         }
     }
 
-    // 未保存改动的三选确认：声明在编辑器窗口内部，弹层因此附着在编辑器的 Overlay 上，
     // 显示在编辑器之上（主窗口保持可用，编辑器不做 ApplicationModal）
     RuleDiscardDialog {
         id: ruleDiscardDialog

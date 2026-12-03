@@ -11,7 +11,6 @@ export module Dglab.Module:DataListener;
 
 
 // IDataParser - 数据解析器抽象接口
-// 将收到的原始字节解析为 JSON 对象（传输协议与 JSON 解析解耦点）
 export class IDataParser {
 public:
     virtual ~IDataParser() = default;
@@ -60,7 +59,8 @@ public:
     /// @brief 数据处理器类型：收到并识别来源后的回调
     using DataHandler = std::function<void(const QJsonObject&)>;
 
-    // 构造/析构
+    /// @brief 构造数据监听器
+    /// @param parent 父对象
     explicit DataListener(QObject* parent = nullptr);
 
     // 监听控制
@@ -131,7 +131,6 @@ private slots:
     void on_udp_ready_read();
 
 private:
-    // 私有辅助函数
     /// @brief 解析原始数据、识别来源并分发（HTTP 与 UDP 共用入口）
     /// @param raw 原始字节
     void handle_raw_data(const QByteArray& raw);
@@ -147,7 +146,6 @@ private:
     /// @param data 数据对象
     void dispatch(const QString& source, const QString& type, const QJsonObject& data);
 
-    // 成员变量
     int port_ = 0;                                                ///< 监听端口
     bool is_listening_ = false;                                   ///< 监听标志
     Protocol protocol_ = Protocol::HTTP;                          ///< 当前监听协议

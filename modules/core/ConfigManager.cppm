@@ -30,6 +30,8 @@ public:
     /// @brief 构造函数
     /// @param path 配置文件路径，默认为 "config.json"
     explicit ConfigManager(const std::string& path = "config.json");
+
+    /// @brief 析构配置管理器，释放持有的配置资源
     virtual ~ConfigManager();
 
     // 加载、重读与保存
@@ -98,6 +100,7 @@ public:
 
     // 原始访问
     /// @brief 获取原始 JSON 配置（只读）
+    /// @return 配置 JSON 引用
     inline const nlohmann::json& raw() const { return config_; }
 
     // 验证

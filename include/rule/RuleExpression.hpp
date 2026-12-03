@@ -6,7 +6,6 @@
 #include <string>
 
 // 规则表达式求值（QJSEngine），保留普通头 + 常规 TU，规则模块只调用这个函数
-// 不进模块的原因见 docs/architecture.md 的「迁移遗留清单」
 
 /// @brief 用 QJSEngine 求值一条规则表达式
 /// @param expression 表达式文本

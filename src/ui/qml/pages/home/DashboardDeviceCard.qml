@@ -34,9 +34,7 @@ GlassCard {
             Text {
                 objectName: "dashboardDeviceName"
                 Layout.fillWidth: true
-                text: root.connectionCount > 0
-                    ? qsTr("已连接设备 ×%1").arg(root.connectionCount)
-                    : qsTr("未连接设备")
+                text: root.connectionCount > 0 ? qsTr("已连接设备 ×%1").arg(root.connectionCount) : qsTr("未连接设备")
                 color: Theme.textPrimary
                 font.pixelSize: Typography.fontSubtitle
                 font.bold: true
@@ -81,8 +79,7 @@ GlassCard {
         }
     }
 
-    // 默认设备：只列在线输出设备（郊狼 / 负鼠等有输出能力的型号），
-    // 切换后通道强度、波形与事件波形的下发目标一并改用该设备
+    // 默认设备：只列在线输出设备（郊狼 / 负鼠等有输出能力的型号）
     RowLayout {
         width: parent.width
         spacing: Metrics.spacingMd
@@ -115,8 +112,7 @@ GlassCard {
     Text {
         objectName: "dashboardRelayState"
         width: parent.width
-        text: qsTr("中转 %1 · %2:%3").arg(device.connected ? qsTr("已连接") : qsTr("未启动"))
-            .arg(device.ip).arg(device.port)
+        text: qsTr("中转 %1 · %2:%3").arg(device.connected ? qsTr("已连接") : qsTr("未启动")).arg(device.ip).arg(device.port)
         color: Theme.textMuted
         font.pixelSize: Typography.fontBody
         elide: Text.ElideRight

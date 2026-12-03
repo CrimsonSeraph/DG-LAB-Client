@@ -21,7 +21,6 @@ enum class PluginLogLevel {
 };
 
 // PluginError - 插件错误码
-// 健壮性约定：所有可能失败的操作返回错误码而非抛出异常
 enum class PluginError {
     Ok = 0,             ///< 成功
     InvalidArgument,    ///< 参数无效
@@ -78,9 +77,6 @@ using PluginLogCallback = std::function<void(PluginLogLevel level,
     const std::string& message)>;
 
 // IPlugin - 插件纯虚基类
-// 所有可动态加载的模块必须实现本接口，并通过 extern "C" 的
-// create_plugin / destroy_plugin / get_plugin_api_version 导出
-// 内存隔离与错误处理约定见 include/README.md 与 plugins/README.md
 class PLUGIN_API IPlugin {
 public:
     virtual ~IPlugin() = default;
@@ -157,7 +153,6 @@ protected:
 };
 
 // PLUGIN_LOG - 插件日志宏（插件内部使用，不直接使用主程序 LOG_MODULE）
-// 用法: PLUGIN_LOG(this, PluginLogLevel::Info, "消息" << 变量);
 #define PLUGIN_LOG(plugin, level, ...)             \
     do {                                           \
         std::ostringstream oss;                    \

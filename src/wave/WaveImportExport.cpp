@@ -42,7 +42,10 @@ namespace {
     // 别名列表长度
     constexpr int KEY_COUNT_TAG = static_cast<int>(sizeof(TAG_KEYS) / sizeof(TAG_KEYS[0]));
 
-    // 读取条目的字符串字段；缺失或类型不符返回空串
+    /// @brief 读取条目的字符串字段；缺失或类型不符返回空串
+    /// @param item 条目对象
+    /// @param key 字段名
+    /// @return 字段值；缺失时为空串
     std::string string_field(const nlohmann::json& item, const char* key) {
         const auto it = item.find(key);
         if (it == item.end() || !it->is_string()) {
@@ -51,7 +54,11 @@ namespace {
         return it->get<std::string>();
     }
 
-    // 按别名列表取第一个存在的数组字段；都没有返回 nullptr
+    /// @brief 按别名列表取第一个存在的数组字段；都没有返回 nullptr
+    /// @param item 条目对象
+    /// @param keys 候选键
+    /// @param key_count 候选键个数
+    /// @return 命中的数组；未命中返回 nullptr
     const nlohmann::json* find_array(const nlohmann::json& item, const char* const* keys, int key_count) {
         for (int index = 0; index < key_count; ++index) {
             const auto it = item.find(keys[index]);
@@ -62,7 +69,12 @@ namespace {
         return nullptr;
     }
 
-    // 逐帧规范化帧数组；任一帧不合规即整条失败并记录首个非法帧
+    /// @brief 逐帧规范化帧数组；任一帧不合规即整条失败并记录首个非法帧
+    /// @param array 帧数据数组
+    /// @param byte_count 单帧字节数
+    /// @param frames 读出的帧
+    /// @param bad_frame 不合法的帧
+    /// @return 是否全部合法
     bool read_frames(const nlohmann::json& array, int byte_count, QStringList& frames, QString& bad_frame) {
         frames.clear();
         bad_frame.clear();
@@ -82,7 +94,9 @@ namespace {
         return true;
     }
 
-    // 帧序列转 JSON 字符串数组
+    /// @brief 帧序列转 JSON 字符串数组
+    /// @param frames 帧列表
+    /// @return 序列化出的数组
     nlohmann::json frames_to_json(const QStringList& frames) {
         nlohmann::json array = nlohmann::json::array();
         for (const QString& frame : frames) {
@@ -91,7 +105,9 @@ namespace {
         return array;
     }
 
-    // 标签序列转 JSON 字符串数组
+    /// @brief 标签序列转 JSON 字符串数组
+    /// @param tags 标签列表
+    /// @return 序列化出的数组
     nlohmann::json tags_to_json(const QStringList& tags) {
         nlohmann::json array = nlohmann::json::array();
         for (const QString& tag : tags) {
@@ -100,7 +116,12 @@ namespace {
         return array;
     }
 
-    // 解析单条目为波形；失败时写跳过原因并返回 false
+    /// @brief 解析单条目为波形；失败时写跳过原因并返回 false
+    /// @param item 条目对象
+    /// @param index 条目序号
+    /// @param wave 解析出的波形
+    /// @param reason 跳过原因
+    /// @return 是否解析成功
     bool parse_entry(const nlohmann::json& item, int index, Wave& wave, QString& reason) {
         if (!item.is_object()) {
             reason = QStringLiteral("第 %1 条不是波形对象").arg(index);
@@ -145,7 +166,9 @@ namespace {
         return true;
     }
 
-    // 按 UTF-8 解码 zip 条目名；非法 UTF-8 回退本地 8 位编码（部分压缩工具写 GBK）
+    /// @brief 按 UTF-8 解码 zip 条目名；非法 UTF-8 回退本地 8 位编码（部分压缩工具写 GBK）
+    /// @param raw 原始条目名
+    /// @return 解码出的条目名
     QString decode_entry_name(const char* raw) {
         const QByteArray bytes(raw);
         const QString name = QString::fromUtf8(bytes);
@@ -155,7 +178,9 @@ namespace {
         return name;
     }
 
-    // 条目名是否含绝对路径或 .. 路径段（路径穿越）
+    /// @brief 条目名是否含绝对路径或 .. 路径段（路径穿越）
+    /// @param name 条目名
+    /// @return 是否为不安全条目名
     bool unsafe_entry_name(const QString& name) {
         if (name.startsWith(QLatin1Char('/')) || name.startsWith(QLatin1Char('\\'))) {
             return true;

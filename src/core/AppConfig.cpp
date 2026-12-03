@@ -408,8 +408,6 @@ bool AppConfig::import_config(const std::string& name, const std::string& file_p
     return false;
 }
 
-// 构造与析构（private）
-
 AppConfig::AppConfig()
     : multi_config_(nullptr)
     , main_config_(nullptr)

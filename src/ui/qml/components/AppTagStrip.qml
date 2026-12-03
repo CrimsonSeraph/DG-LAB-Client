@@ -1,10 +1,8 @@
 import QtQuick
 import "TagStripMath.js" as StripMath
 
-// 可横向滚动的标签条：标签与波形名同一行、靠右排列；宽度不够时裁剪，滚轮或按住左右拖动查看其余部分。
-// 滚动的数值计算全部在 TagStripMath.js 的纯函数里（夹取两端、滚轮步进、拖动换算），本文件只负责取数。
-// 交互例外：滚轮与拖动只能由指针事件驱动，无法用 objectName + C++ 连接表达，
-// 登记在 src/ui/README.md 的「信号处理器例外」表。
+// 可横向滚动的标签条：标签与波形名同一行、靠右排列；宽度不够时裁剪
+// 滚动的数值计算全部在 TagStripMath.js 的纯函数里（夹取两端、滚轮步进、拖动换算）
 Item {
     id: root
 
@@ -52,7 +50,7 @@ Item {
         cursorShape: root.scrollable ? Qt.OpenHandCursor : Qt.ArrowCursor
 
         // 滚轮：按像素增量横向移动标签；标签全部可见时不接管滚轮，页面继续滚动
-        onWheel: function(wheel) {
+        onWheel: function (wheel) {
             if (!root.scrollable) {
                 return;
             }
@@ -62,13 +60,13 @@ Item {
         }
 
         // 按下：记录指针起点与当前已显示的偏移
-        onPressed: function(mouse) {
+        onPressed: function (mouse) {
             pointerArea.pressX = mouse.x;
             pointerArea.pressOffset = tagRow.x;
         }
 
         // 拖动：按水平位移移动标签，两端由纯函数夹紧
-        onPositionChanged: function(mouse) {
+        onPositionChanged: function (mouse) {
             if (!mouse.pressed) {
                 return;
             }

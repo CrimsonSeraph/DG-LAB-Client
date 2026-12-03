@@ -28,7 +28,9 @@ Module::Module(const std::string& name, const std::vector<std::string>& channels
 }
 
 namespace {
-    // 本地通道规范化（"A"/"a" -> "A"，无效返回空）
+    /// @brief 本地通道规范化（"A"/"a" -> "A"，无效返回空）
+    /// @param channel 待归一的通道
+    /// @return 大写通道名
     std::string normalize_channel_local(const std::string& channel) {
         std::string result = channel;
         size_t start = result.find_first_not_of(" \t");

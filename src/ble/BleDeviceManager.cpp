@@ -1,7 +1,6 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// BleDeviceManager 分区的实现单元（模块 Dglab.Ble），同时实现 BleDeviceManager、CoyoteBleController
 // 与 CoyoteBleDevice，三者与 modules/ble/BleDeviceManager.cppm 属同一分区
 // 模块声明之后不再出现 #include，末尾的 metaobject .inc 除外
 module;
@@ -42,8 +41,11 @@ import :CivetBleController;
 
 namespace {
 
-    // 模块分区之间只传 QObject*（接口不依赖 :BleDeviceManager），这里做一次 qobject_cast 还原；
+    // 模块分区之间只传 QObject*（接口不依赖 :BleDeviceManager），这里做一次 qobject_cast 还原
     // 传空时 qobject_cast 返回 nullptr
+    /// @brief 从对象取所属的蓝牙设备管理器
+    /// @param object 查询起点对象
+    /// @return 管理器实例；不在该层级时返回 nullptr
     BleDeviceManager* manager_of(QObject* object) {
         return qobject_cast<BleDeviceManager*>(object);
     }
@@ -79,13 +81,18 @@ namespace {
         {"47L127", "负鼠", true, false, false, true, "opossum", ""},
     };
 
-    // 驱动支持程度：实机验证过的驱动为已支持，驱动已实现但未验证或未实现均为实验性
+    /// @brief 驱动支持程度：实机验证过的驱动为已支持，驱动已实现但未验证或未实现均为实验性
+    /// @param has_driver 是否已加载驱动
+    /// @param verified 是否通过校验
+    /// @return 支持状态
     IOutputDevice::SupportState support_state_of(bool has_driver, bool verified) {
         return (has_driver && verified) ? IOutputDevice::SupportState::Supported
                                         : IOutputDevice::SupportState::Experimental;
     }
 
-    // 型号表条目 → 识别结果
+    /// @brief 型号表条目 → 识别结果
+    /// @param entry 模型条目
+    /// @return 设备档案
     CoyoteBleController::DeviceProfile profile_of_entry(const ModelEntry& entry) {
         CoyoteBleController::DeviceProfile profile;
         profile.model = QString::fromLatin1(entry.prefix);
@@ -99,7 +106,9 @@ namespace {
         return profile;
     }
 
-    // 型号标识 → 型号表条目（MAC 记忆与首帧反推共用；跳过登记为不可连接的型号）
+    /// @brief 型号标识 → 型号表条目（MAC 记忆与首帧反推共用；跳过登记为不可连接的型号）
+    /// @param type 设备类型
+    /// @return 模型条目；未知类型返回 nullptr
     const ModelEntry* entry_of_type(const QString& type) {
         if (type.isEmpty()) {
             return nullptr;
@@ -115,7 +124,9 @@ namespace {
         return nullptr;
     }
 
-    // 驱动支持程度的界面文案
+    /// @brief 驱动支持程度的界面文案
+    /// @param state 支持状态
+    /// @return 展示文本
     QString support_text_of(IOutputDevice::SupportState state) {
         if (state == IOutputDevice::SupportState::Supported) {
             return QStringLiteral("已支持");
@@ -343,8 +354,6 @@ QVariantList CoyoteBleController::connected_links() const {
     if (manager_ == nullptr) {
         return QVariantList();
     }
-    // 输出链路在前（顺序即默认设备评选顺序），已连上的输入设备按 MAC 追加在后：
-    // 「已连接设备」卡片与连接计数读同一份快照，两处 N 不会各说各话
     QVariantList links = manager_of(manager_)->connected_links();
     for (const QString& address : manager_of(manager_)->input_link_addresses()) {
         const InputLink* link = manager_of(manager_)->input_link_for(address);
@@ -368,8 +377,6 @@ int CoyoteBleController::connected_link_count() const {
     if (manager_ == nullptr) {
         return 0;
     }
-    // 口径：输出链路（郊狼 / 负鼠，逐台累加）+ 已连上的输入设备（爪印 / 灵猫），
-    // 直接取 connected_links() 的长度，「已连接设备 ×N」与设备管理页的链路列表始终同源
     return static_cast<int>(connected_links().size());
 }
 
@@ -407,7 +414,7 @@ void CoyoteBleController::connectDevice(const QString& address) {
 
     const DeviceProfile profile = identify(target.name(), remembered_model(address));
     if (profile.state == SupportState::Unsupported) {
-        // 型号未登记、非 DG-LAB 设备或本版明确不支持（如固件过旧）：拒绝连接，避免写入语义不匹配的指令
+        // 型号未登记、非 DG-LAB 设备或本版明确不支持（如固件过旧）：拒绝连接
         LOG_MODULE("CoyoteBleController", "connectDevice", LOG_WARN,
             "拒绝连接未支持型号:" << target.name().toStdString() << " 型号 " << profile.model.toStdString());
         const QString reason = profile.hint.isEmpty()
@@ -418,7 +425,6 @@ void CoyoteBleController::connectDevice(const QString& address) {
         return;
     }
     if (profile.state == SupportState::Experimental && !profile.supported) {
-        // 实验性型号且驱动未实现：行可点选，但明确告知而不是假装可用
         LOG_MODULE("CoyoteBleController", "connectDevice", LOG_WARN,
             "实验性型号驱动尚未实现:" << target.name().toStdString() << " 型号 " << profile.model.toStdString());
         set_status(QStringLiteral("%1 驱动尚未实现").arg(profile.label));
@@ -426,7 +432,7 @@ void CoyoteBleController::connectDevice(const QString& address) {
                 .arg(profile.label, profile.model));
         return;
     }
-    // 输入设备（爪印 / 灵猫）：与输出设备同一套登记思路，按 MAC 建实例，任意数量并存
+    // 输入设备（爪印 / 灵猫）
     if (manager_ == nullptr) {
         LOG_MODULE("CoyoteBleController", "connectDevice", LOG_ERROR, "链路管理器未接入，拒绝连接");
         set_status(QStringLiteral("蓝牙链路管理器未接入"));
@@ -450,7 +456,7 @@ void CoyoteBleController::connectDevice(const QString& address) {
         set_status(QStringLiteral("正在连接 %1…").arg(profile.label));
         return;
     }
-    // 输出设备（郊狼 / 负鼠）：按 MAC 建实例，任意数量并存，不打断任何在用的链路
+    // 输出设备（郊狼 / 负鼠）
     if (const IOutputDevice* existing = manager_of(manager_)->link_for(address); existing != nullptr) {
         set_status(QStringLiteral("%1 已在连接中").arg(profile.label));
         return;
@@ -579,7 +585,7 @@ IOutputDevice* CoyoteBleController::snapshot_output() const {
         online.append(device);
         candidates.append(candidate);
     }
-    // 与 DeviceController 同一份评选实现：用户覆盖 → 郊狼 > 负鼠 → 同类型先连接者
+    // 用户覆盖 → 郊狼 > 负鼠 → 同类型先连接者
     const QString configured = QString::fromStdString(AppConfig::instance().get_value<std::string>(
         "app.output.default_device", std::string()));
     const int index = pick_default_device(candidates, configured);
@@ -661,7 +667,6 @@ void CoyoteBleController::on_device_discovered(const QBluetoothDeviceInfo& info)
         return;
     }
 
-    // 缓存完整的 QBluetoothDeviceInfo
     device_cache_.insert(address, info);
 
     // 加入 UI 列表：行上带「已支持 / 实验性 / 暂不支持」三态标签
@@ -681,11 +686,9 @@ void CoyoteBleController::on_device_discovered(const QBluetoothDeviceInfo& info)
     item.insert(QStringLiteral("supportText"), support_text_of(profile.state));
     item.insert(QStringLiteral("connectable"), profile.state != SupportState::Unsupported);
     item.insert(QStringLiteral("output"), profile.output);
-    // 行内提示：型号特定的提示优先（未登记 / 非 DG-LAB 设备 / 需升级固件），实验性型号另有统一文案
     const QString model_text = profile.model.isEmpty() ? QString() : QStringLiteral("型号 %1，").arg(profile.model);
     QString hint;
     if (!profile.hint.isEmpty()) {
-        // 型号特定提示优先（如爪印 V1.0 需先升级固件）
         hint = profile.hint;
     }
     else if (profile.state == SupportState::Experimental) {
@@ -749,7 +752,6 @@ CoyoteBleDevice::CoyoteBleDevice(QObject* parent)
     : IOutputDevice(parent)
     , write_char_uuid_(kWriteCharacteristic)
     , notify_char_uuid_(kNotifyCharacteristic) {
-    // 接口信号转发既有信号：发射时机与次数不变，避免上层依赖具体实现
     connect(this, &CoyoteBleDevice::stateChanged, this, &IOutputDevice::outputStateChanged);
     connect(this, &CoyoteBleDevice::strengthChanged, this, &IOutputDevice::outputStrengthChanged);
     connect(this, &CoyoteBleDevice::waveStateChanged, this, &IOutputDevice::outputWaveChanged);
@@ -823,7 +825,7 @@ void CoyoteBleDevice::connect_device(const QBluetoothDeviceInfo& info, const QSt
                         apply_battery_value(value);
                     }
                 });
-            // 主动读取的回包同样带电量：不接这个信号读回值会被丢弃
+            // 主动读取的回包同样带电量
             connect(battery_service_, &QLowEnergyService::characteristicRead, this,
                 [this](const QLowEnergyCharacteristic& characteristic, const QByteArray& value) {
                     if (characteristic.uuid() == kBatteryCharacteristic) {
@@ -861,7 +863,7 @@ void CoyoteBleDevice::disconnect_device() {
     strength_a_ = 0;
     strength_b_ = 0;
     battery_ = -1;
-    // 设备标识随连接失效：离线设备不参与默认设备评选，配置键仍在下次连接后继续生效
+    // 设备标识随连接失效
     device_address_.clear();
     device_label_.clear();
     device_model_.clear();
@@ -881,20 +883,18 @@ int CoyoteBleDevice::wave_frame(int channel) const {
     if (state.frames.isEmpty()) {
         return 0;
     }
-    // frame_index 指向下一帧，已下发的那一帧是它的前一格（1 起计数）
-    // 收窄依据：取模结果必小于帧数，编辑器限制单通道帧数 600（时长 60000ms / 每帧 100ms），库文件超出该上限也仍远小于 INT_MAX；返回值上游是 QML 的 int 属性
+    // 收窄依据：取模结果必小于帧数，编辑器限制单通道帧数 600（时长 60000ms / 每帧 100ms）
     return static_cast<int>((state.frame_index + state.frames.size() - 1) % state.frames.size() + 1);
 }
 
 int CoyoteBleDevice::wave_frames(int channel) const {
-    // 收窄依据：编辑器限制单通道帧数 600（时长 60000ms / 每帧 100ms），库文件超出该上限也仍远小于 INT_MAX；返回值上游是 QML 的 int 属性
+    // 收窄依据：编辑器限制单通道帧数 600（时长 60000ms / 每帧 100ms），库文件超出该上限也仍远小于 INT_MAX
     return static_cast<int>(state_of(channel).frames.size());
 }
 
 void CoyoteBleDevice::set_strength(int channel, int mode, int value) {
     ChannelState& state = (channel == 1) ? channel_a_ : channel_b_;
     if (mode == 3 || mode == 4) {
-        // 连续增减：按次数转换为单次增减（沿用规则引擎的 0/1/2 语义）
         state.pending_mode = (mode == 3) ? 2 : 1;
         state.pending_value = 1;
         return;
@@ -910,7 +910,7 @@ void CoyoteBleDevice::set_strength(int channel, int mode, int value) {
     else {
         state.pending_mode = 3;
         state.pending_value = std::clamp(value, 0, 200);
-        // 记录最后一条绝对强度：重连后按它重发，避免界面值与设备实际强度脱节
+        // 记录最后一条绝对强度
         if (channel == 1) {
             last_set_a_ = state.pending_value;
         }
@@ -943,7 +943,6 @@ void CoyoteBleDevice::applyLimits(int limitA, int limitB, int freqBalance, int s
 }
 
 QString CoyoteBleDevice::display_name() const {
-    // 状态文案与界面的设备名同源：型号显示名优先，其次蓝牙名
     return device_label_.isEmpty() ? device_name_ : device_label_;
 }
 
@@ -1157,7 +1156,7 @@ void CoyoteBleDevice::ensure_characteristics() {
     emit stateChanged();
     set_status(QStringLiteral("已连接 %1").arg(display_name()));
     applyLimits(limit_a_, limit_b_, 128, 128);
-    // 重连后重发上次绝对强度：设备不会保留断连前的目标值
+    // 重连后重发上次绝对强度
     if (last_set_a_ >= 0) {
         set_strength(1, 2, last_set_a_);
     }
@@ -1234,7 +1233,6 @@ void CoyoteBleDevice::subscribe_battery() {
         LOG_MODULE("CoyoteBleDevice", "subscribe_battery", LOG_WARN, "未找到电量特征");
         return;
     }
-    // 支持 Notify 时写入 CCCD 订阅电量变化，让电量能随时间刷新
     const auto cccd = characteristic.descriptor(QBluetoothUuid::DescriptorType::ClientCharacteristicConfiguration);
     if (cccd.isValid() && (characteristic.properties() & QLowEnergyCharacteristic::Notify)) {
         battery_service_->writeDescriptor(cccd, QByteArray::fromHex("0100"));
@@ -1282,7 +1280,6 @@ BleDeviceManager::~BleDeviceManager() {
     registry_.clear();
     status_text_.clear();
     screen_sync_.clear();
-    // 输入设备实例的模块名与登记项归本类持有：destroyed 阶段不再发信号，直接释放
     qDeleteAll(input_links_);
     input_links_.clear();
 }
@@ -1299,7 +1296,6 @@ IOutputDevice* BleDeviceManager::open_link(const QBluetoothDeviceInfo& info, con
         }
         return nullptr;
     }
-    // 同一 MAC 已有实例：不新建，避免同一台设备被两份驱动同时写入
     if (IOutputDevice* existing = registry_.find(mac); existing != nullptr) {
         if (error != nullptr) {
             *error = QStringLiteral("该设备已在连接中");
@@ -1336,7 +1332,6 @@ IOutputDevice* BleDeviceManager::open_link(const QBluetoothDeviceInfo& info, con
     }
 
     if (registry_.add(link) != link) {
-        // 地址在连接开始时才写入，这里兜底：登记失败说明实例拿不到 MAC，直接销毁
         LOG_MODULE("BleDeviceManager", "open_link", LOG_ERROR, "链路实例登记失败，已销毁:" << mac.toStdString());
         link->deleteLater();
         if (error != nullptr) {
@@ -1411,7 +1406,6 @@ InputLink* BleDeviceManager::open_input_link(const QBluetoothDeviceInfo& info, c
             }
             return nullptr;
         }
-        // 上一次连接失败留下的空实例：先销毁再重建，避免半路实例占着模块名与状态
         LOG_MODULE("BleDeviceManager", "open_input_link", LOG_INFO,
             "输入设备存在上次未连上的实例，先销毁再重建:" << mac.toStdString());
         close_input_link(mac);
@@ -1426,7 +1420,6 @@ InputLink* BleDeviceManager::open_input_link(const QBluetoothDeviceInfo& info, c
     link->module_name = input_names_.acquire(prefix, mac, &ordinal);
     link->display_name = InputModuleNames::display_name(request.label, mac);
     if (ordinal > 1) {
-        // 不同设备的 MAC 后四位可能相同（同型号也常见）：追加序号消歧，避免两台互相覆盖
         LOG_MODULE("BleDeviceManager", "open_input_link", LOG_WARN,
             "输入设备模块名后四位冲突，已消歧为:" << link->module_name.toStdString() << " MAC "
                                                   << mac.toStdString());
@@ -1448,7 +1441,6 @@ InputLink* BleDeviceManager::open_input_link(const QBluetoothDeviceInfo& info, c
     }
 
     input_links_.insert(mac, link);
-    // 先广播实例（订阅方在此注册数值模块与内置事件声明），再发起连接，首帧数据不会丢
     emit inputLinkCreated(link);
     if (auto* paw = qobject_cast<PawPrintsBleController*>(link->driver); paw != nullptr) {
         paw->connect_device(info);
@@ -1468,7 +1460,6 @@ void BleDeviceManager::close_input_link(const QString& mac) {
     if (link == nullptr) {
         return;
     }
-    // 顺序：先让订阅方注销数值模块与内置声明（此刻驱动仍活着），再断开并销毁驱动，最后释放实例
     emit inputLinkDestroyed(link);
     input_names_.release(link->module_name);
     if (auto* paw = qobject_cast<PawPrintsBleController*>(link->driver); paw != nullptr) {
@@ -1503,7 +1494,6 @@ void BleDeviceManager::watch_link(IOutputDevice* device, const QString& mac) {
         if (device->connected() || !registry_.contains(key)) {
             return;
         }
-        // 设备自行掉线（断电 / 超距）：注销并销毁该 MAC 的实例，其它设备保持连接
         LOG_MODULE("BleDeviceManager", "watch_link", LOG_INFO,
             "链路自行掉线，已注销:" << key.toStdString());
         close_link(key);
@@ -1575,7 +1565,6 @@ void BleDeviceManager::sync_input_link_state(const QString& mac) {
     }
     emit inputLinkStatusChanged(link);
     if (!connected && was_connected) {
-        // 设备自行掉线（断电 / 超距）：注销并销毁该 MAC 的实例，其它设备保持连接
         LOG_MODULE("BleDeviceManager", "sync_input_link_state", LOG_INFO,
             "输入设备链路自行掉线，已注销:" << key.toStdString());
         close_input_link(key);

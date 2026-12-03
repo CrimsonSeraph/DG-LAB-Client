@@ -15,7 +15,9 @@
 
 namespace {
 
-    // SDK 负返回码转可读原因
+    /// @brief 按错误码取原因文本
+    /// @param code 错误码
+    /// @return 原因文本
     const char* find_error_reason(int code) {
         switch (code) {
         case DGLAB_SDK_ERROR_ARGUMENT:
@@ -42,9 +44,9 @@ PluginError CS2GsiPlugin::initialize() {
     if (!host_) {
         return PluginError::NotInitialized;
     }
-    // 先注册完整数值列表到模块管理器（模块名 = 插件名，挂载到 A/B 通道）
+    // 注册完整数值列表到模块管理器
     host_->register_module_values(name(), create_default_values(), {"A", "B"});
-    // 再加载已记录的配置路径/目录/端口（user 配置 app.gsi 下）
+    // 加载已记录的配置路径 / 目录 / 端口
     load_config_path();
     // 之后处理首次运行（无记录）或目录失效：查找 CS 目录并生成配置文件
     if (config_path_.empty() || !QFile::exists(QString::fromStdString(config_path_))) {
@@ -60,10 +62,10 @@ PluginError CS2GsiPlugin::initialize() {
         }
     }
     last_min_period_ms_ = host_->base_period_ms();
-    // 接着注册 GSI 数据处理器（来源 CS2 GSI / 类型 gsi）
+    // 注册 GSI 数据处理器
     host_->register_data_handler(name(), "gsi",
         [this](const QJsonObject& data) { on_gsi_data(data); });
-    // 最后启动 GSI 端口监听（接收 CS2 游戏数据）
+    // 启动 GSI 端口监听
     start_gsi_listener();
     initialized_ = true;
     PLUGIN_LOG(this, PluginLogLevel::Info, "CS2 GSI 插件初始化完成，配置文件: " << config_path_);
@@ -115,7 +117,6 @@ void CS2GsiPlugin::on_host_period_changed() {
 // 数值定义（public）
 
 std::vector<ModuleValue> CS2GsiPlugin::create_default_values() {
-    // 完整数值列表（参照官方 GSI 规范）：个人状态类数值队友数据不更新，团队/地图类始终更新
     std::vector<ModuleValue> values;
     // 个人状态类（最值参照官方 GSI 取值，写入时自动钳制到范围）
     values.emplace_back("health", "当前血量", QueryPeriod::QUARTER_SECOND, "m_iHealth", 0, 100);
@@ -156,7 +157,6 @@ void CS2GsiPlugin::on_gsi_data(const QJsonObject& data) {
     if (!host_) {
         return;
     }
-    // 归属判断：首次收到有效数据时记录 player.steamid 为基准（本地玩家），
     // 之后每次比较：一致为自身（含观战自己），不一致为队友（正在观战该队友）
     const QString steam_id = extract_string(data, "player", "", "steamid");
     bool is_self = true;
@@ -272,7 +272,6 @@ void CS2GsiPlugin::update_team_values(const QJsonObject& data) {
 // 路径与配置（private）
 
 QString CS2GsiPlugin::find_cs_directory() {
-    // 交给插件 SDK 自动查找：cs2 档案按显式覆盖、Steam 各库、常见安装根的顺序命中
     DglabFindResult found{};
     const int code = dglab_find_game_dir("cs2", &found);
     if (code == DGLAB_FIND_FOUND) {
@@ -426,7 +425,7 @@ void CS2GsiPlugin::load_config_path() {
     config_path_ = host_->get_config_value("app.gsi.config_path", "");
     port_ = std::atoi(host_->get_config_value("app.gsi.port", "0").c_str());
     if (!cs_dir_.empty() && !QDir(QString::fromStdString(cs_dir_)).exists()) {
-        // 目录已失效，重新查找
+        // 目录失效，重新查找
         cs_dir_.clear();
         config_path_.clear();
         port_ = 0;
@@ -475,7 +474,7 @@ bool CS2GsiPlugin::is_process_running(const QString& process_name) {
 
 QJsonValue CS2GsiPlugin::extract_gsi_value(const QJsonObject& data, const QString& group,
     const QString& sub, const QString& field) {
-    // 先按标准结构取 data[group][sub][field]（如 player.state.health / map.team_ct.score）
+    // 按标准结构取 data[group][sub][field]
     if (!sub.isEmpty() && data.contains(group) && data[group].isObject()) {
         const QJsonObject group_obj = data[group].toObject();
         if (group_obj.contains(sub) && group_obj[sub].isObject()) {
@@ -485,7 +484,7 @@ QJsonValue CS2GsiPlugin::extract_gsi_value(const QJsonObject& data, const QStrin
             }
         }
     }
-    // 再按变体结构取 data[group_sub][field]（如 player_state.health / player_match_stats.kills）
+    // 按变体结构取 data[group_sub][field]
     if (!sub.isEmpty()) {
         const QString flat = group + "_" + sub;
         if (data.contains(flat) && data[flat].isObject()) {
@@ -495,7 +494,7 @@ QJsonValue CS2GsiPlugin::extract_gsi_value(const QJsonObject& data, const QStrin
             }
         }
     }
-    // 最后按直接结构取 data[group][field]（如 player.steamid / player.team / map.phase / bomb.state）
+    // 按直接结构取 data[group][field]
     if (data.contains(group) && data[group].isObject()) {
         const QJsonObject group_obj = data[group].toObject();
         if (group_obj.contains(field)) {
@@ -525,15 +524,20 @@ QString CS2GsiPlugin::extract_string(const QJsonObject& data, const QString& gro
 
 // 动态库导出（extern "C" 工厂函数）
 extern "C" {
+/// @brief 插件接口版本号
+/// @return 接口版本号
 PLUGIN_EXPORT int get_plugin_api_version() {
     return PLUGIN_API_VERSION;
 }
 
+/// @brief 创建插件实例
+/// @return 插件实例
 PLUGIN_EXPORT IPlugin* create_plugin() {
-    // 内存隔离：实例在插件内部 new，由 destroy_plugin 在插件内部 delete
     return new CS2GsiPlugin();
 }
 
+/// @brief 销毁插件实例
+/// @param plugin 插件实例
 PLUGIN_EXPORT void destroy_plugin(IPlugin* plugin) {
     delete plugin;
 }

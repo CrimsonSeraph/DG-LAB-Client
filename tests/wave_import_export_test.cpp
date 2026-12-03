@@ -3,7 +3,6 @@
 
 // 波形导入导出回归测试：JSON 单对象 / 数组、.pulse 单文件、名称冲突三选
 // 覆盖逐条容错（只有 raw / 只有 V3 / 非法帧 / 别名键）与缺帧标记
-// 全部用例在临时目录内构造，不触碰仓库 config/
 
 #include "core/DglabCoreHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
@@ -146,7 +145,10 @@ namespace {
     /// @brief 官方样例波形数量
     const int OFFICIAL_NAMES_COUNT = static_cast<int>(sizeof(OFFICIAL_NAMES) / sizeof(OFFICIAL_NAMES[0]));
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
@@ -175,7 +177,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -221,7 +227,10 @@ namespace {
         }
     }
 
-    // 样例帧数组转帧序列
+    /// @brief 样例帧数组转帧序列
+    /// @param frames 帧文本数组
+    /// @param count 帧数
+    /// @return 帧列表
     QStringList sample_frames(const char* const* frames, int count) {
         QStringList list;
         for (int index = 0; index < count; ++index) {
@@ -230,7 +239,12 @@ namespace {
         return list;
     }
 
-    // 构造测试波形
+    /// @brief 构造测试波形
+    /// @param name 波形名
+    /// @param raw raw 数据
+    /// @param v2 V2 帧
+    /// @param v3 V3 帧
+    /// @return 波形对象
     Wave make_wave(const char* name, const char* raw, const QStringList& v2, const QStringList& v3) {
         Wave wave;
         wave.name = name;
@@ -240,7 +254,10 @@ namespace {
         return wave;
     }
 
-    // 以 UTF-8 写入文本文件
+    /// @brief 以 UTF-8 写入文本文件
+    /// @param path 文件路径
+    /// @param text 文件内容
+    /// @return 是否写入成功
     bool write_file_text(const QString& path, const QString& text) {
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -252,7 +269,9 @@ namespace {
         return ok;
     }
 
-    // 读取文件全部字节
+    /// @brief 读取文件全部字节
+    /// @param path 文件路径
+    /// @return 文件内容
     QByteArray read_file_bytes(const QString& path) {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) {
@@ -263,7 +282,10 @@ namespace {
         return data;
     }
 
-    // 清空用户波形库（只留官方内置波形）并重新加载
+    /// @brief 清空用户波形库（只留官方内置波形）并重新加载
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
+    /// @return 是否重置成功
     bool reset_library(WaveLibrary& library, const std::string& waves_dir) {
         nlohmann::json json;
         json["version"] = "1.1";
@@ -336,7 +358,9 @@ namespace {
             static_cast<int>(parsed.size()), notes.join(QStringLiteral("；")).toStdString().c_str());
     }
 
-    // 官方 16 个波形导出后再解析：名称 / raw / framesV2 / framesV3 逐条一致
+    /// @brief 官方 16 个波形导出后再解析：名称 / raw / framesV2 / framesV3 逐条一致
+    /// @param library 波形库
+    /// @param temp_dir 临时目录
     void test_json_round_trip_official(WaveLibrary& library, const QString& temp_dir) {
         const char* name = "json/round_trip_official";
         // 放宽：内置波形属于可扩展清单，数量只校验下界
@@ -508,7 +532,7 @@ namespace {
             static_cast<int>(bytes.size()));
     }
 
-    // 逐条容错：只有 raw / 只有 V3 / 非法帧 / 单对象 / 别名键
+    /// @brief 逐条容错：只有 raw / 只有 V3 / 非法帧 / 单对象 / 别名键
     void test_json_tolerance() {
         const char* name = "json/tolerance";
         std::vector<Wave> waves;
@@ -735,7 +759,9 @@ namespace {
             error.toStdString().c_str());
     }
 
-    // 只有 raw 的波形可落盘并在重载后保留（不可发送但可再导出）
+    /// @brief 只有 raw 的波形可落盘并在重载后保留（不可发送但可再导出）
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
     void test_raw_only_persisted(WaveLibrary& library, const std::string& waves_dir) {
         const char* name = "storage/raw_only";
         CHECK_TRUE(name, reset_library(library, waves_dir));
@@ -754,6 +780,10 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 

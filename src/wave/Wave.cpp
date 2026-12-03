@@ -20,6 +20,11 @@ import :Wave;
 
 namespace {
 
+    /// @brief 把整数夹到区间内
+    /// @param value 原始值
+    /// @param low 下界
+    /// @param high 上界
+    /// @return 夹取后的值
     int clamp_int(int value, int low, int high) {
         return std::clamp(value, low, high);
     }
@@ -29,17 +34,23 @@ namespace {
         return from + (to - from) * t;
     }
 
-    // 字节转两位大写 HEX
+    /// @brief 字节转两位大写 HEX
+    /// @param value 字节值
+    /// @return 十六进制文本
     QString hex_byte(int value) {
         return QString::number(clamp_int(value, 0, 255), 16).rightJustified(2, '0').toUpper();
     }
 
-    // 帧分隔符：空白与常见标点
+    /// @brief 帧分隔符：空白与常见标点
+    /// @param ch 待判断字符
+    /// @return 是否为分隔符
     bool is_separator(QChar ch) {
         return ch.isSpace() || ch == ',' || ch == ';' || ch == ':' || ch == '-' || ch == '_';
     }
 
-    // 单个字符是否十六进制数字
+    /// @brief 单个字符是否十六进制数字
+    /// @param ch 待判断字符
+    /// @return 是否为十六进制字符
     bool is_hex_digit(QChar ch) {
         return (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) || (ch >= QLatin1Char('a') && ch <= QLatin1Char('f')) || (ch >= QLatin1Char('A') && ch <= QLatin1Char('F'));
     }

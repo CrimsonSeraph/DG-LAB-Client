@@ -17,14 +17,18 @@ import Dglab.Core;
 
 namespace {
 
-    // 注意事项资源：与 DGLABClient.qrc 的 prefix="/notices" + file "assets/notices.json" 对应
+    // 注意事项资源
     constexpr const char* kNoticeResource = ":/notices/assets/notices.json";
-    // 已读记忆：user.json 的 app.notice_acknowledged（值是已确认的 notice id）
+    // 已读记忆
     constexpr const char* kAcknowledgedKey = "app.notice_acknowledged";
     // 主窗口显示之后再弹，避免启动瞬间抢焦点
     constexpr int kShowDelayMs = 1200;
 
-    // 从条目里取一个非空字符串字段
+    /// @brief 从条目里取一个非空字符串字段
+    /// @param entry 来源对象
+    /// @param key 字段名
+    /// @param out 读出的内容
+    /// @return 是否取到非空内容
     bool read_non_empty_string(const QJsonObject& entry, const char* key, QString& out) {
         const QJsonValue value = entry.value(QLatin1String(key));
         if (!value.isString()) {
@@ -176,5 +180,5 @@ void NoticeBridge::load() {
     emit notice_changed();
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_NoticeBridge.inc"

@@ -171,5 +171,5 @@ void UpdateBridge::on_startup_check_timer() {
     manager_->check_for_updates();
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_UpdateBridge.inc"

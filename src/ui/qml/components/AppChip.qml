@@ -1,7 +1,6 @@
 import QtQuick
 
 // 可选中小药丸：用于事件 / 礼物类型选择，checked 态为强调色填充 + 深色文字。
-// 用法：AppChip { text: "礼物"; checked: true }
 
 Rectangle {
     id: root
@@ -9,7 +8,7 @@ Rectangle {
     property string text: ""
     property bool checked: false
 
-    signal clicked()
+    signal clicked
 
     implicitWidth: label.implicitWidth + Metrics.spacingMd * 2
     implicitHeight: ComponentStyle.statusBadgeHeight

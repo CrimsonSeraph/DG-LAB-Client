@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 
 // 通道卡：已挂载模块与直连规则（只读绑定），入口仍在页头的模块管理与规则编辑器。
-// 强度调节与波形选择已移出主页，卡内留一行说明指向后续入口。
 GlassCard {
     id: root
 

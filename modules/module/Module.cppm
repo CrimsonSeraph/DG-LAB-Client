@@ -11,7 +11,6 @@ export module Dglab.Module:Module;
 
 export {
     // Module - 数据模块
-    // 一个模块包含一组可查询的数值（如 CS2 GSI 模块）
     class Module {
     public:
         // 构造/析构

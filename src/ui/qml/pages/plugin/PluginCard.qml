@@ -2,8 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 
 // 插件卡：AppCard 本体 + 状态行（状态文本 + 启停 / 规则 / 配置）。
-// 点卡片本体与「配置」都进入详情；启停直接写 moduleBridge；规则入口按规则图文件是否存在切换文案，
-// 点击由 C++（UiConnector）按 objectName 连接并在编辑器里直达该插件图。
 Item {
     id: root
 
@@ -12,19 +10,14 @@ Item {
     // C++ 侧按插件标识写回：该插件已有 config/rules/plugin_<标识>.json 时按钮显示「编辑规则」
     property bool hasRuleGraph: false
 
-    signal openDetail()
-    signal toggleEnabled()
+    signal openDetail
+    signal toggleEnabled
 
     readonly property int cardGap: Metrics.spacingSm
     readonly property bool enabledState: root.item !== null && root.item.enabled === true
-    readonly property bool failedState: root.item !== null
-        && (root.item.state === "failed" || (root.item.error !== undefined && root.item.error !== ""))
-    readonly property string stateText: root.failedState
-        ? qsTr("加载失败")
-        : (root.enabledState ? qsTr("运行中") : qsTr("未启用"))
-    readonly property color stateColor: root.failedState
-        ? Theme.danger
-        : (root.enabledState ? Theme.success : Theme.textMuted)
+    readonly property bool failedState: root.item !== null && (root.item.state === "failed" || (root.item.error !== undefined && root.item.error !== ""))
+    readonly property string stateText: root.failedState ? qsTr("加载失败") : (root.enabledState ? qsTr("运行中") : qsTr("未启用"))
+    readonly property color stateColor: root.failedState ? Theme.danger : (root.enabledState ? Theme.success : Theme.textMuted)
     readonly property string cardTitle: root.item === null ? "" : String(root.item.name)
     readonly property string cardSubtitle: {
         if (root.item === null) {
@@ -45,7 +38,7 @@ Item {
     }
 
     implicitWidth: Metrics.navWidth + Metrics.spacing3xl * 2
-    // 统一高度令牌：插件中心网格里所有卡片同高，有无头图、头图是否加载失败都不改变卡片高度
+    // 统一高度令牌：插件中心网格里所有卡片同高，有无头图
     implicitHeight: ComponentStyle.pluginCardHeight
 
     // 无障碍：整卡作为 Pane 暴露（辅助技术与 UIA 能读到卡片范围与标题），内部按钮仍各自独立可读
@@ -128,9 +121,7 @@ Item {
                 visible: root.enabledState
 
                 // 下面两个属性由 C++ 侧点击时读取（sender 的属性），用于定位插件图并写日志
-                property string pluginModule: root.item === null || root.item.moduleName === undefined
-                    ? ""
-                    : String(root.item.moduleName)
+                property string pluginModule: root.item === null || root.item.moduleName === undefined ? "" : String(root.item.moduleName)
                 property bool ruleGraphExists: root.hasRuleGraph
 
                 text: root.hasRuleGraph ? qsTr("编辑规则") : qsTr("创建规则")

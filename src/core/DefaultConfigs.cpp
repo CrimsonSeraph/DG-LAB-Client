@@ -104,7 +104,6 @@ nlohmann::json DefaultConfigs::get_default_config(const std::string& config_name
                     {"default_device", ""}
                 }},
                 {"update", {
-                    // 启动静默检查更新的上次执行时间（Unix 秒），一天内不再重复提示
                     {"last_check", 0}
                 }}
             }},
@@ -113,7 +112,6 @@ nlohmann::json DefaultConfigs::get_default_config(const std::string& config_name
         };
     }
     else {
-        // 通用默认配置
         return {
             {"__priority", 0},
             {"app", {}},

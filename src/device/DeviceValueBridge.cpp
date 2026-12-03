@@ -34,13 +34,17 @@ namespace {
     constexpr const char* kPluginsKeyPrefix = "app.plugins.";     // 模块映射键前缀
     constexpr const char* kMigratedMarker = "module_migrated_to"; // 旧映射迁移标记（写在旧模块名下）
 
-    // 读取配置子树（缺失或非对象返回空对象）
+    /// @brief 读取配置子树（缺失或非对象返回空对象）
+    /// @param key 配置键
+    /// @return 子树内容；缺失时为空对象
     nlohmann::json read_subtree(const std::string& key) {
         const nlohmann::json value = AppConfig::instance().get_value<nlohmann::json>(key, nlohmann::json::object());
         return value.is_object() ? value : nlohmann::json::object();
     }
 
-    // 写入配置子树到 user 层（配置系统未初始化时跳过）
+    /// @brief 写入配置子树到 user 层（配置系统未初始化时跳过）
+    /// @param key 配置键
+    /// @param value 子树内容
     void write_subtree(const std::string& key, const nlohmann::json& value) {
         AppConfig& config = AppConfig::instance();
         if (!config.is_initialized()) {
@@ -61,7 +65,7 @@ DeviceValueBridge::DeviceValueBridge(DeviceKind kind, std::string module_name, s
 }
 
 DeviceValueBridge::~DeviceValueBridge() {
-    // 断开路径没走到时兜底注销，避免进程活着的期间残留一个永远不更新的模块
+    // 断开路径没走到时注销
     shutdown();
 }
 
@@ -69,7 +73,6 @@ void DeviceValueBridge::initialize() {
     d0_values_ = AppConfig::instance().get_value<bool>("app.devices.paw.d0_values", false);
     civet_epsilon_ = AppConfig::instance().get_value<int>("app.devices.civet.pressure_epsilon",
         kCivetDefaultEpsilon);
-    // 迁移必须在注册内置声明之前完成：随后的一次 reload 才会读到迁移后的映射
     migrate_legacy_mapping();
     if (kind_ == DeviceKind::PawPrints) {
         initialize_paw();
@@ -84,8 +87,6 @@ void DeviceValueBridge::shutdown() {
         return;
     }
     shut_down_ = true;
-    // 顺序固定：先注销数值模块（模块列表与规则引用里不再出现该实例），
-    // 再清掉该实例的内置事件声明，最后由事件运行时丢弃它的运行期状态
     ModuleManager::instance().unregister_module(module_name_);
     if (event_runtime_ != nullptr) {
         event_runtime_->unregister_builtin_events(module_name_);
@@ -101,10 +102,8 @@ void DeviceValueBridge::initialize_paw() {
             "爪印数值注册失败: " << module_name_);
         return;
     }
-    // 内置声明先接进引擎：注册会重载事件引擎并清空前值基线，
-    // 之后的基线写入才会成为引擎眼里的前值，设备第一次按键不会因为「首个观测值只登记前值」被吞掉
     register_builtin_events();
-    // 初始状态写入：首次写入只登记前值，不触发任何事件
+    // 初始状态写入
     set_value("button", 0);
     PawPrintsBleController* paw = paw_driver();
     if (paw == nullptr) {
@@ -128,9 +127,8 @@ void DeviceValueBridge::initialize_civet() {
             "灵猫数值注册失败: " << module_name_);
         return;
     }
-    // 内置声明先接进引擎（注册会重载并清空前值基线），再写基线
     register_builtin_events();
-    // 初始基线写入：首帧气压按同一阈值与此基线比较
+    // 初始基线写入
     set_civet_value("raw", 0);
     set_civet_value("pressure", 0);
     CivetBleController* civet = civet_driver();
@@ -151,7 +149,6 @@ void DeviceValueBridge::register_builtin_events() {
     if (event_runtime_ == nullptr) {
         return;
     }
-    // 模块标识就是实例名：两台爪印各自一份声明，彼此不覆盖
     event_runtime_->register_builtin_events(module_name_,
         kind_ == DeviceKind::PawPrints ? builtin_events() : civet_builtin_events());
 }
@@ -166,7 +163,6 @@ void DeviceValueBridge::migrate_legacy_mapping() {
     if (legacy_mapping.empty()) {
         return;
     }
-    // 一次性迁移：旧模块名下的映射只搬到第一台连上的实例，之后连上的设备不再抢它
     const std::string marker = AppConfig::instance().get_value<std::string>(
         legacy_key + "." + kMigratedMarker, std::string());
     if (!marker.empty()) {
@@ -176,7 +172,7 @@ void DeviceValueBridge::migrate_legacy_mapping() {
     }
     const std::string instance_key = std::string(kPluginsKeyPrefix) + module_name_;
     if (!read_subtree(instance_key).empty()) {
-        // 实例自己已有映射：以实例映射为准，旧映射保持原样（不动用户配置）
+        // 以实例映射为准，旧映射保持原样
         return;
     }
     nlohmann::json migrated = nlohmann::json::object();
@@ -244,7 +240,7 @@ void DeviceValueBridge::on_param_changed(int event_id, int param) {
 void DeviceValueBridge::on_physical_data(int pressed, int accel, int angle_x, int angle_y, int angle_z,
     int voltage) {
     if (!d0_values_) {
-        // D0 为 10Hz 全量数据：默认不落值，避免 10Hz 触发规则求值
+        // D0 为 10Hz 全量数据，默认不落值
         if (!d0_skipped_logged_) {
             d0_skipped_logged_ = true;
             LOG_MODULE("DeviceValueBridge", "on_physical_data", LOG_DEBUG,
@@ -266,7 +262,7 @@ void DeviceValueBridge::set_value(const char* value_id, int value) {
 
 void DeviceValueBridge::on_civet_pressure(int pressure_raw) {
     if (!civet_values::pressure_changed(civet_last_pressure_, pressure_raw, civet_epsilon_)) {
-        // 气压 10Hz 上报：未达阈值不写值，避免以 10Hz 触发规则求值
+        // 气压 10Hz 上报，未达阈值不写值
         ++civet_suppressed_;
         if (!civet_suppressed_logged_) {
             civet_suppressed_logged_ = true;
@@ -289,5 +285,5 @@ void DeviceValueBridge::set_civet_value(const char* value_id, int value) {
     ModuleManager::instance().set_value(module_name_, value_id, value);
 }
 
-// moc -i 的原始输出：元对象定义（moc 不认识模块，由构建期 dglab_add_module_moc 生成）
+// moc -i 的原始输出：元对象定义
 #include "moc_DeviceValueBridge.inc"

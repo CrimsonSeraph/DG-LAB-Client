@@ -18,13 +18,21 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 整型断言
+    /// @brief 整型断言
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int(const char* case_name, long long expected, long long actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -46,7 +54,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -56,7 +68,9 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 动作名（打印与断言共用）
+    /// @brief 动作名（打印与断言共用）
+    /// @param action 波形动作
+    /// @return 动作名
     const char* action_name(EventWaveAction action) {
         switch (action) {
         case EventWaveAction::NONE: return "NONE";
@@ -69,14 +83,20 @@ namespace {
         return "UNKNOWN";
     }
 
-    // 打印一条状态机推进记录（与 DeviceController 的 INFO 日志同形）
+    /// @brief 打印一条状态机推进记录（与 DeviceController 的 INFO 日志同形）
+    /// @param case_name 用例名
+    /// @param frame 帧序号
+    /// @param action 波形动作
+    /// @param state 波形状态
     void print_step(const char* case_name, int frame, EventWaveAction action, const EventWaveState& state) {
         std::printf("[STEP] %s 帧 %d 动作 %s → 播放中 %d 波形《%s》 剩余 %d 帧 接管前波形 %d\n", case_name, frame,
             action_name(action), state.active ? 1 : 0, state.wave_name.toUtf8().constData(),
             state.remaining_frames, state.prior_active ? 1 : 0);
     }
 
-    // 生成 count 帧占位帧（帧内容不参与状态机判断）
+    /// @brief 生成 count 帧占位帧（帧内容不参与状态机判断）
+    /// @param count 帧数
+    /// @return 占位帧列表
     QStringList sample_frames(int count) {
         QStringList frames;
         for (int index = 0; index < count; ++index) {
@@ -95,7 +115,7 @@ namespace {
         return action;
     }
 
-    // 首次触发从空闲态启动播放
+    /// @brief 首次触发从空闲态启动播放
     void test_start_from_idle() {
         const char* name = "wave/start_from_idle";
         EventWaveState state;
@@ -107,7 +127,7 @@ namespace {
         CHECK_TRUE(name, !state.prior_active);
     }
 
-    // 连续多帧触发同一波形不重启，只把剩余帧数续满
+    /// @brief 连续多帧触发同一波形不重启，只把剩余帧数续满
     void test_dedupe_same_wave() {
         const char* name = "wave/dedupe_same_wave";
         EventWaveState state;
@@ -132,7 +152,7 @@ namespace {
         CHECK_TEXT(name, QStringLiteral("呼吸"), state.wave_name);
     }
 
-    // 播完回到空闲并交还接管前的波形
+    /// @brief 播完回到空闲并交还接管前的波形
     void test_play_to_end_restore() {
         const char* name = "wave/play_to_end_restore";
         EventWaveState state;
@@ -157,7 +177,7 @@ namespace {
         CHECK_TRUE(name, !state.prior_active);
     }
 
-    // 被另一个事件波形替换：接管前波形不变，播放从头开始
+    /// @brief 被另一个事件波形替换：接管前波形不变，播放从头开始
     void test_replace_by_new_wave() {
         const char* name = "wave/replace_by_new_wave";
         EventWaveState state;
@@ -173,7 +193,7 @@ namespace {
         CHECK_INT(name, 2, state.prior_frames.size());
     }
 
-    // 缺帧拒绝：空闲态不发也不改状态；播放中保持原波形
+    /// @brief 缺帧拒绝：空闲态不发也不改状态；播放中保持原波形
     void test_refuse_missing_frames() {
         const char* name = "wave/refuse_missing_frames";
         EventWaveState state;
@@ -190,7 +210,7 @@ namespace {
         CHECK_INT(name, 11, state.remaining_frames);
     }
 
-    // 通道关闭 / 设备断开：中止并清空，不恢复接管前波形
+    /// @brief 通道关闭 / 设备断开：中止并清空，不恢复接管前波形
     void test_abort_on_channel_closed() {
         const char* name = "wave/abort_on_channel_closed";
         EventWaveState state;
@@ -208,7 +228,7 @@ namespace {
         CHECK_INT(name, 0, state.prior_frames.size());
     }
 
-    // 无接管前波形时播完只收口、不恢复
+    /// @brief 无接管前波形时播完只收口、不恢复
     void test_restore_without_prior() {
         const char* name = "wave/restore_without_prior";
         EventWaveState state;
@@ -222,7 +242,7 @@ namespace {
     }
 
 
-    // 设备没写下一帧时播放进度不推进，一次写入跨两帧时按两帧推进
+    /// @brief 设备没写下一帧时播放进度不推进，一次写入跨两帧时按两帧推进
     void test_device_writes_drive_progress() {
         const char* name = "wave/device_writes_drive_progress";
         EventWaveState state;
@@ -244,7 +264,7 @@ namespace {
         CHECK_TRUE(name, !state.active);
     }
 
-    // 写入帧数多于剩余帧数时直接收口，不出现负剩余
+    /// @brief 写入帧数多于剩余帧数时直接收口，不出现负剩余
     void test_writes_overflow_remaining() {
         const char* name = "wave/writes_overflow_remaining";
         EventWaveState state;
@@ -257,6 +277,8 @@ namespace {
     }
 } // namespace
 
+/// @brief 测试程序入口
+/// @return 成功时返回 0
 int main() {
     test_start_from_idle();
     test_dedupe_same_wave();

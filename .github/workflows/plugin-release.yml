@@ -458,9 +458,6 @@ jobs:
           gh release upload "$TAG" dist/*.zip --repo "$PLUGIN_REPO" --clobber
           gh release view "$TAG" --repo "$PLUGIN_REPO"
 
-      # Release 创建/资产上传之后，Releases API 里的 assets 还会有短暂不稳定期：
-      # 直接生成清单会把本次发布的插件当成「没有合规资产」整条跳过（gsi-v0.8.0 实发踩过），
-      # 因此先轮询到本次构建的四个平台 zip 都在，再交给 gen_registry.py
       - name: 等待插件资产同步
         shell: bash
         env:
@@ -543,8 +540,6 @@ jobs:
             sed "s/^/    /" deploy/cloudflare/public/registry.json
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # 插件线同样要写出 manifest.json：wrangler deploy 是静态资源整体替换，
-      # 少了这一份就会把线上的 /manifest.json 一起抹掉（客户端自更新读的就是它）
       - name: 取应用更新清单 manifest.json（原样搬运）
         shell: bash
         env:

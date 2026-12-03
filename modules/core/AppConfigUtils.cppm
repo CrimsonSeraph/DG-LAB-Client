@@ -33,6 +33,8 @@ public:
         , default_value_(other.default_value_)
         , cached_value_(other.cached_value_) {}
 
+    /// @brief 拷贝赋值（复制底层值）
+    /// @param other 源数值
     ConfigValue& operator=(const ConfigValue& other) {
         if (this != &other) {
             std::lock_guard<std::mutex> lock1(change_mutex_);
@@ -53,6 +55,8 @@ public:
         , cached_value_(std::move(other.cached_value_))
         , change_callback_(std::move(other.change_callback_)) {}
 
+    /// @brief 移动赋值（接管底层值）
+    /// @param other 源数值
     ConfigValue& operator=(ConfigValue&& other) noexcept {
         if (this != &other) {
             std::lock_guard<std::mutex> lock(change_mutex_);
@@ -66,6 +70,7 @@ public:
     }
 
     /// @brief 获取值（带缓存）
+    /// @return 值引用
     const T& get() const {
         if (!cached_value_.has_value()) {
             if (config_) {
@@ -79,6 +84,7 @@ public:
     }
 
     /// @brief 设置值
+    /// @param value 待设置的值
     void set(const T& value) {
         if (config_) {
             if (config_->set(key_path_, value)) {
@@ -108,6 +114,7 @@ public:
     }
 
     /// @brief 绑定变更回调
+    /// @param callback 变更回调
     void on_change(std::function<void(const T&)> callback) {
         std::lock_guard<std::mutex> lock(change_mutex_);
         change_callback_ = std::move(callback);
@@ -116,13 +123,21 @@ public:
     /// @brief 清空缓存
     void invalidate_cache() const { cached_value_.reset(); }
 
+    /// @brief 隐式转换为底层值
+    /// @return 转换后的值
     operator T() const { return get(); }
+    /// @brief 按值赋值
+    /// @param value 待设置的值
     ConfigValue& operator=(const T& value) {
         set(value);
         return *this;
     }
 
+    /// @brief 是否已绑定配置管理器
+    /// @return 已绑定返回 true
     bool is_initialized() const { return config_ != nullptr; }
+    /// @brief 取绑定的配置管理器
+    /// @return 配置管理器；未绑定时为空
     std::shared_ptr<ConfigManager> get_config_manager() const { return config_; }
 
 private:
@@ -161,6 +176,8 @@ public:
         , default_value_(other.default_value_)
         , cached_value_(other.cached_value_) {}
 
+    /// @brief 拷贝赋值（复制绑定与缓存）
+    /// @param other 源对象
     ConfigObject& operator=(const ConfigObject& other) {
         if (this != &other) {
             std::lock_guard<std::mutex> lock1(change_mutex_);
@@ -181,6 +198,8 @@ public:
         , cached_value_(std::move(other.cached_value_))
         , change_callback_(std::move(other.change_callback_)) {}
 
+    /// @brief 移动赋值（接管绑定与缓存）
+    /// @param other 源对象
     ConfigObject& operator=(ConfigObject&& other) noexcept {
         if (this != &other) {
             std::lock_guard<std::mutex> lock(change_mutex_);
@@ -194,6 +213,7 @@ public:
     }
 
     /// @brief 获取配置对象
+    /// @return 配置对象引用
     const T& get() const {
         if (!cached_value_.has_value()) {
             if (config_) {
@@ -218,6 +238,7 @@ public:
     }
 
     /// @brief 设置配置对象
+    /// @param value 待设置的配置
     void set(const T& value) {
         if (config_) {
             nlohmann::json j;
@@ -248,21 +269,32 @@ public:
         }
     }
 
+    /// @brief 绑定配置变更回调
+    /// @param callback 变更回调
     void on_change(std::function<void(const T&)> callback) {
         std::lock_guard<std::mutex> lock(change_mutex_);
         change_callback_ = std::move(callback);
     }
 
+    /// @brief 丢弃缓存值
     void invalidate_cache() const { cached_value_.reset(); }
 
+    /// @brief 解引用取配置对象
     const T& operator*() const { return get(); }
+    /// @brief 取配置对象指针
     const T* operator->() const { return &get(); }
+    /// @brief 按值赋值（整体覆盖配置）
+    /// @param value 待设置的配置
     ConfigObject& operator=(const T& value) {
         set(value);
         return *this;
     }
 
+    /// @brief 是否已绑定配置管理器
+    /// @return 已绑定返回 true
     bool is_initialized() const { return config_ != nullptr; }
+    /// @brief 取绑定的配置管理器
+    /// @return 配置管理器；未绑定时为空
     std::shared_ptr<ConfigManager> get_config_manager() const { return config_; }
 
 private:
@@ -280,8 +312,7 @@ struct FieldMap {
     static_assert(!std::is_same_v<T, T>, "FieldMap 未针对此类型进行专门化");
 };
 
-// BEGIN_FIELD_MAP / FIELD / END_FIELD_MAP 已迁到 include/core/AppConfig_macros.hpp：
-// 宏不随模块导出，使用方在自己的 GMF 里 include 那一份头文件
+// BEGIN_FIELD_MAP / FIELD / END_FIELD_MAP 已迁到 include/core/AppConfig_macros.hpp
 
 // 配置构建器
 export template<typename T>
@@ -289,19 +320,31 @@ class ConfigBuilder {
 public:
     ConfigBuilder() = default;
 
+    /// @brief 按成员指针写入字段
+    /// @param field_ptr 成员指针
+    /// @param value 字段值
+    /// @return 构建器引用
     template<typename FieldType>
     ConfigBuilder& set_field(FieldType T::* field_ptr, FieldType value) {
         config_.*field_ptr = value;
         return *this;
     }
 
+    /// @brief 按字段名写入字段
+    /// @param field_name 字段名
+    /// @param value 字段值
+    /// @return 构建器引用
     template<typename FieldType>
     ConfigBuilder& set_field(const std::string& field_name, FieldType value) {
         FieldMap<T>::set(config_, field_name, value);
         return *this;
     }
 
+    /// @brief 取出构建结果
+    /// @return 配置对象
     T build() const { return config_; }
+    /// @brief 构建并校验
+    /// @return 配置对象；校验失败时为空
     std::optional<T> build_and_validate() const {
         if (config_.validate()) return config_;
         return std::nullopt;
@@ -317,10 +360,17 @@ class ConfigValidator {
 public:
     using ValidatorFunc = std::function<bool(const T&)>;
 
+    /// @brief 注册校验规则
+    /// @param rule_name 规则名
+    /// @param validator 校验函数
     void add_validator(const std::string& rule_name, ValidatorFunc validator) {
         validators_[rule_name] = std::move(validator);
     }
 
+    /// @brief 按已注册规则校验配置
+    /// @param config 待校验配置
+    /// @param errors 错误信息输出
+    /// @return 通过返回 true
     bool validate(const T& config, std::vector<std::string>& errors) const {
         bool valid = true;
         errors.clear();
@@ -351,23 +401,36 @@ public:
 export template<typename T>
 class ConfigUpdater {
 public:
+    /// @brief 追加一条更新项
+    /// @param key_path 键路径
+    /// @param value 值
     void add_update(const std::string& key_path, const T& value) {
         updates_[key_path] = value;
     }
 
+    /// @brief 追加一条函数型更新项
+    /// @param key_path 键路径
+    /// @param func 更新函数
     template<typename UpdaterFunc>
     void add_update_func(const std::string& key_path, UpdaterFunc func) {
         func_updates_[key_path] = func;
     }
 
+    /// @brief 清空所有更新项
     void clear() {
         updates_.clear();
         func_updates_.clear();
     }
 
+    /// @brief 更新项数量
+    /// @return 数量
     size_t size() const { return updates_.size() + func_updates_.size(); }
 
+    /// @brief 取值型更新项
+    /// @return 更新项列表引用
     const auto& get_updates() const { return updates_; }
+    /// @brief 取函数型更新项
+    /// @return 更新项列表引用
     const auto& get_func_updates() const { return func_updates_; }
 
 private:

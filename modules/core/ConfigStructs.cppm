@@ -13,7 +13,6 @@ export module Dglab.Core:ConfigStructs;
 
 export template<typename Tag>
 struct ConfigTemplate {
-    // 成员变量
     // 基础字段
     std::string name;
     int value;
@@ -31,8 +30,9 @@ struct ConfigTemplate {
     std::optional<std::string> description;
     std::optional<int> max_count;
 
-    // 静态方法
     /// @brief JSON 序列化
+    /// @param j 目标 JSON 对象
+    /// @param config 待序列化配置
     inline static void to_json(nlohmann::json& j, const ConfigTemplate& config) {
         j = nlohmann::json{
             {"name", config.name},
@@ -52,6 +52,8 @@ struct ConfigTemplate {
     }
 
     /// @brief JSON 反序列化
+    /// @param j 源 JSON 对象
+    /// @param config 待填充配置
     inline static void from_json(const nlohmann::json& j, ConfigTemplate& config) {
         j.at("name").get_to(config.name);
         j.at("value").get_to(config.value);
@@ -71,6 +73,7 @@ struct ConfigTemplate {
     }
 
     /// @brief 配置验证
+    /// @return 配置有效返回 true
     inline bool validate() const {
         return !name.empty() && value >= 0;
     }
@@ -79,7 +82,6 @@ struct ConfigTemplate {
 // MainConfig - 主配置结构体
 
 export struct MainConfig {
-    // 成员变量
     std::string app_name_;
     std::string app_version_;
     bool debug_mode_ = false;
@@ -89,37 +91,54 @@ export struct MainConfig {
     std::string python_path_;
 
     // 静态方法
+    /// @brief 主配置转 JSON
+    /// @param j 目标 JSON 对象
+    /// @param config 主配置
     static void to_json(nlohmann::json& j, const MainConfig& config);
+    /// @brief 从 JSON 载入主配置
+    /// @param j 源 JSON 对象
+    /// @param config 待填充配置
     static void from_json(const nlohmann::json& j, MainConfig& config);
+    /// @brief 校验主配置
+    /// @return 配置有效返回 true
     bool validate() const;
 };
 
 // SystemConfig - 系统配置结构体
 
 export struct SystemConfig {
-    // 成员变量
     int websocket_port_ = 9999;
 
     // 静态方法
+    /// @brief 系统配置转 JSON
+    /// @param j 目标 JSON 对象
+    /// @param config 系统配置
     static void to_json(nlohmann::json& j, const SystemConfig& config);
+    /// @brief 从 JSON 载入系统配置
+    /// @param j 源 JSON 对象
+    /// @param config 待填充配置
     static void from_json(const nlohmann::json& j, SystemConfig& config);
+    /// @brief 校验系统配置
+    /// @return 配置有效返回 true
     bool validate() const;
 };
 
 // UserConfig - 用户配置结构体
 
 export struct UserConfig {
-    // 成员变量
     std::string theme_ = "light";
     int ui_font_size_ = 16;
 
     // 静态方法
+    /// @brief 用户配置转 JSON
+    /// @param j 目标 JSON 对象
+    /// @param config 用户配置
     static void to_json(nlohmann::json& j, const UserConfig& config);
+    /// @brief 从 JSON 载入用户配置
+    /// @param j 源 JSON 对象
+    /// @param config 待填充配置
     static void from_json(const nlohmann::json& j, UserConfig& config);
+    /// @brief 校验用户配置
+    /// @return 配置有效返回 true
     bool validate() const;
 };
-
-// 字段映射宏（预留，未使用）
-// BEGIN_FIELD_MAP(Struct)
-//    FIELD(Struct, <T>, name)
-// END_FIELD_MAP()

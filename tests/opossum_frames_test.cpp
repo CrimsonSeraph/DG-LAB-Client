@@ -18,13 +18,21 @@ namespace {
 
     int failures = 0; ///< 失败断言数
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
     }
 
-    // 整型断言
+    /// @brief 整型断言
+    /// @param case_name 用例名
+    /// @param expected 期望值
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_int(const char* case_name, long long expected, long long actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -34,7 +42,12 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 字节串断言（按 HEX 文本比较）
+    /// @brief 字节串断言（按 HEX 文本比较）
+    /// @param case_name 用例名
+    /// @param expected 期望文本
+    /// @param actual 实际文本
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_text(const char* case_name, const QString& expected, const QString& actual, const char* expr, int line) {
         if (expected == actual) {
             return;
@@ -45,7 +58,7 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // B0 指令布局：头 + 7 字节 0 + A 4 字节 + 4 字节 0 + B 4 字节
+    /// @brief B0 指令布局：头 + 7 字节 0 + A 4 字节 + 4 字节 0 + B 4 字节
     void test_b0_layout() {
         const QByteArray frame = opossum_frames::build_b0(QByteArray::fromHex("01020364"), QByteArray::fromHex("05060708"));
         CHECK_INT("b0 长度", 20, frame.size());
@@ -56,7 +69,7 @@ namespace {
         CHECK_TEXT("b0 B 通道", QStringLiteral("05060708"), QString::fromLatin1(frame.mid(16, 4).toHex()));
     }
 
-    // B0 通道越界：任一字节超出 0~100 则整条该通道弃用为 0，另一通道不受影响
+    /// @brief B0 通道越界：任一字节超出 0~100 则整条该通道弃用为 0，另一通道不受影响
     void test_b0_out_of_range() {
         const QByteArray a_bad = opossum_frames::build_b0(QByteArray::fromHex("05650164"), QByteArray::fromHex("0A0B0C0D"));
         CHECK_TEXT("b0 A 越界弃用", QStringLiteral("00000000"), QString::fromLatin1(a_bad.mid(8, 4).toHex()));
@@ -72,7 +85,7 @@ namespace {
         CHECK_INT("b0 弃用后长度", 20, both_bad.size());
     }
 
-    // 郊狼 V3 八字节帧转负鼠四字节强度：取第 4~7 字节，频率丢弃
+    /// @brief 郊狼 V3 八字节帧转负鼠四字节强度：取第 4~7 字节，频率丢弃
     void test_v3_frame_conversion() {
         const QByteArray bytes = opossum_frames::wave_bytes_from_v3_frame(QStringLiteral("0A0A0A0A050A0F64"));
         CHECK_TEXT("v3 帧取强度", QStringLiteral("050a0f64"), QString::fromLatin1(bytes.toHex()));
@@ -86,7 +99,7 @@ namespace {
             QString::fromLatin1(opossum_frames::wave_bytes_from_v3_frame(QStringLiteral("0a0a0a0a050a0f64")).toHex()));
     }
 
-    // B3 指令：0xFF 表示该通道不改
+    /// @brief B3 指令：0xFF 表示该通道不改
     void test_b3_no_change() {
         CHECK_TEXT("b3 只改 A", QStringLiteral("b3a0ff"), QString::fromLatin1(opossum_frames::build_b3(160, -1).toHex()));
         CHECK_TEXT("b3 只改 B", QStringLiteral("b3ffc8"), QString::fromLatin1(opossum_frames::build_b3(-1, 200).toHex()));
@@ -96,7 +109,7 @@ namespace {
         CHECK_INT("b3 不改字节", 0xFF, static_cast<quint8>(opossum_frames::build_b3(-1, -1).at(2)));
     }
 
-    // B2 指令：24 字节完整形态与 20 字节截断形态
+    /// @brief B2 指令：24 字节完整形态与 20 字节截断形态
     void test_b2_forms() {
         const QByteArray full = opossum_frames::build_b2(160, 200);
         CHECK_INT("b2 完整长度", 24, full.size());
@@ -113,7 +126,7 @@ namespace {
         CHECK_INT("b2 越界钳制", 200, static_cast<quint8>(opossum_frames::build_b2(255, 0).at(22)));
     }
 
-    // 转换 + 构造串联：波形强度超出 0~100 的帧在 B0 里整通道静音
+    /// @brief 转换 + 构造串联：波形强度超出 0~100 的帧在 B0 里整通道静音
     void test_pipeline_silence() {
         const QByteArray loud = opossum_frames::wave_bytes_from_v3_frame(QStringLiteral("0A0A0A0A65646464"));
         const QByteArray silent = opossum_frames::wave_bytes_from_v3_frame(QStringLiteral("0A0A0A0A00000000"));
@@ -125,7 +138,8 @@ namespace {
         CHECK_TEXT("pipeline A 正常", QStringLiteral("6423320a"), QString::fromLatin1(ok.mid(8, 4).toHex()));
     }
 
-    // 全部用例入口：返回失败断言数
+    /// @brief 全部用例入口：返回失败断言数
+    /// @return 成功时返回 0
     int run_all() {
         test_b0_layout();
         test_b0_out_of_range();
@@ -138,6 +152,8 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @return 成功时返回 0
 int main() {
     const int failed = run_all();
     if (failed == 0) {

@@ -16,7 +16,11 @@ import Dglab.Core;
 
 namespace {
 
-    // 线性混合两个颜色（t=0 取 a，t=1 取 b）
+    /// @brief 线性混合两个颜色（t=0 取 a，t=1 取 b）
+    /// @param a 起点颜色
+    /// @param b 终点颜色
+    /// @param t 混合比例
+    /// @return 混合后的颜色
     QColor mix(const QColor& a, const QColor& b, qreal t) {
         return QColor::fromRgbF(
             a.redF() * (1.0 - t) + b.redF() * t,
@@ -24,29 +28,42 @@ namespace {
             a.blueF() * (1.0 - t) + b.blueF() * t);
     }
 
-    // 粗略亮度（0~1），用于挑选底色与判断自定义主题明暗
+    /// @brief 粗略亮度（0~1），用于挑选底色与判断自定义主题明暗
+    /// @param c 颜色
+    /// @return 亮度值
     qreal luminance(const QColor& c) {
         return (0.2126 * c.redF() + 0.7152 * c.greenF() + 0.0722 * c.blueF());
     }
 
-    // sRGB 单通道线性化（WCAG 2.x 定义）
+    /// @brief sRGB 单通道线性化（WCAG 2.x 定义）
+    /// @param channel 单通道取值
+    /// @return 线性化后的通道值
     qreal linear_channel(qreal channel) {
         return channel <= 0.03928 ? channel / 12.92 : std::pow((channel + 0.055) / 1.055, 2.4);
     }
 
-    // WCAG 相对亮度（0~1）
+    /// @brief WCAG 相对亮度（0~1）
+    /// @param c 颜色
+    /// @return 相对亮度
     qreal relative_luminance(const QColor& c) {
         return 0.2126 * linear_channel(c.redF()) + 0.7152 * linear_channel(c.greenF()) + 0.0722 * linear_channel(c.blueF());
     }
 
-    // WCAG 对比度（1~21），与前景/背景顺序无关
+    /// @brief WCAG 对比度（1~21），与前景/背景顺序无关
+    /// @param a 前景色
+    /// @param b 背景色
+    /// @return 对比度
     qreal contrast_ratio(const QColor& a, const QColor& b) {
         const qreal la = relative_luminance(a);
         const qreal lb = relative_luminance(b);
         return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
     }
 
-    // 将前景色朝远离背景色的方向调整，直到对比度达到 target
+    /// @brief 将前景色朝远离背景色的方向调整，直到对比度达到 target
+    /// @param foreground 前景色
+    /// @param background 背景色
+    /// @param target 目标对比度
+    /// @return 调整后的前景色
     QColor ensure_contrast(QColor foreground, const QColor& background, qreal target) {
         if (contrast_ratio(foreground, background) >= target) {
             return foreground;
@@ -61,7 +78,11 @@ namespace {
         return limit;
     }
 
-    // 依次对多个背景保证对比度（同一主题内调整方向一致，取最严格结果）
+    /// @brief 依次对多个背景保证对比度（同一主题内调整方向一致，取最严格结果）
+    /// @param foreground 前景色
+    /// @param backgrounds 背景色集合
+    /// @param target 目标对比度
+    /// @return 调整后的前景色
     QColor ensure_contrast_on(QColor foreground, std::initializer_list<QColor> backgrounds, qreal target) {
         for (const QColor& background : backgrounds) {
             foreground = ensure_contrast(foreground, background, target);
@@ -69,7 +90,11 @@ namespace {
         return foreground;
     }
 
-    // 将背景色朝远离文字色的方向调整，直到纯黑/纯白文字在其上达到 target
+    /// @brief 将背景色朝远离文字色的方向调整，直到纯黑/纯白文字在其上达到 target
+    /// @param background 背景色
+    /// @param text 文字颜色
+    /// @param target 目标对比度
+    /// @return 调整后的背景色
     QColor ensure_background(QColor background, const QColor& text, qreal target) {
         if (contrast_ratio(text, background) >= target) {
             return background;
@@ -84,14 +109,19 @@ namespace {
         return limit;
     }
 
-    // 选择对比色（在给定背景上取黑/白中对比度更高者）
+    /// @brief 选择对比色（在给定背景上取黑/白中对比度更高者）
+    /// @param background 背景色
+    /// @return 文字颜色
     QColor contrast_text(const QColor& background) {
         const QColor dark(0x1F, 0x2A, 0x44);
         const QColor light(Qt::white);
         return contrast_ratio(light, background) >= contrast_ratio(dark, background) ? light : dark;
     }
 
-    // 一组背景中的最小对比度（用于「同一前景在多个底色上都要达标」的判断）
+    /// @brief 一组背景中的最小对比度（用于「同一前景在多个底色上都要达标」的判断）
+    /// @param foreground 前景色
+    /// @param backgrounds 背景色集合
+    /// @return 最低对比度
     qreal worst_contrast(const QColor& foreground, std::initializer_list<QColor> backgrounds) {
         qreal worst = 21.0;
         for (const QColor& background : backgrounds) {
@@ -100,7 +130,10 @@ namespace {
         return worst;
     }
 
-    // 在全部背景上都达到 target 的填充文字色：先试项目惯用色，必要时退到纯黑/纯白（任意底色至少有一端可达标）
+    /// @brief 在全部背景上都达到 target 的填充文字色：先试项目惯用色，必要时退到纯黑/纯白（任意底色至少有一端可达标）
+    /// @param backgrounds 背景色集合
+    /// @param target 目标对比度
+    /// @return 填充文字色
     QColor fill_text(std::initializer_list<QColor> backgrounds, qreal target) {
         const std::initializer_list<QColor> candidates = {contrast_text(*backgrounds.begin()), QColor(Qt::white), QColor(Qt::black)};
         QColor best = QColor(Qt::white);
@@ -118,8 +151,14 @@ namespace {
         return best;
     }
 
-    // 选中带：由 surface 与 accent 调出的着色带，需同时「与 surface 可辨」且「承载 text 达 target」
-    // 先加大 accent 着色系数保证可辨；文字仍不达标时朝背离文字的方向加深/提亮，直到两条同时成立
+    /// @brief 选中带：由 surface 与 accent 调出的着色带，需同时「与 surface 可辨」且「承载 text 达 target」
+    /// @param surface 基底颜色
+    /// @param accent 强调色
+    /// @param text 承载文字颜色
+    /// @param preferred 首选着色比例
+    /// @param visibility 与基底的可见对比度
+    /// @param target 文字对比度
+    /// @return 选中带颜色
     QColor selection_band(const QColor& surface, const QColor& accent, const QColor& text, qreal preferred, qreal visibility, qreal target) {
         qreal tint = preferred;
         QColor band = mix(surface, accent, tint);
@@ -138,7 +177,7 @@ namespace {
         return limit;
     }
 
-    // 语义色基准值：每个主题都从基准色重新校正，避免主题间反复调整产生漂移
+    // 语义色基准值：每个主题都从基准色重新校正
     const QColor kSuccess(0x2E, 0x7D, 0x5B);
     const QColor kWarning(0xB7, 0x79, 0x1F);
     const QColor kDanger(0xC0, 0x39, 0x2B);
@@ -299,42 +338,43 @@ void ThemeManager::recompute() {
         divider_ = mix(surface_, Qt::white, 0.14);
     }
 
-    // 文字需同时在 surface / surfaceAlt / windowBg 上可读：surface 上达 WCAG AAA（7:1），其余至少达 AA（4.5:1）
+    // 文字
     text_primary_ = ensure_contrast_on(text_primary_, {surface_alt_, window_bg_}, 4.5);
 
-    // 强调色作为文字/图标需在表面上可读
+    // 强调色
     accent_ = ensure_contrast_on(accent_, {surface_, surface_alt_}, 4.5);
 
-    // 边框与分隔线在 surface 与 surfaceAlt 上都需可见
+    // 边框与分隔线
     border_ = ensure_contrast_on(border_, {surface_, surface_alt_}, 1.35);
     divider_ = ensure_contrast_on(divider_, {surface_, surface_alt_}, 1.15);
 
-    // 语义色随主题校正，保证作为文字/描边时可见
+    // 语义色
     success_ = ensure_contrast(kSuccess, surface_, 4.5);
     warning_ = ensure_contrast(kWarning, surface_, 4.5);
     danger_ = ensure_contrast(kDanger, surface_, 4.5);
 
-    // 强调态交互：悬停恒使文字对比度升高；填充文字在 accent 与 hover 上取同一色
+    // 强调态交互
     hover_ = mix(accent_, dark_ ? Qt::white : Qt::black, 0.14);
     accent_text_ = fill_text({accent_, hover_}, 4.5);
-    // 按下态朝背离填充文字的方向多走一档（accentText 浅则压暗、深则提亮），对比度随按压单调上升
+
+    // 按下态
     pressed_ = mix(accent_, accent_text_.lightness() > 127 ? Qt::black : Qt::white, 0.42);
-    // 选中带：accent 着色成一条可辨的带（对 surface ≥1.20:1），其上 textPrimary 达 AA；选中态文字单独一档
+
+    // 选中带
     selection_bg_ = selection_band(surface_, accent_, text_primary_, dark_ ? 0.30 : 0.16, 1.20, 4.5);
     selection_text_ = ensure_contrast(accent_, selection_bg_, 4.55);
 
-    // 焦点环：对 surface / surfaceAlt 均达 WCAG 非文本下限 3:1
+    // 焦点环
     focus_ring_ = ensure_contrast_on(accent_, {surface_, surface_alt_}, 3.0);
 
-    // 禁用三件套：底色由 surfaceSubtle 撑平，文字按 WCAG 非文本下限 3:1 校正
+    // 禁用三件套
     surface_disabled_ = mix(surface_, surface_subtle_, 0.5);
     text_disabled_ = ensure_contrast(text_muted_, surface_disabled_, 3.0);
     border_disabled_ = ensure_contrast(border_, surface_disabled_, 1.35);
 
-    // 中性控件按下底色：略暗于 surfaceAlt，且承载 textPrimary 仍达 AA
     surface_pressed_ = ensure_background(mix(surface_alt_, Qt::black, 0.08), text_primary_, 4.5);
 
-    // 危险按钮：填充文字对 danger / hover / pressed 均达 AA（填充文字与底色同源派生，避免魔法值）
+    // 危险按钮
     danger_text_ = fill_text({danger_}, 4.5);
     danger_hover_ = mix(danger_, dark_ ? Qt::white : Qt::black, 0.10);
     danger_pressed_ = ensure_background(mix(danger_, surface_, 0.12), danger_text_, 4.5);
@@ -355,5 +395,5 @@ void ThemeManager::persist(const QString& mode, const QColor& primary, const QCo
     config.save_all();
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_ThemeManager.inc"

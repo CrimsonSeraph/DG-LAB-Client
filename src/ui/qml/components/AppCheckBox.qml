@@ -2,8 +2,6 @@ import QtQuick
 import QtQuick.Controls
 
 // 主题化勾选框：指示器与文本颜色取自 Theme 令牌，选中态使用强调色。
-// 交互约定：QML 不写信号处理器，勾选状态由 C++（UiConnector）按 objectName 连接。
-// 状态：checked / down / enabled / activeFocus / visualFocus 统一取令牌。
 CheckBox {
     id: control
 

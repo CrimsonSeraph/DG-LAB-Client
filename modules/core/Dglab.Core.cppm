@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Dglab.Core 的聚合单元，只汇总本层分区，不写任何声明
-// 消费方 import Dglab.Core 即可拿到本层全部分区
 module;
 
 #include "core/DglabCoreHeaders.hpp"

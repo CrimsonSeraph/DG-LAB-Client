@@ -3,8 +3,6 @@
 
 // 波形 zip 批量互操作回归测试：多波形导出 zip 后重新导入（冲突策略跳过）
 // 覆盖归档内混入非 .pulse 条目与损坏条目、路径穿越条目名被拒绝、单文件与总量解压上限
-// 覆盖 store 与 deflate 两种压缩方式的读取
-// 全部用例在临时目录内构造，不触碰仓库 config/
 
 #include "core/DglabCoreHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
@@ -43,7 +41,10 @@ namespace {
     /// @brief 测试用的合法 .pulse 文本
     const char* const PULSE_A = "Dungeonlab+pulse:35,1,8=0,20,0,1,1";
 
-    // 记录一次断言失败
+    /// @brief 记录一次断言失败
+    /// @param case_name 用例名
+    /// @param detail 失败详情
+    /// @param line 源码行号
     void fail(const char* case_name, const char* detail, int line) {
         std::fprintf(stderr, "FAIL %s (line %d): %s\n", case_name, line, detail);
         ++failures;
@@ -60,7 +61,11 @@ namespace {
         fail(case_name, detail, line);
     }
 
-    // 布尔断言
+    /// @brief 布尔断言
+    /// @param case_name 用例名
+    /// @param actual 实际值
+    /// @param expr 被断言的表达式
+    /// @param line 源码行号
     void check_true(const char* case_name, bool actual, const char* expr, int line) {
         if (actual) {
             return;
@@ -81,7 +86,10 @@ namespace {
             line);
     }
 
-    // 构造只有原始串的测试波形
+    /// @brief 构造只有原始串的测试波形
+    /// @param name 波形名
+    /// @param raw raw 数据
+    /// @return 波形对象
     Wave make_wave(const char* name, const char* raw) {
         Wave wave;
         wave.name = name;
@@ -89,7 +97,10 @@ namespace {
         return wave;
     }
 
-    // 以二进制写入文件
+    /// @brief 以二进制写入文件
+    /// @param path 文件路径
+    /// @param data 文件内容
+    /// @return 是否写入成功
     bool write_file_bytes(const QString& path, const QByteArray& data) {
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -100,7 +111,9 @@ namespace {
         return ok;
     }
 
-    // 读取文件全部字节
+    /// @brief 读取文件全部字节
+    /// @param path 文件路径
+    /// @return 文件内容
     QByteArray read_file_bytes(const QString& path) {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) {
@@ -111,13 +124,19 @@ namespace {
         return data;
     }
 
-    // 库中指定波形的 raw 原文
+    /// @brief 库中指定波形的 raw 原文
+    /// @param library 波形库
+    /// @param name 波形名
+    /// @return raw 数据
     QString raw_of(WaveLibrary& library, const char* name) {
         const Wave* wave = library.get(name);
         return wave == nullptr ? QString() : QString::fromStdString(wave->raw);
     }
 
-    // 清空用户波形库（只留官方内置波形）并重新加载
+    /// @brief 清空用户波形库（只留官方内置波形）并重新加载
+    /// @param library 波形库
+    /// @param waves_dir 波形目录
+    /// @return 是否重置成功
     bool reset_library(WaveLibrary& library, const std::string& waves_dir) {
         nlohmann::json json;
         json["version"] = "1.1";
@@ -133,7 +152,11 @@ namespace {
         return true;
     }
 
-    // 用给定条目构造 zip 归档字节；level 取 0 为 store，6 为 deflate
+    /// @brief 用给定条目构造 zip 归档字节；level 取 0 为 store，6 为 deflate
+    /// @param items 条目列表
+    /// @param level 压缩级别
+    /// @param out 归档内容
+    /// @return 是否生成成功
     bool make_zip(const std::vector<std::pair<QString, QByteArray>>& items, int level, QByteArray& out) {
         out.clear();
         mz_zip_archive zip_archive;
@@ -162,7 +185,9 @@ namespace {
         return true;
     }
 
-    // 归档第一个条目的本地头压缩方式（0 = store，8 = deflate）
+    /// @brief 归档第一个条目的本地头压缩方式（0 = store，8 = deflate）
+    /// @param archive 归档内容
+    /// @return 压缩方法编号
     int first_entry_method(const QByteArray& archive) {
         if (archive.size() < 10) {
             return -1;
@@ -415,6 +440,10 @@ namespace {
 
 } // namespace
 
+/// @brief 测试程序入口
+/// @param argc 命令行参数个数
+/// @param argv 命令行参数
+/// @return 成功时返回 0
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 

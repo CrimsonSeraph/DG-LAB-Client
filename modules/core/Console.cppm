@@ -1,8 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Console 分区的接口单元，只放声明；实现单元见 src/core/Console.cpp
-// <windows.h> 只在实现单元的 GMF 里 include，接口单元只留 #ifdef _WIN32 的条件成员声明
+// Console 分区的接口单元
 module;
 
 #include "core/DglabCoreHeaders.hpp"
@@ -14,6 +13,7 @@ export class Console {
 public:
     // 单例
     /// @brief 获取单例实例
+    /// @return 单例引用
     static Console& get_instance();
 
     // 公共接口
@@ -25,6 +25,7 @@ public:
     void destroy();
 
     /// @brief 检查控制台是否已创建
+    /// @return 已创建返回 true
     inline bool is_created() const { return is_created_; }
 
     // 禁止拷贝
@@ -36,11 +37,9 @@ private:
     Console();
     ~Console();
 
-    // 成员变量
     bool is_created_ = false; ///< 控制台是否已创建
 
 #ifdef _WIN32
-    // 私有辅助函数（Windows 专用）
     /// @brief Windows 平台实际创建调试控制台
     /// @return 成功返回 true
     bool create_debug_console();

@@ -8,7 +8,6 @@
 #define PLUGIN_API_VERSION 1
 
 // PLUGIN_EXPORT - 动态库导出宏（统一跨平台符号导出）
-// 编译插件动态库时定义 PLUGIN_BUILD，类接口自动标记导出
 #if defined(_WIN32)
 // Windows：__declspec(dllexport)
 #define PLUGIN_EXPORT __declspec(dllexport)

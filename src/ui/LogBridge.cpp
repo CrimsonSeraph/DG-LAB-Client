@@ -19,12 +19,17 @@ namespace {
 
     constexpr int kMaxMessages = 400;
 
-    // 手动日志目录下最近写入的日志文件（LogExporter 每次导出写一个独立时间戳文件）
+    /// @brief 手动日志目录下最近写入的日志文件
+    /// @param dir 日志目录
+    /// @return 日志文件路径；目录为空时返回空串
     QString newest_export_file(const QString& dir) {
         const QFileInfoList files = QDir(dir).entryInfoList({QStringLiteral("log_*.txt")}, QDir::Files, QDir::Time);
         return files.isEmpty() ? QString() : files.first().absoluteFilePath();
     }
 
+    /// @brief 日志级别转展示文本
+    /// @param level 日志级别
+    /// @return 展示文本
     QString level_text(LogLevel level) {
         switch (level) {
         case LOG_DEBUG: return QStringLiteral("DEBUG");
@@ -43,7 +48,6 @@ LogBridge::LogBridge(QObject* parent)
 
 LogBridge::~LogBridge() {
     // 先摘掉自己的日志通道：本对象先于配置单例析构，配置单例在静态析构期仍会 save_all()
-    // 写日志，残留的回调会指到已销毁的 LogBridge（实测段错误）
     DebugLog::instance().unregister_log_sink("qt_ui");
 }
 
@@ -160,7 +164,7 @@ bool LogBridge::setExportDir(const QString& dir) {
         emit statusMessage(QStringLiteral("导出目录不能为空"));
         return false;
     }
-    // 相对路径按程序目录解析，与 LogExporter 的目录解析口径一致
+    // 相对路径按程序目录解析
     QDir target(trimmed);
     if (target.isRelative()) {
         target.setPath(QDir(QCoreApplication::applicationDirPath()).filePath(trimmed));
@@ -221,5 +225,5 @@ void LogBridge::save_export_settings() {
     emit exportSettingsChanged();
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义（
 #include "moc_LogBridge.inc"

@@ -22,6 +22,7 @@ export class AppConfig {
 public:
     // 单例
     /// @brief 获取单例实例
+    /// @return 单例引用
     static AppConfig& instance();
 
     // 禁止拷贝和赋值
@@ -47,6 +48,7 @@ public:
     bool check_priority_conflict(std::string& error_msg) const;
 
     /// @brief 线程安全的初始化状态检查（内联）
+    /// @return 已初始化返回 true
     inline bool is_initialized_thread_safe() const { return initialized_; }
 
     // 模板方法（取值/设值）
@@ -73,6 +75,9 @@ public:
 
     /// @brief 获取配置值（不加锁，需外部同步）
     /// @tparam T 值类型
+    /// @param key_path 键路径
+    /// @param default_value 默认值
+    /// @return 配置值；不存在时返回默认值
     template<typename T>
     T get_value_unsafe(const std::string& key_path, T default_value) const;
 
@@ -85,6 +90,9 @@ public:
     void set_value_with_priority(const std::string& key_path, const T& value, int target_priority);
 
     /// @brief 设置配置值并指定目标优先级（不加锁）
+    /// @param key_path 键路径
+    /// @param value 值
+    /// @param target_priority 目标优先级
     template<typename T>
     void set_value_with_priority_unsafe(const std::string& key_path, const T& value, int target_priority);
 
@@ -93,10 +101,15 @@ public:
     /// @param key_path 键路径
     /// @param default_value 默认值
     /// @param key_name 配置文件名（如 "main"）
+    /// @return 配置值；不存在时返回默认值
     template<typename T>
     T get_value_with_name(const std::string& key_path, T default_value, const std::string& key_name) const;
 
     /// @brief 获取指定配置文件中的值（不加锁）
+    /// @param key_path 键路径
+    /// @param default_value 默认值
+    /// @param key_name 配置名称
+    /// @return 配置值；不存在时返回默认值
     template<typename T>
     T get_value_with_name_unsafe(const std::string& key_path, T default_value, const std::string& key_name) const;
 
@@ -109,6 +122,9 @@ public:
     void set_value_with_name(const std::string& key_path, const T& value, const std::string& key_name);
 
     /// @brief 设置指定配置文件中的值（不加锁）
+    /// @param key_path 键路径
+    /// @param value 值
+    /// @param key_name 配置名称
     template<typename T>
     void set_value_with_name_unsafe(const std::string& key_path, const T& value, const std::string& key_name);
 
@@ -154,6 +170,8 @@ public:
     std::vector<std::string> get_all_config_names() const;
 
     /// @brief 检查配置是否存在
+    /// @param name 配置名称
+    /// @return 存在返回 true
     bool has_config(const std::string& name) const;
 
     /// @brief 导出配置到文件
@@ -168,9 +186,14 @@ public:
     /// @return 成功返回 true
     bool import_config(const std::string& name, const std::string& file_path);
 
-    // 配置对象访问器
+    /// @brief 主配置对象
+    /// @return 主配置对象引用
     inline const ConfigObject<MainConfig>& main_config() const { return main_config_obj_; }
+    /// @brief 系统配置对象
+    /// @return 系统配置对象引用
     inline const ConfigObject<SystemConfig>& system_config() const { return system_config_obj_; }
+    /// @brief 用户配置对象
+    /// @return 用户配置对象引用
     inline const ConfigObject<UserConfig>& user_config() const { return user_config_obj_; }
 
 private:
@@ -195,23 +218,31 @@ private:
     // 私有辅助函数
     /// @brief 初始化配置项（加锁版本）
     void initialize_configs();
+
     /// @brief 初始化配置项（不加锁，需外部同步）
     void initialize_configs_unsafe();
+
     /// @brief 创建默认配置文件（配置缺失时调用）
     void create_default_configs();
+
     /// @brief 设置配置变更监听
     void setup_listeners();
+
     /// @brief 开启/关闭配置文件变更监听（外部手改后由同一个 ConfigManager 实例重读）
     /// @param enabled 开启为 true
     void set_file_watch(bool enabled);
+
     /// @brief 清空所有配置缓存
     void invalidate_caches();
+
     /// @brief 通知指定配置的监听器配置已变更
     /// @param config_name 配置名称（"main"/"system"/"user"/"all"）
     void notify_config_changed(const std::string& config_name);
+
     /// @brief 验证所有配置（内部调用）
     /// @return 全部有效返回 true
     bool validate_configs() const;
+
     /// @brief 检查当前调用是否发生在主线程
     /// @return 主线程返回 true
     bool is_called_from_main_thread() const;

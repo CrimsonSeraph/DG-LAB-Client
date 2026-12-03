@@ -43,7 +43,6 @@ namespace {
         const char* standalone_folder;
     };
 
-    // 与旧版脚本的默认值一致：CS 系列的 Steam 目录名是 Counter-Strike Global Offensive
     const GameProfile kGameProfiles[] = {
         {"cs2", "Counter-Strike Global Offensive", nullptr},
         {"csgo", "Counter-Strike Global Offensive", nullptr},
@@ -57,6 +56,9 @@ namespace {
         const char* source;
     };
 
+    /// @brief 路径文本转小写
+    /// @param text 原文
+    /// @return 小写化后的文本
     std::string to_lower_ascii(std::string text) {
         for (char& ch : text) {
             ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
@@ -64,7 +66,9 @@ namespace {
         return text;
     }
 
-    // 路径转 UTF-8：C++20 起 u8string 返回 char8_t 串
+    /// @brief 路径转 UTF-8：C++20 起 u8string 返回 char8_t 串
+    /// @param path 文件系统路径
+    /// @return UTF-8 路径文本
     std::string to_utf8(const fs::path& path) {
 #if defined(__cpp_lib_char8_t)
         const std::u8string text = path.u8string();
@@ -74,17 +78,25 @@ namespace {
 #endif
     }
 
+    /// @brief 是否为目录
+    /// @param path 文件系统路径
+    /// @return 是否为目录
     bool path_is_directory(const fs::path& path) {
         std::error_code ec;
         const bool ok = fs::is_directory(path, ec);
         return ok && !ec;
     }
 
+    /// @brief 读取环境变量
+    /// @param name 环境变量名
+    /// @return 环境变量值；未设置时为空串
     std::string env_value(const char* name) {
         const char* value = std::getenv(name);
         return value != nullptr ? std::string(value) : std::string();
     }
 
+    /// @brief 用户主目录路径
+    /// @return 主目录路径
     std::string home_directory() {
         std::string home = env_value("HOME");
         if (home.empty()) home = env_value("USERPROFILE");
@@ -93,6 +105,9 @@ namespace {
 
 #if defined(_WIN32)
 
+    /// @brief 宽字符文本转 UTF-8
+    /// @param text 宽字符文本
+    /// @return UTF-8 文本
     std::string wide_to_utf8(const std::wstring& text) {
         if (text.empty()) return std::string();
         const int length = static_cast<int>(text.size());
@@ -103,7 +118,11 @@ namespace {
         return result;
     }
 
-    // 读注册表字符串值：键不存在或类型不符都返回空串，不抛异常
+    /// @brief 读注册表字符串值：键不存在或类型不符都返回空串，不抛异常
+    /// @param root 注册表根键
+    /// @param subkey 子键路径
+    /// @param value_name 值名称
+    /// @return 字符串值；读取失败时为空串
     std::string registry_string_value(HKEY root, const wchar_t* subkey, const wchar_t* value_name) {
         HKEY key = nullptr;
         if (::RegOpenKeyExW(root, subkey, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
@@ -127,7 +146,8 @@ namespace {
         return result;
     }
 
-    // 与旧版脚本一致：先读 WOW6432Node 的 32 位视图，再补一次 64 位视图
+    /// @brief 先读 WOW6432Node 的 32 位视图，再补一次 64 位视图
+    /// @return Steam 安装路径；未找到时为空串
     std::string registry_steam_install_path() {
         const wchar_t* const subkeys[] = {
             L"SOFTWARE\\WOW6432Node\\Valve\\Steam",
@@ -140,14 +160,14 @@ namespace {
         return std::string();
     }
 
-    // Program Files 一类的安装根：非 Steam 游戏与传统安装目录都在这些根下
+    /// @brief Program Files 一类的安装根：非 Steam 游戏与传统安装目录
+    /// @return 可能的安装根目录
     std::vector<std::string> program_files_roots() {
         std::vector<std::string> roots;
         const std::string pf86 = env_value("ProgramFiles(x86)");
         const std::string pf = env_value("ProgramFiles");
         if (!pf86.empty()) roots.push_back(pf86);
         if (!pf.empty()) roots.push_back(pf);
-        // 环境变量缺失时的兜底，与脚本里硬编码的那条一致
         roots.push_back("C:\\Program Files (x86)");
         roots.push_back("C:\\Program Files");
         return roots;
@@ -155,7 +175,8 @@ namespace {
 
 #endif // _WIN32
 
-    // Steam 根目录候选：注册表优先，其后是常见安装路径，整段只做目录存在判断
+    /// @brief Steam 根目录候选：注册表优先，其后是常见安装路径，整段只做目录存在判断
+    /// @return 候选根目录列表
     std::vector<RootCandidate> steam_root_candidates() {
         std::vector<RootCandidate> roots;
 #if defined(_WIN32)
@@ -181,7 +202,8 @@ namespace {
         return roots;
     }
 
-    // 非 Steam 安装的根目录：只有 Windows 有传统安装目录，其它平台留空
+    /// @brief 非 Steam 安装的根目录：只有 Windows 有传统安装目录，其它平台留空
+    /// @return 候选根目录列表
     std::vector<std::string> standalone_root_candidates() {
         std::vector<std::string> roots;
 #if defined(_WIN32)
@@ -190,7 +212,9 @@ namespace {
         return roots;
     }
 
-    // 轻量 VDF 词法切分：只认引号字符串、花括号与注释，够解析 libraryfolders.vdf
+    /// @brief 轻量 VDF 词法切分：只认引号字符串、花括号与注释，够解析 libraryfolders.vdf
+    /// @param text VDF 文本
+    /// @return 切分出的词元
     std::vector<std::string> vdf_tokens(const std::string& text) {
         std::vector<std::string> tokens;
         std::size_t index = 0;
@@ -242,7 +266,9 @@ namespace {
         return tokens;
     }
 
-    // 解析 libraryfolders.vdf 里登记的库路径，与脚本一样只取 "path" 的值
+    /// @brief 解析 libraryfolders.vdf 里登记的库路径，与脚本一样只取 "path" 的值
+    /// @param vdf_path 库目录配置文件路径
+    /// @return 库目录列表
     std::vector<std::string> parse_library_paths(const fs::path& vdf_path) {
         std::vector<std::string> paths;
         std::ifstream stream(vdf_path, std::ios::binary);
@@ -255,7 +281,9 @@ namespace {
         return paths;
     }
 
-    // 某个 Steam 根目录登记的附加库，主库不重复返回，只收真实存在的目录
+    /// @brief 某个 Steam 根目录登记的附加库，主库不重复返回，只收真实存在的目录
+    /// @param steam_root Steam 根目录
+    /// @return 额外的库目录列表
     std::vector<std::string> extra_library_folders(const std::string& steam_root) {
         std::vector<std::string> libraries;
         const std::vector<std::string> declared =
@@ -269,7 +297,10 @@ namespace {
         return libraries;
     }
 
-    // 在 <库>/steamapps/common 下按目录名不区分大小写找游戏目录
+    /// @brief 在 <库>/steamapps/common 下按目录名不区分大小写找游戏目录
+    /// @param library_root 库根目录
+    /// @param game_name 游戏目录名
+    /// @return 游戏目录路径；未找到时为空串
     std::string find_steam_game_dir(const std::string& library_root, const char* game_name) {
         const fs::path common = fs::path(library_root) / "steamapps" / "common";
         std::error_code ec;
@@ -285,6 +316,9 @@ namespace {
         return std::string();
     }
 
+    /// @brief 按标识查游戏档案
+    /// @param game_id 游戏标识
+    /// @return 游戏档案；未知标识返回 nullptr
     const GameProfile* find_profile(const std::string& game_id) {
         const std::string wanted = to_lower_ascii(game_id);
         for (const GameProfile& profile : kGameProfiles) {
@@ -293,7 +327,11 @@ namespace {
         return nullptr;
     }
 
-    // 把命中结果写进调用方结构，路径过长时截断并给出可识别码
+    /// @brief 把命中结果写进调用方结构，路径过长时截断并给出可识别码
+    /// @param out 结果输出缓冲
+    /// @param path 找到的目录
+    /// @param source 结果来源
+    /// @return 结果状态码
     int write_result(DglabFindResult* out, const std::string& path, const char* source) {
         std::snprintf(out->path, kPathCapacity, "%s", path.c_str());
         std::snprintf(out->source, kSourceCapacity, "%s", source);
@@ -301,7 +339,9 @@ namespace {
         return std::strlen(path.c_str()) < kPathCapacity ? DGLAB_FIND_FOUND : DGLAB_SDK_ERROR_TRUNCATED;
     }
 
-    // manual 覆盖用的环境变量名：DGLAB_GAME_DIR_<大写下划线标识>
+    /// @brief manual 覆盖用的环境变量名：DGLAB_GAME_DIR_<大写下划线标识>
+    /// @param game_id 游戏标识
+    /// @return 环境变量名
     std::string override_variable_name(const char* game_id) {
         std::string name = "DGLAB_GAME_DIR_";
         for (const char* ch = game_id; ch != nullptr && *ch != '\0'; ++ch) {
@@ -313,10 +353,16 @@ namespace {
 
 } // namespace
 
+/// @brief 查询 SDK 版本号
+/// @return 版本号
 int dglab_sdk_version(void) {
     return DGLAB_SDK_VERSION;
 }
 
+/// @brief 查找游戏的安装目录
+/// @param game_id 游戏标识
+/// @param out 结果输出缓冲
+/// @return 结果状态码
 int dglab_find_game_dir(const char* game_id, DglabFindResult* out) {
     if (out == nullptr) return DGLAB_SDK_ERROR_ARGUMENT;
     out->found = 0;
@@ -328,13 +374,13 @@ int dglab_find_game_dir(const char* game_id, DglabFindResult* out) {
         const GameProfile* profile = find_profile(std::string(game_id));
         if (profile == nullptr) return DGLAB_SDK_ERROR_UNKNOWN_GAME;
 
-        // 一档：显式覆盖，等价于原脚本的 manual 模式
+        // 显式覆盖
         const std::string override_path = env_value(override_variable_name(profile->id).c_str());
         if (!override_path.empty() && path_is_directory(fs::path(override_path))) {
             return write_result(out, override_path, "manual");
         }
 
-        // 二档：Steam，注册表与常见路径给的根优先，随后是 vdf 登记的附加库
+        // Steam，注册表与常见路径给的根优先，随后是 vdf 登记的附加库
         for (const RootCandidate& root : steam_root_candidates()) {
             const std::string hit = find_steam_game_dir(root.path, profile->steam_common);
             if (!hit.empty()) return write_result(out, hit, root.source);
@@ -344,7 +390,7 @@ int dglab_find_game_dir(const char* game_id, DglabFindResult* out) {
             }
         }
 
-        // 三档：非 Steam 安装，传统安装根下的同名目录
+        // 非 Steam 安装，传统安装根下的同名目录
         if (profile->standalone_folder != nullptr) {
             for (const std::string& base : standalone_root_candidates()) {
                 const fs::path candidate = fs::path(base) / profile->standalone_folder;

@@ -2,8 +2,6 @@ pragma Singleton
 import QtQuick
 
 // 通用设计令牌：间距 / 圆角 / 描边 / 跨组件共用的尺寸。
-// 分工：颜色 -> Theme（C++ 单例）；字号 -> Typography；断点与派生 -> Responsive；
-//      组件专属度量 -> ComponentStyle。页面里不要再写字面量。
 QtObject {
     // 间距刻度
     readonly property int spacing2xs: 2

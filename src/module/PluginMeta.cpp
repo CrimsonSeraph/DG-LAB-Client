@@ -31,7 +31,10 @@ import Dglab.EventModel;
 
 namespace {
 
-    // 读取字符串字段（缺失或类型不符返回空串）
+    /// @brief 读取字符串字段（缺失或类型不符返回空串）
+    /// @param object 来源对象
+    /// @param key 字段名
+    /// @return 字段值；缺失或类型不符时为空串
     std::string read_string_field(const QJsonObject& object, const char* key) {
         const QJsonValue value = object.value(QString::fromUtf8(key));
         if (!value.isString()) {
@@ -40,7 +43,10 @@ namespace {
         return value.toString().toStdString();
     }
 
-    // 读取字符串数组字段（缺失、类型不符或空数组返回空列表）
+    /// @brief 读取字符串数组字段（缺失、类型不符或空数组返回空列表）
+    /// @param object 来源对象
+    /// @param key 字段名
+    /// @return 字段值列表；缺失时为空列表
     std::vector<std::string> read_string_list_field(const QJsonObject& object, const char* key) {
         std::vector<std::string> list;
         const QJsonValue value = object.value(QString::fromUtf8(key));
@@ -63,6 +69,10 @@ namespace {
 
 } // namespace
 
+/// @brief 读取插件元数据
+/// @param plugin_dir 插件目录
+/// @param stem 插件文件名主干
+/// @return 读出的插件元数据
 PluginMeta read_plugin_meta(const std::string& plugin_dir, const std::string& stem) {
     PluginMeta meta;
     if (plugin_dir.empty() || stem.empty()) {

@@ -16,7 +16,8 @@ import Dglab.Core;
 
 namespace {
 
-    // 托盘图标：复用窗口图标资源，按托盘像素尺寸取多档
+    /// @brief 托盘图标：复用窗口图标资源，按托盘像素尺寸取多档
+    /// @return 托盘图标
     QIcon tray_icon() {
         QIcon icon;
         icon.addFile(QStringLiteral(":/icon/assets/icon/dglab-client-256.png"));
@@ -112,7 +113,6 @@ QStringList TrayController::menu_texts() const {
 }
 
 void TrayController::handleMainWindowClose() {
-    // 隐藏到托盘的前提是图标显示在常显区：图标藏在 ^ 里时用户够不到托盘菜单，
     // 隐藏窗口只会留下一个看不见、也退不掉的进程，此时按关闭即退出处理
     if (reachable() && !main_window_.isNull()) {
         main_window_->hide();
@@ -173,5 +173,5 @@ void TrayController::quit_application() {
     QCoreApplication::quit();
 }
 
-// moc -i 的原始输出：元对象定义（自管 moc，见 cmake/Modules.cmake 的 dglab_add_module_moc）
+// moc -i 的原始输出：元对象定义
 #include "moc_TrayController.inc"
