@@ -1,12 +1,12 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Layouts
 
 Item {
     id: page
 
-    objectName: "logPage"
-
-    readonly property var levelNames: ["DEBUG", "INFO", "WARN", "ERROR", "NONE"]
     // 下拉模型用 { text } 对象并配 textRole：AppComboBox 的委托只在 textRole 非空时取模型字段
     readonly property var levelModel: [
         {
@@ -22,6 +22,7 @@ Item {
             text: "ERROR"
         }
     ]
+    readonly property var levelNames: ["DEBUG", "INFO", "WARN", "ERROR", "NONE"]
     readonly property var rangeModel: [
         {
             text: qsTr("仅该级别")
@@ -34,6 +35,8 @@ Item {
         }
     ]
 
+    objectName: "logPage"
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Metrics.pageMargin
@@ -41,20 +44,18 @@ Item {
 
         PageHeader {
             Layout.fillWidth: true
-            title: qsTr("日志")
             subtitle: qsTr("运行日志 %1 条 · 界面级别 %2").arg(logBridge.messages.length).arg(page.levelNames[logBridge.levelFilter])
+            title: qsTr("日志")
         }
-
         Rectangle {
-            objectName: "logPanel"
-
-            Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.fillWidth: true
             Layout.minimumHeight: ComponentStyle.logCardHeight
-            radius: Metrics.cardRadius
-            color: Theme.surface
-            border.width: Metrics.borderWidth
             border.color: Theme.border
+            border.width: Metrics.borderWidth
+            color: Theme.surface
+            objectName: "logPanel"
+            radius: Metrics.cardRadius
 
             ColumnLayout {
                 anchors.fill: parent
@@ -66,93 +67,87 @@ Item {
                     spacing: Metrics.spacingMd
 
                     Text {
-                        text: qsTr("运行日志")
                         color: Theme.textPrimary
-                        font.pixelSize: Typography.fontSubtitle
                         font.bold: true
+                        font.pixelSize: Typography.fontSubtitle
+                        text: qsTr("运行日志")
                     }
-
                     Item {
                         Layout.fillWidth: true
                     }
-
                     Text {
-                        text: qsTr("级别")
                         color: Theme.textSecondary
                         font.pixelSize: Typography.fontBody
+                        text: qsTr("级别")
                     }
-
                     AppComboBox {
-                        objectName: "logLevelCombo"
                         Layout.preferredWidth: ComponentStyle.inputMinWidth
-                        model: page.levelModel
-                        textRole: "text"
                         currentIndex: logBridge.levelFilter
+                        model: page.levelModel
+                        objectName: "logLevelCombo"
+                        textRole: "text"
                     }
-
                     AppButton {
                         objectName: "logRefreshButton"
                         text: qsTr("刷新")
                     }
-
                     AppButton {
                         objectName: "logClearButton"
                         text: qsTr("清空")
                     }
                 }
-
                 ListView {
                     id: logList
 
-                    objectName: "logList"
-                    Layout.fillWidth: true
+                    property bool stickToBottom: true
+
                     Layout.fillHeight: true
+                    Layout.fillWidth: true
                     Layout.minimumHeight: ComponentStyle.logListMinHeight
                     clip: true
                     model: logBridge.messages
+                    objectName: "logList"
                     spacing: 0
-                    property bool stickToBottom: true
 
                     delegate: Rectangle {
-                        width: logList.width
-                        height: ComponentStyle.logRowHeight
                         color: Theme.transparentFill
+                        height: ComponentStyle.logRowHeight
+                        width: logList.width
 
                         Text {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width
-                            text: modelData.text
                             color: modelData.level >= 3 ? Theme.danger : (modelData.level === 2 ? Theme.warning : Theme.textSecondary)
+                            elide: Text.ElideRight
                             font.family: Typography.fontMonoFamily
                             font.pixelSize: Typography.fontBody
-                            elide: Text.ElideRight
+                            text: modelData.text
+                            width: parent.width
                         }
                     }
 
                     Binding {
-                        target: logList
                         property: "contentY"
+                        restoreMode: Binding.RestoreNone
+                        target: logList
                         value: Math.max(0, logList.contentHeight - logList.height)
                         when: logList.stickToBottom
-                        restoreMode: Binding.RestoreNone
                     }
                 }
             }
         }
-
         Rectangle {
-            objectName: "logExportPanel"
-
             Layout.fillWidth: true
-            implicitHeight: exportColumn.implicitHeight + Metrics.cardPadding * 2
-            radius: Metrics.cardRadius
-            color: Theme.surface
-            border.width: Metrics.borderWidth
             border.color: Theme.border
+            border.width: Metrics.borderWidth
+            color: Theme.surface
+            implicitHeight: exportColumn.implicitHeight + Metrics.cardPadding * 2
+            objectName: "logExportPanel"
+            radius: Metrics.cardRadius
 
             ColumnLayout {
                 id: exportColumn
+
                 anchors.fill: parent
                 anchors.margins: Metrics.cardPadding
                 spacing: ComponentStyle.groupTitleGap
@@ -162,80 +157,70 @@ Item {
                     spacing: Metrics.spacingMd
 
                     Text {
-                        text: qsTr("日志导出")
                         color: Theme.textPrimary
-                        font.pixelSize: Typography.fontSubtitle
                         font.bold: true
+                        font.pixelSize: Typography.fontSubtitle
+                        text: qsTr("日志导出")
                     }
-
                     Item {
                         Layout.fillWidth: true
                     }
-
                     AppButton {
                         objectName: "logExportButton"
                         text: qsTr("导出日志")
                     }
                 }
-
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Metrics.spacingMd
 
                     Text {
+                        color: Theme.textSecondary
+                        font.pixelSize: Typography.fontBody
                         text: qsTr("导出级别")
-                        color: Theme.textSecondary
-                        font.pixelSize: Typography.fontBody
                     }
-
                     AppComboBox {
-                        objectName: "logExportLevelCombo"
                         Layout.preferredWidth: ComponentStyle.inputMinWidth
-                        model: page.levelModel
-                        textRole: "text"
                         currentIndex: logBridge.exportLevel
-                    }
-
-                    Text {
-                        text: qsTr("导出范围")
-                        color: Theme.textSecondary
-                        font.pixelSize: Typography.fontBody
-                    }
-
-                    AppComboBox {
-                        objectName: "logExportRangeCombo"
-                        Layout.preferredWidth: ComponentStyle.inputMinWidth
-                        model: page.rangeModel
+                        model: page.levelModel
+                        objectName: "logExportLevelCombo"
                         textRole: "text"
-                        currentIndex: logBridge.exportRange
                     }
-
                     Text {
-                        text: qsTr("导出目录")
                         color: Theme.textSecondary
                         font.pixelSize: Typography.fontBody
+                        text: qsTr("导出范围")
                     }
-
+                    AppComboBox {
+                        Layout.preferredWidth: ComponentStyle.inputMinWidth
+                        currentIndex: logBridge.exportRange
+                        model: page.rangeModel
+                        objectName: "logExportRangeCombo"
+                        textRole: "text"
+                    }
+                    Text {
+                        color: Theme.textSecondary
+                        font.pixelSize: Typography.fontBody
+                        text: qsTr("导出目录")
+                    }
                     AppTextField {
-                        objectName: "logExportDirField"
                         Layout.fillWidth: true
                         Layout.preferredWidth: 0
-                        text: logBridge.exportDirConfig
+                        objectName: "logExportDirField"
                         placeholderText: qsTr("相对程序目录或绝对路径")
+                        text: logBridge.exportDirConfig
                     }
-
                     AppButton {
                         objectName: "logExportDirApplyButton"
                         text: qsTr("应用目录")
                     }
                 }
-
                 Text {
                     Layout.fillWidth: true
-                    text: qsTr("导出目录：%1 · 相对路径基于程序目录解析").arg(logBridge.exportDir)
                     color: Theme.textMuted
-                    font.pixelSize: Typography.fontBody
                     elide: Text.ElideMiddle
+                    font.pixelSize: Typography.fontBody
+                    text: qsTr("导出目录：%1 · 相对路径基于程序目录解析").arg(logBridge.exportDir)
                 }
             }
         }

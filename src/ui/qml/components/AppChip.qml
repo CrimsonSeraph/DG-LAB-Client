@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 
 // 可选中小药丸：用于事件 / 礼物类型选择，checked 态为强调色填充 + 深色文字。
@@ -5,15 +8,18 @@ import QtQuick
 Rectangle {
     id: root
 
-    property string text: ""
     property bool checked: false
+    property string text: ""
 
     signal clicked
 
-    implicitWidth: label.implicitWidth + Metrics.spacingMd * 2
-    implicitHeight: ComponentStyle.statusBadgeHeight
-    radius: height / 2
-    opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
+    border.color: {
+        if (!root.enabled) {
+            return Theme.borderDisabled;
+        }
+        return root.checked ? Theme.accent : Theme.border;
+    }
+    border.width: Metrics.borderWidth
     color: {
         if (!root.enabled) {
             return Theme.surfaceDisabled;
@@ -23,19 +29,15 @@ Rectangle {
         }
         return (area.pressed || area.containsMouse) ? Theme.surfacePressed : Theme.surface;
     }
-    border.width: Metrics.borderWidth
-    border.color: {
-        if (!root.enabled) {
-            return Theme.borderDisabled;
-        }
-        return root.checked ? Theme.accent : Theme.border;
-    }
+    implicitHeight: ComponentStyle.statusBadgeHeight
+    implicitWidth: label.implicitWidth + Metrics.spacingMd * 2
+    opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
+    radius: height / 2
 
     Text {
         id: label
 
         anchors.centerIn: parent
-        text: root.text
         color: {
             if (!root.enabled) {
                 return Theme.textDisabled;
@@ -43,14 +45,15 @@ Rectangle {
             return root.checked ? Theme.accentText : Theme.textSecondary;
         }
         font.pixelSize: Typography.fontBody
+        text: root.text
     }
-
     MouseArea {
         id: area
 
         anchors.fill: parent
-        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+        hoverEnabled: true
+
         onClicked: root.clicked()
     }
 }

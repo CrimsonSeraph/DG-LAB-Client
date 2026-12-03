@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Layouts
 
@@ -6,12 +9,8 @@ import QtQuick.Layouts
 GlassCard {
     id: root
 
-    objectName: "dashboardPluginCard"
-    title: qsTr("已启用插件")
-
     // 插件中心的页面索引（AppBridge::Page，由页面注入）：插件文件名缺失时退化为只切页
     property int pluginCenterPage: 0
-
     readonly property var plugins: root.enabledPlugins()
 
     function enabledPlugins() {
@@ -25,37 +24,37 @@ GlassCard {
         return list;
     }
 
+    objectName: "dashboardPluginCard"
+    title: qsTr("已启用插件")
+
     RowLayout {
-        width: parent.width
         spacing: Metrics.spacingMd
+        width: parent.width
 
         Text {
+            color: Theme.accent
+            font.bold: true
+            font.pixelSize: Typography.fontDisplay
             objectName: "dashboardPluginCount"
             text: root.plugins.length
-            color: Theme.accent
-            font.pixelSize: Typography.fontDisplay
-            font.bold: true
         }
-
         Text {
-            Layout.fillWidth: true
             Layout.alignment: Qt.AlignBottom
-            text: qsTr("个插件已启用")
+            Layout.fillWidth: true
             color: Theme.textSecondary
-            font.pixelSize: Typography.fontBody
             elide: Text.ElideRight
+            font.pixelSize: Typography.fontBody
+            text: qsTr("个插件已启用")
         }
     }
-
     Text {
-        width: parent.width
-        visible: root.plugins.length === 0
-        text: qsTr("暂无已启用插件，可在插件中心启用")
         color: Theme.textMuted
         font.pixelSize: Typography.fontBody
+        text: qsTr("暂无已启用插件，可在插件中心启用")
+        visible: root.plugins.length === 0
+        width: parent.width
         wrapMode: Text.WordWrap
     }
-
     Repeater {
         model: root.plugins
 
@@ -64,42 +63,40 @@ GlassCard {
 
             required property var modelData
 
-            width: parent.width
+            color: rowHover.containsMouse ? Theme.surfaceAlt : Theme.transparentFill
             height: pluginLayout.implicitHeight + Metrics.spacingSm * 2
             radius: Metrics.radiusSm
-            color: rowHover.containsMouse ? Theme.surfaceAlt : Theme.transparentFill
+            width: parent.width
 
             RowLayout {
                 id: pluginLayout
 
                 anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
                 anchors.leftMargin: Metrics.spacingSm
+                anchors.right: parent.right
                 anchors.rightMargin: Metrics.spacingSm
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: Metrics.spacingMd
 
                 Text {
                     Layout.fillWidth: true
-                    text: pluginRow.modelData.name
                     color: Theme.textPrimary
-                    font.pixelSize: Typography.fontBody
                     elide: Text.ElideRight
+                    font.pixelSize: Typography.fontBody
+                    text: pluginRow.modelData.name
                 }
-
                 Text {
-                    text: pluginRow.modelData.stateText
                     color: Theme.textMuted
                     font.pixelSize: Typography.fontBody
+                    text: pluginRow.modelData.stateText
                 }
             }
-
             MouseArea {
                 id: rowHover
 
                 anchors.fill: parent
-                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                hoverEnabled: true
 
                 onClicked: {
                     const fileName = String(pluginRow.modelData.fileName);

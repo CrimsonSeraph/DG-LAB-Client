@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Layouts
 
@@ -5,20 +8,14 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    property var item: null
-    property bool selected: false
-    // C++ 侧按插件标识写回：该插件已有 config/rules/plugin_<标识>.json 时按钮显示「编辑规则」
-    property bool hasRuleGraph: false
-
-    signal openDetail
-    signal toggleEnabled
-
+    // 头图源交给 C++ 判定：绝对 http(s) URL 直接用，纯文件名走 modulebanner 提供器
+    readonly property string bannerSource: {
+        if (root.item === null || root.item.banner === undefined || root.item.fileName === undefined) {
+            return "";
+        }
+        return moduleBridge.bannerSource(String(root.item.fileName), String(root.item.banner));
+    }
     readonly property int cardGap: Metrics.spacingSm
-    readonly property bool enabledState: root.item !== null && root.item.enabled === true
-    readonly property bool failedState: root.item !== null && (root.item.state === "failed" || (root.item.error !== undefined && root.item.error !== ""))
-    readonly property string stateText: root.failedState ? qsTr("加载失败") : (root.enabledState ? qsTr("运行中") : qsTr("未启用"))
-    readonly property color stateColor: root.failedState ? Theme.danger : (root.enabledState ? Theme.success : Theme.textMuted)
-    readonly property string cardTitle: root.item === null ? "" : String(root.item.name)
     readonly property string cardSubtitle: {
         if (root.item === null) {
             return "";
@@ -29,78 +26,80 @@ Item {
         return root.item.author === undefined ? "" : String(root.item.author);
     }
     readonly property var cardTags: (root.item !== null && root.item.tags !== undefined) ? root.item.tags : []
-    // 头图源交给 C++ 判定：绝对 http(s) URL 直接用，纯文件名走 modulebanner 提供器
-    readonly property string bannerSource: {
-        if (root.item === null || root.item.banner === undefined || root.item.fileName === undefined) {
-            return "";
-        }
-        return moduleBridge.bannerSource(String(root.item.fileName), String(root.item.banner));
-    }
+    readonly property string cardTitle: root.item === null ? "" : String(root.item.name)
+    readonly property bool enabledState: root.item !== null && root.item.enabled === true
+    readonly property bool failedState: root.item !== null && (root.item.state === "failed" || (root.item.error !== undefined && root.item.error !== ""))
+    // C++ 侧按插件标识写回：该插件已有 config/rules/plugin_<标识>.json 时按钮显示「编辑规则」
+    property bool hasRuleGraph: false
+    property var item: null
+    property bool selected: false
+    readonly property color stateColor: root.failedState ? Theme.danger : (root.enabledState ? Theme.success : Theme.textMuted)
+    readonly property string stateText: root.failedState ? qsTr("加载失败") : (root.enabledState ? qsTr("运行中") : qsTr("未启用"))
 
-    implicitWidth: Metrics.navWidth + Metrics.spacing3xl * 2
-    // 统一高度令牌：插件中心网格里所有卡片同高，有无头图
-    implicitHeight: ComponentStyle.pluginCardHeight
+    signal openDetail
+    signal toggleEnabled
+
+    Accessible.name: root.cardTitle
 
     // 无障碍：整卡作为 Pane 暴露（辅助技术与 UIA 能读到卡片范围与标题），内部按钮仍各自独立可读
     Accessible.role: Accessible.Pane
-    Accessible.name: root.cardTitle
+    // 统一高度令牌：插件中心网格里所有卡片同高，有无头图
+    implicitHeight: ComponentStyle.pluginCardHeight
+    implicitWidth: Metrics.navWidth + Metrics.spacing3xl * 2
 
     Item {
         id: cardShell
 
+        anchors.bottom: statusRow.top
+        anchors.bottomMargin: root.cardGap
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.bottom: statusRow.top
-        anchors.bottomMargin: root.cardGap
 
         AppCard {
             id: cardBody
 
             anchors.fill: parent
-            title: root.cardTitle
+            banner: root.bannerSource
             subtitle: root.cardSubtitle
             tags: root.cardTags
-            banner: root.bannerSource
+            title: root.cardTitle
         }
-
         Rectangle {
             anchors.fill: parent
             anchors.margins: -Metrics.borderWidth
-            radius: Metrics.cardRadius + Metrics.borderWidth
-            color: Theme.transparentFill
-            border.width: Metrics.focusRingWidth
             border.color: Theme.accent
+            border.width: Metrics.focusRingWidth
+            color: Theme.transparentFill
+            radius: Metrics.cardRadius + Metrics.borderWidth
             visible: root.selected
         }
-
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
+
             onClicked: root.openDetail()
         }
     }
-
     Item {
         id: statusRow
 
+        anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        implicitHeight: actions.implicitHeight
         height: actions.implicitHeight
+        implicitHeight: actions.implicitHeight
 
         Text {
             anchors.left: parent.left
             anchors.right: actions.left
             anchors.rightMargin: Metrics.spacingMd
             anchors.verticalCenter: parent.verticalCenter
-            text: root.stateText
             color: root.stateColor
-            font.pixelSize: Typography.fontBody
             elide: Text.ElideRight
+            font.pixelSize: Typography.fontBody
+            text: root.stateText
         }
-
         Row {
             id: actions
 
@@ -110,6 +109,7 @@ Item {
 
             AppButton {
                 text: root.enabledState ? qsTr("停用") : qsTr("启用")
+
                 onClicked: root.toggleEnabled()
             }
 
@@ -117,38 +117,36 @@ Item {
             AppButton {
                 id: ruleEntryButton
 
-                objectName: "pluginRuleEntryButton"
-                visible: root.enabledState
-
                 // 下面两个属性由 C++ 侧点击时读取（sender 的属性），用于定位插件图并写日志
                 property string pluginModule: root.item === null || root.item.moduleName === undefined ? "" : String(root.item.moduleName)
                 property bool ruleGraphExists: root.hasRuleGraph
 
+                objectName: "pluginRuleEntryButton"
                 text: root.hasRuleGraph ? qsTr("编辑规则") : qsTr("创建规则")
+                visible: root.enabledState
 
                 // 图标 + 文案：创建用加号（f067），编辑用钢笔（f304），颜色只取令牌
                 contentItem: RowLayout {
                     spacing: Metrics.spacingXs
 
                     AppIcon {
+                        color: Theme.textPrimary
                         icon: ruleEntryButton.ruleGraphExists ? "f304" : "f067"
                         size: Typography.fontBody
-                        color: Theme.textPrimary
                     }
-
                     Text {
-                        text: ruleEntryButton.text
                         color: Theme.textPrimary
-                        font.pixelSize: Typography.fontBody
-                        verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
+                        font.pixelSize: Typography.fontBody
+                        text: ruleEntryButton.text
+                        verticalAlignment: Text.AlignVCenter
                     }
                 }
             }
-
             AppButton {
-                text: qsTr("配置")
                 primary: true
+                text: qsTr("配置")
+
                 onClicked: root.openDetail()
             }
         }

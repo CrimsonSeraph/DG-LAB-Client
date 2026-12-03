@@ -5,6 +5,8 @@
     "cmake.buildDirectory": "${workspaceFolder}/out/build/debug",
     "cmake.configureArgs": ["-DCMAKE_PREFIX_PATH=<QT安装目录>/<QT版本号>/msvc2022_64"],
     "cmake.exportCompileCommands": true,
+    "qmlFormat.command": "<QT安装目录>\\Tools\\QtDesignStudio\\qt6_design_studio_reduced_version\\bin\\qmlformat.exe",
+    "qmlFormat.extraArguments": ["--normalize"],
     "C_Cpp.formatting": "clangFormat",
     "C_Cpp.clang_format_style": "file",
     "C_Cpp.clang_format_fallbackStyle": "{ BasedOnStyle: LLVM, IndentWidth: 4, UseTab: Never, PointerAlignment: Left }",
@@ -40,6 +42,10 @@
     "[yaml]": {
         "editor.defaultFormatter": "esbenp.prettier-vscode",
         "editor.formatOnSave": true
+    },
+    "[qml]": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "Delgan.qml-format"
     },
     "python-envs.defaultEnvManager": "ms-python.python:system"
 }

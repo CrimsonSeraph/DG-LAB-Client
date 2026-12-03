@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -7,18 +10,7 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    objectName: "pluginDetail"
-
-    property var item: null
-    property var eventsItem: null
     property int activeTab: 0
-    // 与插件卡同一份数据（pluginCenterPage.ruleGraphPlugins）派生：该插件已有规则图文件时为真
-    property bool hasRuleGraph: false
-
-    signal back
-
-    readonly property string moduleName: (root.item !== null && root.item.moduleName !== undefined) ? String(root.item.moduleName) : ""
-    readonly property bool enabledState: root.item !== null && root.item.enabled === true
     // 头图遮罩不透明度：压暗图片左侧，保证叠在上面的文字可读
     readonly property real bannerScrimOpacity: 0.9
     // 头图源与插件卡同一口径：绝对 http(s) URL 直接用，纯文件名走 modulebanner 提供器
@@ -28,15 +20,23 @@ Item {
         }
         return moduleBridge.bannerSource(String(root.item.fileName), String(root.item.banner));
     }
+    readonly property bool enabledState: root.item !== null && root.item.enabled === true
+    property var eventsItem: null
+    // 与插件卡同一份数据（pluginCenterPage.ruleGraphPlugins）派生：该插件已有规则图文件时为真
+    property bool hasRuleGraph: false
+    property var item: null
+    readonly property string moduleName: (root.item !== null && root.item.moduleName !== undefined) ? String(root.item.moduleName) : ""
     // 选中插件已注册的数值项，由 C++ 侧 selectModule 后的刷新驱动
     readonly property var valueList: moduleBridge.selectedValues
 
-    // 数值当前值：尚未上报时给占位符，不用 0 冒充
-    function valueText(entry) {
-        if (entry === null || entry.value === undefined || entry.value === null) {
-            return qsTr("暂无");
+    signal back
+
+    // 数值查询周期文本，未注册周期时显示为空
+    function periodText(entry) {
+        if (entry === null || entry.periodText === undefined || entry.periodText === null) {
+            return "";
         }
-        return String(entry.value);
+        return String(entry.periodText);
     }
 
     // 数值上下限：未配置的一端显示破折号，不按 0 处理
@@ -52,13 +52,15 @@ Item {
         return (hasMin ? String(entry.min) : "—") + " ~ " + (hasMax ? String(entry.max) : "—");
     }
 
-    // 数值查询周期文本，未注册周期时显示为空
-    function periodText(entry) {
-        if (entry === null || entry.periodText === undefined || entry.periodText === null) {
-            return "";
+    // 数值当前值：尚未上报时给占位符，不用 0 冒充
+    function valueText(entry) {
+        if (entry === null || entry.value === undefined || entry.value === null) {
+            return qsTr("暂无");
         }
-        return String(entry.periodText);
+        return String(entry.value);
     }
+
+    objectName: "pluginDetail"
 
     ColumnLayout {
         anchors.fill: parent
@@ -70,9 +72,9 @@ Item {
 
             AppButton {
                 text: qsTr("← 返回")
+
                 onClicked: root.back()
             }
-
             Item {
                 Layout.fillWidth: true
             }
@@ -81,231 +83,222 @@ Item {
         // 头图区：头图铺满并按需裁切，无图或加载失败时保持 surfaceAlt 铺底
         Rectangle {
             Layout.fillWidth: true
+            border.color: Theme.border
+            border.width: Metrics.borderWidth
+            clip: true
+            color: Theme.surfaceAlt
             implicitHeight: headerColumn.implicitHeight + Metrics.spacing3xl * 2
             radius: Metrics.cardRadius
-            color: Theme.surfaceAlt
-            border.width: Metrics.borderWidth
-            border.color: Theme.border
-            clip: true
 
             // 头图：加载完成前与失败时都不显示，避免出现破图
             Image {
                 id: headerBanner
 
                 anchors.fill: parent
-                source: root.bannerSource
-                visible: root.bannerSource.length > 0 && status === Image.Ready
-                fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: true
+                fillMode: Image.PreserveAspectCrop
+                source: root.bannerSource
+                visible: root.bannerSource.length > 0 && status === Image.Ready
             }
 
             // 头图上的水平渐变遮罩：保证左侧标题与副标题在任意图片上仍可读
             Rectangle {
                 anchors.fill: parent
-                visible: headerBanner.visible
                 opacity: root.bannerScrimOpacity
+                visible: headerBanner.visible
+
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
 
                     GradientStop {
+                        color: Theme.windowBg
                         position: 0.0
-                        color: Theme.windowBg
                     }
                     GradientStop {
+                        color: Theme.windowBg
                         position: 0.6
-                        color: Theme.windowBg
                     }
                     GradientStop {
-                        position: 1.0
                         color: Theme.transparentFill
+                        position: 1.0
                     }
                 }
             }
-
             ColumnLayout {
                 id: headerColumn
 
                 anchors.left: parent.left
-                anchors.right: headerActions.left
-                anchors.verticalCenter: parent.verticalCenter
                 anchors.leftMargin: Metrics.spacing2xl
+                anchors.right: headerActions.left
                 anchors.rightMargin: Metrics.spacing2xl
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: Metrics.spacingMd
 
                 Text {
                     Layout.fillWidth: true
-                    text: root.item === null ? "" : String(root.item.name)
                     color: Theme.textPrimary
-                    font.pixelSize: Typography.fontDisplay
-                    font.bold: true
                     elide: Text.ElideRight
+                    font.bold: true
+                    font.pixelSize: Typography.fontDisplay
+                    text: root.item === null ? "" : String(root.item.name)
                 }
-
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Metrics.spacingSm
 
                     Rectangle {
-                        width: Metrics.spacingSm
+                        color: root.enabledState ? Theme.success : Theme.textMuted
                         height: Metrics.spacingSm
                         radius: width / 2
-                        color: root.enabledState ? Theme.success : Theme.textMuted
+                        width: Metrics.spacingSm
                     }
-
                     Text {
+                        color: root.enabledState ? Theme.success : Theme.textMuted
+                        font.pixelSize: Typography.fontBody
                         text: root.enabledState ? qsTr("运行中") : qsTr("未启用")
-                        color: root.enabledState ? Theme.success : Theme.textMuted
-                        font.pixelSize: Typography.fontBody
                     }
-
                     Text {
-                        visible: root.item !== null && root.item.version !== undefined && String(root.item.version).length > 0
-                        text: visible ? qsTr("v%1").arg(String(root.item.version)) : ""
                         color: Theme.textMuted
-                        font.pixelSize: Typography.fontBody
                         elide: Text.ElideRight
+                        font.pixelSize: Typography.fontBody
+                        text: visible ? qsTr("v%1").arg(String(root.item.version)) : ""
+                        visible: root.item !== null && root.item.version !== undefined && String(root.item.version).length > 0
                     }
                 }
-
                 Text {
                     Layout.fillWidth: true
-                    text: (root.item === null || root.item.description === undefined) ? "" : String(root.item.description)
                     color: Theme.textSecondary
                     font.pixelSize: Typography.fontBody
-                    wrapMode: Text.WordWrap
+                    text: (root.item === null || root.item.description === undefined) ? "" : String(root.item.description)
                     visible: text.length > 0
+                    wrapMode: Text.WordWrap
                 }
             }
-
             RowLayout {
                 id: headerActions
 
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
                 anchors.rightMargin: Metrics.spacing2xl
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: Metrics.spacingMd
 
                 // 规则入口：口径与插件卡一致
                 AppButton {
                     id: ruleEntryButton
 
-                    objectName: "pluginDetailRuleEntryButton"
-                    visible: root.enabledState
-                    text: root.hasRuleGraph ? qsTr("编辑规则") : qsTr("创建规则")
-
                     // 下面两个属性由 C++ 侧点击时读取（sender 的属性），用于定位插件图并写日志
                     property string pluginModule: root.moduleName
                     property bool ruleGraphExists: root.hasRuleGraph
+
+                    objectName: "pluginDetailRuleEntryButton"
+                    text: root.hasRuleGraph ? qsTr("编辑规则") : qsTr("创建规则")
+                    visible: root.enabledState
 
                     // 图标 + 文案：创建用加号（f067），编辑用钢笔（f304），颜色只取令牌
                     contentItem: RowLayout {
                         spacing: Metrics.spacingXs
 
                         AppIcon {
+                            color: Theme.textPrimary
                             icon: ruleEntryButton.ruleGraphExists ? "f304" : "f067"
                             size: Typography.fontBody
-                            color: Theme.textPrimary
                         }
-
                         Text {
-                            text: ruleEntryButton.text
                             color: Theme.textPrimary
-                            font.pixelSize: Typography.fontBody
-                            verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
+                            font.pixelSize: Typography.fontBody
+                            text: ruleEntryButton.text
+                            verticalAlignment: Text.AlignVCenter
                         }
                     }
                 }
-
                 AppButton {
-                    text: root.enabledState ? qsTr("停用插件") : qsTr("启用插件")
                     danger: root.enabledState
+                    text: root.enabledState ? qsTr("停用插件") : qsTr("启用插件")
+
                     onClicked: moduleBridge.togglePlugin(String(root.item.fileName))
                 }
             }
         }
-
         AppTabs {
             Layout.fillWidth: true
-            model: [qsTr("触发事件"), qsTr("数值")]
             currentIndex: root.activeTab
+            model: [qsTr("触发事件"), qsTr("数值")]
+
             onTabClicked: function (index) {
                 root.activeTab = index;
             }
         }
-
         EventMappingPanel {
-            Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: root.activeTab === 0
+            Layout.fillWidth: true
             item: root.eventsItem
+            visible: root.activeTab === 0
         }
 
         // 数值页签：列出选中插件已注册的数值项与当前值，空态给明确文案
         Flickable {
-            objectName: "pluginValuesPanel"
-
-            Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: root.activeTab === 1
-            contentWidth: width
-            contentHeight: valueColumn.implicitHeight
-            clip: true
+            Layout.fillWidth: true
             boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            contentHeight: valueColumn.implicitHeight
+            contentWidth: width
+            objectName: "pluginValuesPanel"
+            visible: root.activeTab === 1
 
             // 竖向滚动条：长数值列表（12 项）在可视区外仍有可滚动提示，句柄常驻可见
             ScrollBar.vertical: ScrollBar {
                 id: valuesScrollBar
 
                 objectName: "pluginValuesScrollBar"
+                padding: 0
                 policy: ScrollBar.AsNeeded
                 width: Metrics.spacingSm
-                padding: 0
 
                 contentItem: Rectangle {
-                    implicitWidth: Metrics.spacingXs
-                    implicitHeight: Metrics.spacingXs
-                    radius: Metrics.radiusXs
                     color: valuesScrollBar.pressed ? Theme.accent : Theme.textSecondary
+                    implicitHeight: Metrics.spacingXs
+                    implicitWidth: Metrics.spacingXs
+                    radius: Metrics.radiusXs
                 }
             }
 
             Column {
                 id: valueColumn
 
-                width: parent.width
                 spacing: Metrics.spacingSm
+                width: parent.width
 
                 Text {
-                    width: valueColumn.width
-                    text: qsTr("%1 · 已注册 %2 个数值").arg(moduleBridge.selectedDisplayName).arg(root.valueList.length)
                     color: Theme.textSecondary
-                    font.pixelSize: Typography.fontBody
                     elide: Text.ElideRight
+                    font.pixelSize: Typography.fontBody
+                    text: qsTr("%1 · 已注册 %2 个数值").arg(moduleBridge.selectedDisplayName).arg(root.valueList.length)
                     visible: root.valueList.length > 0
+                    width: valueColumn.width
                 }
-
                 Repeater {
                     model: root.valueList
 
                     delegate: Rectangle {
                         required property var modelData
 
-                        width: valueColumn.width
+                        border.color: Theme.divider
+                        border.width: Metrics.borderWidth
+                        color: Theme.surfaceAlt
                         implicitHeight: valueRow.implicitHeight + Metrics.spacingMd * 2
                         radius: Metrics.radiusSm
-                        color: Theme.surfaceAlt
-                        border.width: Metrics.borderWidth
-                        border.color: Theme.divider
+                        width: valueColumn.width
 
                         RowLayout {
                             id: valueRow
 
                             anchors.left: parent.left
+                            anchors.margins: Metrics.spacingMd
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.margins: Metrics.spacingMd
                             spacing: Metrics.spacingMd
 
                             ColumnLayout {
@@ -315,80 +308,73 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: String(modelData.name)
                                     color: Theme.textPrimary
-                                    font.pixelSize: Typography.fontBody
                                     elide: Text.ElideRight
+                                    font.pixelSize: Typography.fontBody
+                                    text: String(modelData.name)
                                 }
-
                                 Text {
                                     Layout.fillWidth: true
-                                    text: String(modelData.id)
                                     color: Theme.textMuted
-                                    font.pixelSize: Typography.fontBody
                                     elide: Text.ElideRight
+                                    font.pixelSize: Typography.fontBody
+                                    text: String(modelData.id)
                                 }
                             }
-
                             Text {
-                                text: root.valueText(modelData)
                                 color: Theme.accent
-                                font.pixelSize: Typography.fontSubtitle
                                 font.bold: true
+                                font.pixelSize: Typography.fontSubtitle
+                                text: root.valueText(modelData)
                             }
-
                             Text {
-                                text: root.rangeText(modelData)
                                 color: Theme.textMuted
                                 font.pixelSize: Typography.fontBody
+                                text: root.rangeText(modelData)
                             }
-
                             Text {
                                 Layout.preferredWidth: Metrics.navWidth
-                                text: root.periodText(modelData)
                                 color: Theme.textSecondary
                                 font.pixelSize: Typography.fontBody
                                 horizontalAlignment: Text.AlignRight
+                                text: root.periodText(modelData)
                             }
                         }
                     }
                 }
-
                 Rectangle {
-                    objectName: "pluginValuesEmpty"
-
-                    width: valueColumn.width
-                    implicitHeight: valueEmptyColumn.implicitHeight + Metrics.cardPadding * 2
-                    visible: root.valueList.length === 0
-                    radius: Metrics.radiusSm
-                    color: Theme.surfaceAlt
-                    border.width: Metrics.borderWidth
                     border.color: Theme.divider
+                    border.width: Metrics.borderWidth
+                    color: Theme.surfaceAlt
+                    implicitHeight: valueEmptyColumn.implicitHeight + Metrics.cardPadding * 2
+                    objectName: "pluginValuesEmpty"
+                    radius: Metrics.radiusSm
+                    visible: root.valueList.length === 0
+                    width: valueColumn.width
 
                     ColumnLayout {
                         id: valueEmptyColumn
 
                         anchors.left: parent.left
+                        anchors.margins: Metrics.cardPadding
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.margins: Metrics.cardPadding
                         spacing: Metrics.spacingSm
 
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("该插件尚未注册数值")
                             color: Theme.textSecondary
                             font.pixelSize: Typography.fontSubtitle
                             horizontalAlignment: Text.AlignHCenter
+                            text: qsTr("该插件尚未注册数值")
                         }
-
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("启用插件并由数据源上报后，这里会逐项列出数值名称、当前值与查询周期。")
                             color: Theme.textMuted
                             font.pixelSize: Typography.fontBody
-                            wrapMode: Text.WordWrap
                             horizontalAlignment: Text.AlignHCenter
+                            text: qsTr("启用插件并由数据源上报后，这里会逐项列出数值名称、当前值与查询周期。")
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }

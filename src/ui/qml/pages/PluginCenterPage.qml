@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -8,29 +11,47 @@ import QtQuick.Layouts
 Item {
     id: page
 
-    objectName: "pluginCenterPage"
-
-    property string searchText: ""
     property int categoryIndex: 0
-    property int viewMode: 0
-    property string selectedFile: ""
-    property bool detailVisible: false
-    // C++ 写入：已有 config/rules/plugin_<插件标识>.json 的插件标识（moduleName）列表
-    property var ruleGraphPlugins: []
 
     // 分类判定：游戏 = 标签含「游戏」或「HTTP」；外设 = 标签含「WebSocket」「桥接」「串口」「HID」「外设」
     readonly property var categoryOptions: [qsTr("全部"), qsTr("游戏"), qsTr("外设")]
+    property bool detailVisible: false
+    // C++ 写入：已有 config/rules/plugin_<插件标识>.json 的插件标识（moduleName）列表
+    property var ruleGraphPlugins: []
+    property string searchText: ""
+    readonly property var selectedEvents: page.selectedPlugin === null ? null : page.eventsFor(String(page.selectedPlugin.moduleName))
+    property string selectedFile: ""
+    readonly property var selectedPlugin: page.findPlugin(page.selectedFile)
     readonly property int sidebarWidth: Metrics.navWidth + Metrics.spacing3xl * 2
+    property int viewMode: 0
 
-    function pluginList() {
-        const source = moduleBridge.modules;
+    function enabledPlugins() {
+        const all = page.pluginList();
         const list = [];
-        for (let i = 0; i < source.length; ++i) {
-            if (String(source[i].kind) === "plugin") {
-                list.push(source[i]);
+        for (let i = 0; i < all.length; ++i) {
+            if (all[i].enabled === true) {
+                list.push(all[i]);
             }
         }
         return list;
+    }
+    function eventsFor(moduleName) {
+        const source = eventBridge.events;
+        for (let i = 0; i < source.length; ++i) {
+            if (String(source[i].module) === String(moduleName)) {
+                return source[i];
+            }
+        }
+        return null;
+    }
+    function findPlugin(fileName) {
+        const all = page.pluginList();
+        for (let i = 0; i < all.length; ++i) {
+            if (String(all[i].fileName) === String(fileName)) {
+                return all[i];
+            }
+        }
+        return null;
     }
 
     // 该插件是否已有规则图文件（plugin_<插件标识>.json）
@@ -40,11 +61,6 @@ Item {
         }
         return page.ruleGraphPlugins.indexOf(String(moduleName)) >= 0;
     }
-
-    function tagList(item) {
-        return (item.tags === undefined || item.tags === null) ? [] : item.tags;
-    }
-
     function matchCategory(item) {
         if (page.categoryIndex === 0) {
             return true;
@@ -61,7 +77,6 @@ Item {
         }
         return false;
     }
-
     function matchSearch(item) {
         const needle = page.searchText.toLowerCase();
         if (needle.length === 0) {
@@ -80,7 +95,23 @@ Item {
         }
         return false;
     }
-
+    function openDetail(fileName) {
+        page.selectedFile = fileName;
+        page.detailVisible = true;
+    }
+    function pluginList() {
+        const source = moduleBridge.modules;
+        const list = [];
+        for (let i = 0; i < source.length; ++i) {
+            if (String(source[i].kind) === "plugin") {
+                list.push(source[i]);
+            }
+        }
+        return list;
+    }
+    function tagList(item) {
+        return (item.tags === undefined || item.tags === null) ? [] : item.tags;
+    }
     function visiblePlugins() {
         const all = page.pluginList();
         const list = [];
@@ -92,44 +123,7 @@ Item {
         return list;
     }
 
-    function enabledPlugins() {
-        const all = page.pluginList();
-        const list = [];
-        for (let i = 0; i < all.length; ++i) {
-            if (all[i].enabled === true) {
-                list.push(all[i]);
-            }
-        }
-        return list;
-    }
-
-    function findPlugin(fileName) {
-        const all = page.pluginList();
-        for (let i = 0; i < all.length; ++i) {
-            if (String(all[i].fileName) === String(fileName)) {
-                return all[i];
-            }
-        }
-        return null;
-    }
-
-    function eventsFor(moduleName) {
-        const source = eventBridge.events;
-        for (let i = 0; i < source.length; ++i) {
-            if (String(source[i].module) === String(moduleName)) {
-                return source[i];
-            }
-        }
-        return null;
-    }
-
-    function openDetail(fileName) {
-        page.selectedFile = fileName;
-        page.detailVisible = true;
-    }
-
-    readonly property var selectedPlugin: page.findPlugin(page.selectedFile)
-    readonly property var selectedEvents: page.selectedPlugin === null ? null : page.eventsFor(String(page.selectedPlugin.moduleName))
+    objectName: "pluginCenterPage"
 
     ColumnLayout {
         anchors.fill: parent
@@ -138,84 +132,79 @@ Item {
 
         PageHeader {
             Layout.fillWidth: true
-            title: qsTr("插件中心")
             subtitle: page.detailVisible ? qsTr("插件详情与事件映射") : qsTr("%1 个插件 · %2 个已启用").arg(page.pluginList().length).arg(page.enabledPlugins().length)
+            title: qsTr("插件中心")
         }
 
         // 查询周期：原模块页的统一周期控件，objectName 不变，UiConnector 的既有连接继续生效
         Rectangle {
             Layout.fillWidth: true
+            border.color: Theme.border
+            border.width: Metrics.borderWidth
+            color: Theme.surface
             implicitHeight: periodRow.implicitHeight + Metrics.cardPadding * 2
             radius: Metrics.cardRadius
-            color: Theme.surface
-            border.width: Metrics.borderWidth
-            border.color: Theme.border
 
             RowLayout {
                 id: periodRow
 
                 anchors.left: parent.left
+                anchors.margins: Metrics.cardPadding
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.margins: Metrics.cardPadding
                 spacing: Metrics.spacingMd
 
                 Text {
-                    text: qsTr("统一查询周期")
                     color: Theme.textSecondary
                     font.pixelSize: Typography.fontBody
+                    text: qsTr("统一查询周期")
                 }
-
                 AppComboBox {
                     id: periodCombo
 
-                    objectName: "modulePeriodCombo"
-                    model: moduleBridge.periodOptions
-                    textRole: "text"
                     Layout.preferredWidth: 160
+                    model: moduleBridge.periodOptions
+                    objectName: "modulePeriodCombo"
+                    textRole: "text"
+
                     // 回显实际周期：全部数值一致时选中该周期，不一致时无选中项
                     Binding on currentIndex {
-                        value: moduleBridge.uniformPeriodIndex
                         restoreMode: Binding.RestoreNone
+                        value: moduleBridge.uniformPeriodIndex
                     }
                 }
-
                 Text {
-                    objectName: "modulePeriodMismatchHint"
-                    visible: moduleBridge.uniformPeriodIndex < 0
-                    text: qsTr("各数值周期不一致")
                     color: Theme.textMuted
                     font.pixelSize: Typography.fontBody
+                    objectName: "modulePeriodMismatchHint"
+                    text: qsTr("各数值周期不一致")
+                    visible: moduleBridge.uniformPeriodIndex < 0
                 }
-
                 AppButton {
                     objectName: "modulePeriodApplyButton"
                     text: qsTr("应用到全部数值")
                 }
-
                 Item {
                     Layout.fillWidth: true
                 }
-
                 Text {
-                    text: qsTr("当前基准周期 %1ms").arg(moduleBridge.basePeriodMs)
                     color: Theme.textMuted
                     font.pixelSize: Typography.fontBody
+                    text: qsTr("当前基准周期 %1ms").arg(moduleBridge.basePeriodMs)
                 }
             }
         }
-
         RowLayout {
-            Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.fillWidth: true
             spacing: Metrics.cardSpacing
 
             // 网格视图
             ColumnLayout {
-                Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: !page.detailVisible
+                Layout.fillWidth: true
                 spacing: Metrics.cardSpacing
+                visible: !page.detailVisible
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -224,44 +213,44 @@ Item {
                     AppTextField {
                         Layout.fillWidth: true
                         placeholderText: qsTr("搜索插件名 / 作者 / 标签")
+
                         onTextChanged: page.searchText = text
                     }
-
                     AppComboBox {
                         Layout.preferredWidth: Metrics.navWidth
-                        model: page.categoryOptions
                         currentIndex: page.categoryIndex
+                        model: page.categoryOptions
+
                         onActivated: function (index) {
                             page.categoryIndex = index;
                         }
                     }
-
                     AppSegment {
-                        model: [qsTr("网格"), qsTr("列表")]
                         currentIndex: page.viewMode
+                        model: [qsTr("网格"), qsTr("列表")]
+
                         onSelected: function (index) {
                             page.viewMode = index;
                         }
                     }
                 }
-
                 Flickable {
-                    Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: page.visiblePlugins().length > 0
-                    contentWidth: width
-                    contentHeight: cardGrid.implicitHeight
-                    clip: true
+                    Layout.fillWidth: true
                     boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+                    contentHeight: cardGrid.implicitHeight
+                    contentWidth: width
+                    visible: page.visiblePlugins().length > 0
 
                     GridLayout {
                         id: cardGrid
-                        objectName: "pluginCardGrid"
 
-                        width: parent.width
-                        columns: page.viewMode === 0 ? 2 : 1
                         columnSpacing: Metrics.cardSpacing
+                        columns: page.viewMode === 0 ? 2 : 1
+                        objectName: "pluginCardGrid"
                         rowSpacing: Metrics.cardSpacing
+                        width: parent.width
 
                         Repeater {
                             model: page.visiblePlugins()
@@ -269,53 +258,55 @@ Item {
                             delegate: PluginCard {
                                 required property var modelData
 
+                                Layout.alignment: Qt.AlignTop
+
                                 // 按自身内容高度顶对齐：GridLayout 默认把同行单元格拉齐，短卡会被撑出大片空白
                                 Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignTop
                                 Layout.preferredHeight: implicitHeight
+                                hasRuleGraph: page.hasRuleGraph(modelData.moduleName)
                                 item: modelData
                                 selected: String(page.selectedFile) === String(modelData.fileName)
-                                hasRuleGraph: page.hasRuleGraph(modelData.moduleName)
+
                                 onOpenDetail: page.openDetail(modelData.fileName)
                                 onToggleEnabled: moduleBridge.togglePlugin(String(modelData.fileName))
                             }
                         }
                     }
                 }
-
                 Text {
-                    Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: page.visiblePlugins().length === 0
-                    text: qsTr("没有匹配的插件")
+                    Layout.fillWidth: true
                     color: Theme.textMuted
                     font.pixelSize: Typography.fontSubtitle
                     horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("没有匹配的插件")
                     verticalAlignment: Text.AlignVCenter
+                    visible: page.visiblePlugins().length === 0
                 }
             }
 
             // 详情视图
             PluginDetail {
-                Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: page.detailVisible && page.selectedPlugin !== null
-                item: page.selectedPlugin
+                Layout.fillWidth: true
                 eventsItem: page.selectedEvents
                 // 与网格卡片同一份数据：详情页的规则按钮据此在「创建规则 / 编辑规则」之间切换
                 hasRuleGraph: page.selectedPlugin !== null && page.hasRuleGraph(page.selectedPlugin.moduleName)
+                item: page.selectedPlugin
+                visible: page.detailVisible && page.selectedPlugin !== null
+
                 onBack: page.detailVisible = false
             }
 
             // 已启用栏
             Rectangle {
-                Layout.preferredWidth: page.sidebarWidth
                 Layout.fillHeight: true
-                visible: !page.detailVisible
-                radius: Metrics.cardRadius
-                color: Theme.surface
-                border.width: Metrics.borderWidth
+                Layout.preferredWidth: page.sidebarWidth
                 border.color: Theme.border
+                border.width: Metrics.borderWidth
+                color: Theme.surface
+                radius: Metrics.cardRadius
+                visible: !page.detailVisible
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -328,40 +319,37 @@ Item {
 
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("已启用")
                             color: Theme.textPrimary
-                            font.pixelSize: Typography.fontSubtitle
                             font.bold: true
+                            font.pixelSize: Typography.fontSubtitle
+                            text: qsTr("已启用")
                         }
-
                         Text {
-                            text: page.enabledPlugins().length.toString()
                             color: Theme.textMuted
                             font.pixelSize: Typography.fontBody
+                            text: page.enabledPlugins().length.toString()
                         }
                     }
-
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("可同时运行多个插件。各通道取最高强度，不叠加。")
                         color: Theme.textMuted
                         font.pixelSize: Typography.fontBody
+                        text: qsTr("可同时运行多个插件。各通道取最高强度，不叠加。")
                         wrapMode: Text.WordWrap
                     }
-
                     Flickable {
-                        Layout.fillWidth: true
                         Layout.fillHeight: true
-                        contentWidth: width
-                        contentHeight: enabledColumn.implicitHeight
-                        clip: true
+                        Layout.fillWidth: true
                         boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+                        contentHeight: enabledColumn.implicitHeight
+                        contentWidth: width
 
                         Column {
                             id: enabledColumn
 
-                            width: parent.width
                             spacing: Metrics.spacingSm
+                            width: parent.width
 
                             Repeater {
                                 model: page.enabledPlugins()
@@ -369,20 +357,20 @@ Item {
                                 delegate: Rectangle {
                                     required property var modelData
 
-                                    width: enabledColumn.width
+                                    border.color: Theme.border
+                                    border.width: Metrics.borderWidth
+                                    color: Theme.surfaceAlt
                                     implicitHeight: entryColumn.implicitHeight + Metrics.spacingMd * 2
                                     radius: Metrics.radiusSm
-                                    color: Theme.surfaceAlt
-                                    border.width: Metrics.borderWidth
-                                    border.color: Theme.border
+                                    width: enabledColumn.width
 
                                     ColumnLayout {
                                         id: entryColumn
 
                                         anchors.left: parent.left
+                                        anchors.margins: Metrics.spacingMd
                                         anchors.right: parent.right
                                         anchors.top: parent.top
-                                        anchors.margins: Metrics.spacingMd
                                         spacing: Metrics.spacingXs
 
                                         RowLayout {
@@ -391,19 +379,17 @@ Item {
 
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: String(modelData.name)
                                                 color: Theme.textPrimary
-                                                font.pixelSize: Typography.fontBody
                                                 elide: Text.ElideRight
+                                                font.pixelSize: Typography.fontBody
+                                                text: String(modelData.name)
                                             }
-
                                             Text {
-                                                text: qsTr("运行中")
                                                 color: Theme.success
                                                 font.pixelSize: Typography.fontBody
+                                                text: qsTr("运行中")
                                             }
                                         }
-
                                         RowLayout {
                                             Layout.fillWidth: true
                                             spacing: Metrics.spacingSm
@@ -411,23 +397,23 @@ Item {
                                             Text {
                                                 id: configLink
 
-                                                text: qsTr("配置 →")
                                                 color: Theme.accent
                                                 font.pixelSize: Typography.fontBody
+                                                text: qsTr("配置 →")
 
                                                 MouseArea {
                                                     anchors.fill: parent
                                                     cursorShape: Qt.PointingHandCursor
+
                                                     onClicked: app.openPluginDetail(String(modelData.fileName))
                                                 }
                                             }
-
                                             Item {
                                                 Layout.fillWidth: true
                                             }
-
                                             AppButton {
                                                 text: qsTr("停用")
+
                                                 onClicked: moduleBridge.togglePlugin(String(modelData.fileName))
                                             }
                                         }
@@ -436,10 +422,10 @@ Item {
                             }
                         }
                     }
-
                     AppButton {
                         Layout.fillWidth: true
                         text: qsTr("查看运行状态 →")
+
                         onClicked: app.navigate(0)
                     }
                 }

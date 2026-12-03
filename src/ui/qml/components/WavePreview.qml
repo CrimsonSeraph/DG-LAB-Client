@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Shapes
 
@@ -8,63 +11,6 @@ Item {
 
     property var points: []
     property bool showFrequency: true
-
-    implicitWidth: ComponentStyle.wavePreviewMinWidth
-    implicitHeight: ComponentStyle.wavePreviewHeight
-    opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
-    clip: true
-
-    Rectangle {
-        anchors.fill: parent
-        radius: Metrics.radiusSm
-        color: Theme.surface
-        border.width: (root.enabled && root.activeFocus) ? Metrics.focusRingWidth : Metrics.borderWidth
-        border.color: {
-            if (!root.enabled) {
-                return Theme.borderDisabled;
-            }
-            return root.activeFocus ? Theme.focusRing : Theme.divider;
-        }
-    }
-
-    Shape {
-        anchors.fill: parent
-        anchors.margins: ComponentStyle.waveInset
-
-        ShapePath {
-            strokeColor: Theme.accent
-            strokeWidth: ComponentStyle.waveStrokeWidth
-            fillColor: Theme.transparentFill
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            PathPolyline {
-                path: root.buildPath(false)
-            }
-        }
-    }
-
-    Shape {
-        anchors.fill: parent
-        anchors.margins: ComponentStyle.waveInset
-        visible: root.showFrequency && root.points.length > 0
-
-        ShapePath {
-            strokeColor: Theme.secondary
-            strokeWidth: ComponentStyle.waveFrequencyStrokeWidth
-            fillColor: Theme.transparentFill
-            PathPolyline {
-                path: root.buildPath(true)
-            }
-        }
-    }
-
-    Text {
-        anchors.centerIn: parent
-        visible: root.points.length === 0
-        text: qsTr("无波形")
-        color: Theme.textMuted
-        font.pixelSize: Typography.fontBody
-    }
 
     /// @brief 生成曲线路径；freq 为 true 时生成频率曲线（0~240 归一化）
     function buildPath(freq) {
@@ -86,5 +32,61 @@ Item {
             result.push(Qt.point(x, h - value * h));
         }
         return result;
+    }
+
+    clip: true
+    implicitHeight: ComponentStyle.wavePreviewHeight
+    implicitWidth: ComponentStyle.wavePreviewMinWidth
+    opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
+
+    Rectangle {
+        anchors.fill: parent
+        border.color: {
+            if (!root.enabled) {
+                return Theme.borderDisabled;
+            }
+            return root.activeFocus ? Theme.focusRing : Theme.divider;
+        }
+        border.width: (root.enabled && root.activeFocus) ? Metrics.focusRingWidth : Metrics.borderWidth
+        color: Theme.surface
+        radius: Metrics.radiusSm
+    }
+    Shape {
+        anchors.fill: parent
+        anchors.margins: ComponentStyle.waveInset
+
+        ShapePath {
+            capStyle: ShapePath.RoundCap
+            fillColor: Theme.transparentFill
+            joinStyle: ShapePath.RoundJoin
+            strokeColor: Theme.accent
+            strokeWidth: ComponentStyle.waveStrokeWidth
+
+            PathPolyline {
+                path: root.buildPath(false)
+            }
+        }
+    }
+    Shape {
+        anchors.fill: parent
+        anchors.margins: ComponentStyle.waveInset
+        visible: root.showFrequency && root.points.length > 0
+
+        ShapePath {
+            fillColor: Theme.transparentFill
+            strokeColor: Theme.secondary
+            strokeWidth: ComponentStyle.waveFrequencyStrokeWidth
+
+            PathPolyline {
+                path: root.buildPath(true)
+            }
+        }
+    }
+    Text {
+        anchors.centerIn: parent
+        color: Theme.textMuted
+        font.pixelSize: Typography.fontBody
+        text: qsTr("无波形")
+        visible: root.points.length === 0
     }
 }

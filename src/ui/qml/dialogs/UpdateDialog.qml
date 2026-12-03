@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -8,10 +11,10 @@ AppDialog {
     id: dialog
 
     objectName: "updateDialog"
-    title: qsTr("软件更新")
+    preferredHeight: Metrics.navWidth * 4 + Metrics.spacing3xl * 2
     // 尺寸由令牌推导，由 AppDialog 钳制到视口内：说明再长也只滚动，不撑高对话框
     preferredWidth: Metrics.navWidth * 3 + Metrics.spacing3xl * 2
-    preferredHeight: Metrics.navWidth * 4 + Metrics.spacing3xl * 2
+    title: qsTr("软件更新")
 
     contentItem: ColumnLayout {
         spacing: Metrics.spacingMd
@@ -22,82 +25,80 @@ AppDialog {
             spacing: Metrics.spacingMd
 
             Text {
-                objectName: "updateDialogVersionText"
                 Layout.fillWidth: true
-                text: qsTr("当前版本 v%1").arg(app.appVersion)
                 color: Theme.textPrimary
-                font.pixelSize: Typography.fontBody
                 elide: Text.ElideRight
+                font.pixelSize: Typography.fontBody
+                objectName: "updateDialogVersionText"
+                text: qsTr("当前版本 v%1").arg(app.appVersion)
             }
-
             StatusBadge {
-                objectName: "updateDialogUpdateBadge"
-                visible: updateBridge.hasUpdate
-                text: qsTr("新版本 v%1").arg(updateBridge.remote_version)
                 level: 1
+                objectName: "updateDialogUpdateBadge"
+                text: qsTr("新版本 v%1").arg(updateBridge.remote_version)
+                visible: updateBridge.hasUpdate
             }
         }
 
         // 更新说明：全文放进可滚动容器，不设最大行数也不 elide
         Rectangle {
-            Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: Metrics.radiusSm
-            color: Theme.surfaceAlt
-            border.width: Metrics.borderWidth
+            Layout.fillWidth: true
             border.color: Theme.divider
+            border.width: Metrics.borderWidth
+            color: Theme.surfaceAlt
+            radius: Metrics.radiusSm
 
             Flickable {
                 id: notesView
 
                 anchors.fill: parent
                 anchors.margins: Metrics.spacingMd
-                contentWidth: width
-                contentHeight: notesColumn.implicitHeight
-                clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                contentHeight: notesColumn.implicitHeight
+                contentWidth: width
 
                 // 竖向滚动条：说明过长时可滚动提示，句柄取 Theme 令牌、尺寸取 Metrics
                 ScrollBar.vertical: ScrollBar {
                     id: notesScrollBar
 
                     objectName: "updateDialogNotesScrollBar"
+                    padding: 0
                     policy: ScrollBar.AsNeeded
                     width: Metrics.spacingSm
-                    padding: 0
 
                     contentItem: Rectangle {
-                        implicitWidth: Metrics.spacingXs
-                        implicitHeight: Metrics.spacingXs
-                        radius: Metrics.radiusXs
                         color: notesScrollBar.pressed ? Theme.accent : Theme.textSecondary
+                        implicitHeight: Metrics.spacingXs
+                        implicitWidth: Metrics.spacingXs
+                        radius: Metrics.radiusXs
                     }
                 }
 
                 Column {
                     id: notesColumn
 
-                    width: notesView.width
                     spacing: Metrics.spacingXs
+                    width: notesView.width
 
                     Text {
-                        objectName: "updateDialogReleaseNotes"
-                        width: parent.width
-                        visible: updateBridge.release_notes !== ""
-                        text: updateBridge.release_notes
-                        textFormat: TextEdit.MarkdownText
                         color: Theme.textSecondary
                         font.pixelSize: Typography.fontBody
+                        objectName: "updateDialogReleaseNotes"
+                        text: updateBridge.release_notes
+                        textFormat: TextEdit.MarkdownText
+                        visible: updateBridge.release_notes !== ""
+                        width: parent.width
                         wrapMode: Text.WordWrap
                     }
-
                     Text {
-                        objectName: "updateDialogReleaseNotesEmpty"
-                        width: parent.width
-                        visible: updateBridge.release_notes === ""
-                        text: qsTr("暂无更新说明")
                         color: Theme.textMuted
                         font.pixelSize: Typography.fontBody
+                        objectName: "updateDialogReleaseNotesEmpty"
+                        text: qsTr("暂无更新说明")
+                        visible: updateBridge.release_notes === ""
+                        width: parent.width
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -106,12 +107,12 @@ AppDialog {
 
         // 错误行：只在有错误时占位，避免空行吃掉内容区高度
         Text {
-            objectName: "updateDialogErrorText"
             Layout.fillWidth: true
-            visible: updateBridge.error_message !== ""
-            text: updateBridge.error_message
             color: Theme.danger
             font.pixelSize: Typography.fontBody
+            objectName: "updateDialogErrorText"
+            text: updateBridge.error_message
+            visible: updateBridge.error_message !== ""
             wrapMode: Text.WordWrap
         }
 
@@ -119,11 +120,11 @@ AppDialog {
         ProgressBar {
             id: downloadProgress
 
-            objectName: "updateDialogProgress"
             Layout.fillWidth: true
-            visible: updateBridge.downloading
-            value: updateBridge.progress / 100.0
             implicitHeight: Metrics.spacingSm
+            objectName: "updateDialogProgress"
+            value: updateBridge.progress / 100.0
+            visible: updateBridge.downloading
 
             background: Rectangle {
                 color: Theme.surfaceAlt
@@ -131,10 +132,10 @@ AppDialog {
             }
             contentItem: Item {
                 Rectangle {
-                    width: downloadProgress.visualPosition * parent.width
-                    height: parent.height
                     color: Theme.primary
+                    height: parent.height
                     radius: Metrics.radiusSm
+                    width: downloadProgress.visualPosition * parent.width
                 }
             }
         }
@@ -147,11 +148,11 @@ AppDialog {
         ColumnLayout {
             id: footerColumn
 
+            anchors.bottomMargin: Metrics.spacingMd
             anchors.fill: parent
-            anchors.topMargin: Metrics.spacingLg
             anchors.leftMargin: Metrics.spacingMd
             anchors.rightMargin: Metrics.spacingMd
-            anchors.bottomMargin: Metrics.spacingMd
+            anchors.topMargin: Metrics.spacingLg
             spacing: Metrics.spacingMd
 
             RowLayout {
@@ -159,22 +160,19 @@ AppDialog {
                 spacing: Metrics.spacingMd
 
                 AppButton {
+                    enabled: !updateBridge.checking && !updateBridge.downloading
                     objectName: "updateDialogCheckButton"
                     text: updateBridge.checking ? qsTr("检查中…") : qsTr("检查更新")
-                    enabled: !updateBridge.checking && !updateBridge.downloading
                 }
-
                 Item {
                     Layout.fillWidth: true
                 }
-
                 AppButton {
                     objectName: "updateDialogReleaseUrlButton"
                     text: qsTr("查看完整更新说明")
                     visible: updateBridge.release_url !== ""
                 }
             }
-
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Metrics.spacingMd
@@ -182,23 +180,20 @@ AppDialog {
                 Item {
                     Layout.fillWidth: true
                 }
-
                 AppButton {
-                    objectName: "updateDialogDownloadButton"
-                    text: updateBridge.downloading ? qsTr("下载中…") : qsTr("下载更新")
-                    primary: true
-                    visible: updateBridge.hasUpdate && !updateBridge.ready_to_install
                     enabled: !updateBridge.downloading
+                    objectName: "updateDialogDownloadButton"
+                    primary: true
+                    text: updateBridge.downloading ? qsTr("下载中…") : qsTr("下载更新")
+                    visible: updateBridge.hasUpdate && !updateBridge.ready_to_install
                 }
-
                 AppButton {
-                    objectName: "updateDialogApplyButton"
-                    text: qsTr("重启并安装")
                     danger: true
+                    objectName: "updateDialogApplyButton"
                     outline: true
+                    text: qsTr("重启并安装")
                     visible: updateBridge.ready_to_install
                 }
-
                 AppButton {
                     objectName: "updateDialogCloseButton"
                     text: qsTr("关闭")

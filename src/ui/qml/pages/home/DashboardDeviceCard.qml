@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Layouts
 
@@ -5,132 +8,123 @@ import QtQuick.Layouts
 GlassCard {
     id: root
 
-    objectName: "dashboardDeviceCard"
-    title: qsTr("设备状态")
+    readonly property int appCount: device.appClientCount
 
     // 连接状态统一口径：蓝牙已连接链路数（多台累加）+ APP 在线客户端数（来源 device.appClientCount）
     readonly property int bleCount: ble.connectedLinkCount
-    readonly property int appCount: device.appClientCount
     readonly property int connectionCount: bleCount + appCount
 
+    objectName: "dashboardDeviceCard"
+    title: qsTr("设备状态")
+
     RowLayout {
-        width: parent.width
         spacing: Metrics.spacingMd
+        width: parent.width
 
         Rectangle {
-            objectName: "dashboardDeviceDot"
             Layout.alignment: Qt.AlignTop
-            implicitWidth: Metrics.spacingMd
-            implicitHeight: Metrics.spacingMd
-            radius: width / 2
             color: root.connectionCount > 0 ? Theme.success : Theme.textMuted
+            implicitHeight: Metrics.spacingMd
+            implicitWidth: Metrics.spacingMd
+            objectName: "dashboardDeviceDot"
+            radius: width / 2
         }
-
         ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             spacing: Metrics.spacing2xs
 
             Text {
-                objectName: "dashboardDeviceName"
                 Layout.fillWidth: true
-                text: root.connectionCount > 0 ? qsTr("已连接设备 ×%1").arg(root.connectionCount) : qsTr("未连接设备")
                 color: Theme.textPrimary
-                font.pixelSize: Typography.fontSubtitle
-                font.bold: true
                 elide: Text.ElideRight
+                font.bold: true
+                font.pixelSize: Typography.fontSubtitle
+                objectName: "dashboardDeviceName"
+                text: root.connectionCount > 0 ? qsTr("已连接设备 ×%1").arg(root.connectionCount) : qsTr("未连接设备")
             }
-
             Text {
-                objectName: "dashboardDeviceState"
                 Layout.fillWidth: true
+                color: root.bleCount > 0 ? Theme.success : Theme.textMuted
+                elide: Text.ElideRight
+                font.pixelSize: Typography.fontBody
+                objectName: "dashboardDeviceState"
                 // 与状态栏、左下角面板同一句文案：蓝牙链路条数为累加值，多台在线时逐台计入
                 text: root.bleCount > 0 ? qsTr("蓝牙链路 %1 条").arg(root.bleCount) : qsTr("蓝牙未连接")
-                color: root.bleCount > 0 ? Theme.success : Theme.textMuted
-                font.pixelSize: Typography.fontBody
-                elide: Text.ElideRight
             }
-
             Text {
-                objectName: "dashboardDeviceAppState"
                 Layout.fillWidth: true
-                text: root.appCount > 0 ? qsTr("App 已连接 ×%1").arg(root.appCount) : qsTr("App 未连接")
                 color: root.appCount > 0 ? Theme.success : Theme.textMuted
-                font.pixelSize: Typography.fontBody
                 elide: Text.ElideRight
+                font.pixelSize: Typography.fontBody
+                objectName: "dashboardDeviceAppState"
+                text: root.appCount > 0 ? qsTr("App 已连接 ×%1").arg(root.appCount) : qsTr("App 未连接")
             }
-
             Text {
-                objectName: "dashboardDeviceBleName"
                 Layout.fillWidth: true
-                visible: ble.connected && ble.deviceName !== ""
-                text: ble.deviceName
                 color: Theme.textMuted
-                font.pixelSize: Typography.fontBody
                 elide: Text.ElideRight
+                font.pixelSize: Typography.fontBody
+                objectName: "dashboardDeviceBleName"
+                text: ble.deviceName
+                visible: ble.connected && ble.deviceName !== ""
             }
         }
-
         StatusBadge {
-            objectName: "dashboardOutputBadge"
             Layout.alignment: Qt.AlignVCenter
-            text: device.outputReady ? qsTr("输出可用") : qsTr("无可用输出")
             level: device.outputReady ? 1 : 2
+            objectName: "dashboardOutputBadge"
+            text: device.outputReady ? qsTr("输出可用") : qsTr("无可用输出")
         }
     }
 
     // 默认设备：只列在线输出设备（郊狼 / 负鼠等有输出能力的型号）
     RowLayout {
-        width: parent.width
         spacing: Metrics.spacingMd
+        width: parent.width
 
         Text {
-            text: qsTr("默认设备")
             color: Theme.textSecondary
             font.pixelSize: Typography.fontBody
+            text: qsTr("默认设备")
         }
-
         AppComboBox {
-            objectName: "homeDefaultDeviceCombo"
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            visible: home.outputDevices.length > 0
-            model: home.outputDevices
-            textRole: "name"
             currentIndex: home.defaultDeviceIndex
+            model: home.outputDevices
+            objectName: "homeDefaultDeviceCombo"
+            textRole: "name"
+            visible: home.outputDevices.length > 0
         }
-
         Text {
-            objectName: "homeDefaultDeviceEmpty"
-            visible: home.outputDevices.length === 0
-            text: qsTr("无在线输出设备")
             color: Theme.textMuted
             font.pixelSize: Typography.fontBody
+            objectName: "homeDefaultDeviceEmpty"
+            text: qsTr("无在线输出设备")
+            visible: home.outputDevices.length === 0
         }
     }
-
     Text {
-        objectName: "dashboardRelayState"
-        width: parent.width
-        text: qsTr("中转 %1 · %2:%3").arg(device.connected ? qsTr("已连接") : qsTr("未启动")).arg(device.ip).arg(device.port)
         color: Theme.textMuted
-        font.pixelSize: Typography.fontBody
         elide: Text.ElideRight
+        font.pixelSize: Typography.fontBody
+        objectName: "dashboardRelayState"
+        text: qsTr("中转 %1 · %2:%3").arg(device.connected ? qsTr("已连接") : qsTr("未启动")).arg(device.ip).arg(device.port)
+        width: parent.width
     }
-
     DashboardChannelRow {
         channel: "A"
-        strength: home.strengthA
         limit: home.limitA
         running: home.runningA
         state: home.channelAState
+        strength: home.strengthA
     }
-
     DashboardChannelRow {
         channel: "B"
-        strength: home.strengthB
         limit: home.limitB
         running: home.runningB
         state: home.channelBState
+        strength: home.strengthB
     }
 }

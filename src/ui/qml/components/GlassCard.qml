@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Layouts
 
@@ -6,48 +9,46 @@ import QtQuick.Layouts
 Rectangle {
     id: root
 
+    default property alias contentData: body.data
     property string title: ""
     property bool titleVisible: root.title.length > 0
 
-    default property alias contentData: body.data
-
-    opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
-    color: Theme.surface
-    radius: Metrics.cardRadius
-    border.width: (root.enabled && root.activeFocus) ? Metrics.focusRingWidth : Metrics.borderWidth
     border.color: {
         if (!root.enabled) {
             return Theme.borderDisabled;
         }
         return root.activeFocus ? Theme.focusRing : Theme.border;
     }
-    implicitWidth: layout.implicitWidth + Metrics.cardPadding * 2
+    border.width: (root.enabled && root.activeFocus) ? Metrics.focusRingWidth : Metrics.borderWidth
+    color: Theme.surface
     implicitHeight: layout.implicitHeight + Metrics.cardPadding * 2
+    implicitWidth: layout.implicitWidth + Metrics.cardPadding * 2
+    opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
+    radius: Metrics.cardRadius
 
     Column {
         id: layout
 
         anchors.left: parent.left
+        anchors.margins: Metrics.cardPadding
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: Metrics.cardPadding
         spacing: Metrics.spacingMd
 
         Text {
-            width: parent.width
-            visible: root.titleVisible
-            text: root.title
             color: Theme.textPrimary
-            font.pixelSize: Typography.fontSubtitle
-            font.bold: true
             elide: Text.ElideRight
+            font.bold: true
+            font.pixelSize: Typography.fontSubtitle
+            text: root.title
+            visible: root.titleVisible
+            width: parent.width
         }
-
         Column {
             id: body
 
-            width: parent.width
             spacing: Metrics.spacingMd
+            width: parent.width
         }
     }
 }

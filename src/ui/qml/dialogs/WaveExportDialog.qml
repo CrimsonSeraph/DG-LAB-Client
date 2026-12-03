@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -8,8 +11,37 @@ AppDialog {
     id: dialog
 
     objectName: "waveExportDialog"
-    title: qsTr("导出波形")
     preferredWidth: ComponentStyle.dialogWaveSelectWidth
+    title: qsTr("导出波形")
+
+    footer: Item {
+        implicitHeight: waveExportFooter.implicitHeight + Metrics.spacingLg + Metrics.spacingMd
+
+        RowLayout {
+            id: waveExportFooter
+
+            anchors.bottomMargin: Metrics.spacingMd
+            anchors.fill: parent
+            anchors.leftMargin: Metrics.spacingMd
+            anchors.rightMargin: Metrics.spacingMd
+            anchors.topMargin: Metrics.spacingLg
+            spacing: Metrics.spacingMd
+
+            AppButton {
+                objectName: "waveExportCancelButton"
+                text: qsTr("取消")
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            AppButton {
+                enabled: waveBridge.exportAllowed
+                objectName: "waveExportConfirmButton"
+                primary: true
+                text: qsTr("导出")
+            }
+        }
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -17,69 +49,35 @@ AppDialog {
 
         Text {
             Layout.fillWidth: true
+            color: Theme.textSecondary
+            font.pixelSize: Typography.fontBody
             text: qsTr("格式")
-            color: Theme.textSecondary
-            font.pixelSize: Typography.fontBody
         }
-
         AppSegment {
-            objectName: "waveExportFormatSegment"
             Layout.fillWidth: true
-            model: [qsTr("JSON"), qsTr(".pulse"), qsTr("zip")]
             currentIndex: waveBridge.exportFormatIndex
+            model: [qsTr("JSON"), qsTr(".pulse"), qsTr("zip")]
+            objectName: "waveExportFormatSegment"
         }
-
         Text {
             Layout.fillWidth: true
-            text: qsTr("范围")
             color: Theme.textSecondary
             font.pixelSize: Typography.fontBody
+            text: qsTr("范围")
         }
-
         AppSegment {
-            objectName: "waveExportScopeSegment"
             Layout.fillWidth: true
-            model: [qsTr("当前波形"), qsTr("全部波形")]
             currentIndex: waveBridge.exportScopeIndex
+            model: [qsTr("当前波形"), qsTr("全部波形")]
+            objectName: "waveExportScopeSegment"
         }
-
         Text {
-            objectName: "waveExportHintText"
             Layout.fillWidth: true
-            text: waveBridge.exportHint
             color: waveBridge.exportAllowed ? Theme.textMuted : Theme.warning
             font.pixelSize: Typography.fontBody
+            objectName: "waveExportHintText"
+            text: waveBridge.exportHint
             wrapMode: Text.WordWrap
-        }
-    }
-
-    footer: Item {
-        implicitHeight: waveExportFooter.implicitHeight + Metrics.spacingLg + Metrics.spacingMd
-
-        RowLayout {
-            id: waveExportFooter
-            anchors.fill: parent
-            anchors.topMargin: Metrics.spacingLg
-            anchors.leftMargin: Metrics.spacingMd
-            anchors.rightMargin: Metrics.spacingMd
-            anchors.bottomMargin: Metrics.spacingMd
-            spacing: Metrics.spacingMd
-
-            AppButton {
-                objectName: "waveExportCancelButton"
-                text: qsTr("取消")
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            AppButton {
-                objectName: "waveExportConfirmButton"
-                text: qsTr("导出")
-                primary: true
-                enabled: waveBridge.exportAllowed
-            }
         }
     }
 }

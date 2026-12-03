@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -11,143 +14,137 @@ Item {
     ScrollView {
         id: scrollView
 
-        objectName: "marketScrollView"
+        ScrollBar.vertical.policy: ScrollBar.AsNeeded
         anchors.fill: parent
         clip: true
         contentWidth: availableWidth
+        objectName: "marketScrollView"
         padding: Metrics.pageMargin
-        ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
         ColumnLayout {
-            width: scrollView.availableWidth
             spacing: Metrics.cardSpacing
+            width: scrollView.availableWidth
 
             PageHeader {
-                objectName: "marketHeader"
                 Layout.fillWidth: true
-                title: qsTr("插件市场")
+                objectName: "marketHeader"
                 subtitle: market.loading ? qsTr("正在获取插件清单…") : qsTr("清单 %1 个插件").arg(market.plugins.length)
+                title: qsTr("插件市场")
 
                 AppButton {
-                    objectName: "marketRefreshButton"
-                    text: market.loading ? qsTr("刷新中…") : qsTr("刷新清单")
                     enabled: !market.loading
+                    objectName: "marketRefreshButton"
                     primary: true
+                    text: market.loading ? qsTr("刷新中…") : qsTr("刷新清单")
                 }
             }
-
             GlassCard {
                 Layout.fillWidth: true
                 title: qsTr("插件清单")
 
                 ColumnLayout {
-                    width: parent.width
                     spacing: ComponentStyle.groupTitleGap
+                    width: parent.width
 
                     Text {
-                        objectName: "marketSourceText"
                         Layout.fillWidth: true
-                        text: market.sourceUrl
                         color: Theme.textMuted
-                        font.pixelSize: Typography.fontBody
                         elide: Text.ElideMiddle
-                    }
-
-                    Text {
-                        objectName: "marketUpdatedText"
-                        Layout.fillWidth: true
-                        text: market.updatedAt.length > 0 ? qsTr("清单时间 %1").arg(market.updatedAt) : qsTr("尚未获取清单")
-                        color: Theme.textMuted
                         font.pixelSize: Typography.fontBody
-                        elide: Text.ElideRight
+                        objectName: "marketSourceText"
+                        text: market.sourceUrl
                     }
-
                     Text {
-                        objectName: "marketLoadingText"
                         Layout.fillWidth: true
-                        visible: market.loading
-                        text: qsTr("正在获取插件清单…")
+                        color: Theme.textMuted
+                        elide: Text.ElideRight
+                        font.pixelSize: Typography.fontBody
+                        objectName: "marketUpdatedText"
+                        text: market.updatedAt.length > 0 ? qsTr("清单时间 %1").arg(market.updatedAt) : qsTr("尚未获取清单")
+                    }
+                    Text {
+                        Layout.fillWidth: true
                         color: Theme.textSecondary
                         font.pixelSize: Typography.fontBody
+                        objectName: "marketLoadingText"
+                        text: qsTr("正在获取插件清单…")
+                        visible: market.loading
                     }
-
                     Text {
-                        objectName: "marketErrorText"
                         Layout.fillWidth: true
-                        visible: market.lastError.length > 0
-                        text: market.lastError
                         color: Theme.danger
                         font.pixelSize: Typography.fontBody
+                        objectName: "marketErrorText"
+                        text: market.lastError
+                        visible: market.lastError.length > 0
                         wrapMode: Text.WordWrap
                     }
-
                     Text {
-                        objectName: "marketEmptyText"
                         Layout.fillWidth: true
-                        visible: !market.loading && market.lastError.length === 0 && market.plugins.length === 0
-                        text: qsTr("清单里暂时没有插件，可稍后刷新重试")
                         color: Theme.textMuted
                         font.pixelSize: Typography.fontBody
+                        objectName: "marketEmptyText"
+                        text: qsTr("清单里暂时没有插件，可稍后刷新重试")
+                        visible: !market.loading && market.lastError.length === 0 && market.plugins.length === 0
                     }
 
                     // 与插件中心同一套网格：固定两列、行数不限，卡片各按统一高度顶对齐
                     GridLayout {
-                        objectName: "marketList"
                         Layout.fillWidth: true
-                        columns: 2
                         columnSpacing: Metrics.cardSpacing
+                        columns: 2
+                        objectName: "marketList"
                         rowSpacing: Metrics.cardSpacing
 
                         Repeater {
                             model: market.plugins
 
                             delegate: AppCard {
-                                objectName: "marketCard"
-                                Layout.fillWidth: true
                                 // GridLayout 默认把同行单元格拉齐，短卡会被撑出空白
                                 Layout.alignment: Qt.AlignTop
+                                Layout.fillWidth: true
                                 Layout.preferredHeight: ComponentStyle.pluginCardHeight
-                                title: modelData.name
-                                subtitle: modelData.description
                                 banner: modelData.banner
-                                tags: modelData.tags
+                                objectName: "marketCard"
                                 // 失败原因优先：依赖缺失与校验失败要在卡片上就地可见
                                 status: modelData.error.length > 0 ? modelData.error : modelData.statusText
+                                subtitle: modelData.description
+                                tags: modelData.tags
+                                title: modelData.name
 
                                 AppButton {
-                                    objectName: "marketActionButton"
                                     // 卡片由 Repeater 生成：插件标识写在属性上，由 C++ 侧从 sender 读取
                                     property string pluginId: modelData.id
-                                    text: modelData.actionText
-                                    enabled: modelData.actionEnabled
-                                    primary: modelData.status === "install"
-                                    danger: modelData.status === "update"
-                                    outline: modelData.status === "update"
-                                }
 
+                                    danger: modelData.status === "update"
+                                    enabled: modelData.actionEnabled
+                                    objectName: "marketActionButton"
+                                    outline: modelData.status === "update"
+                                    primary: modelData.status === "install"
+                                    text: modelData.actionText
+                                }
                                 ProgressBar {
                                     id: installProgress
 
-                                    objectName: "marketProgress"
-                                    width: Metrics.inputMinWidth
                                     height: Metrics.spacingLg
-                                    visible: modelData.status === "installing"
+                                    objectName: "marketProgress"
                                     value: modelData.progress
+                                    visible: modelData.status === "installing"
+                                    width: Metrics.inputMinWidth
 
                                     background: Rectangle {
+                                        border.color: Theme.border
+                                        border.width: Metrics.borderWidth
+                                        color: Theme.surfaceAlt
                                         implicitHeight: Metrics.spacingSm
                                         radius: Metrics.radiusXs
-                                        color: Theme.surfaceAlt
-                                        border.width: Metrics.borderWidth
-                                        border.color: Theme.border
                                     }
-
                                     contentItem: Item {
                                         Rectangle {
-                                            width: installProgress.visualPosition * installProgress.availableWidth
+                                            color: Theme.accent
                                             height: installProgress.availableHeight
                                             radius: Metrics.radiusXs
-                                            color: Theme.accent
+                                            width: installProgress.visualPosition * installProgress.availableWidth
                                         }
                                     }
                                 }

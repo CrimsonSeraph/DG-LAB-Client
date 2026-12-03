@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -6,28 +9,27 @@ import QtQuick.Layouts
 AppDialog {
     id: dialog
 
-    objectName: "confirmDialog"
+    property bool acceptDanger: false
+    property string messageText
+    property string titleText
+
     // 确认弹层只能由按钮、键位或 C++ 关闭：关闭不落在 Popup 自己手里
     closePolicy: Popup.NoAutoClose
-    visible: false
-    title: dialog.titleText
+    objectName: "confirmDialog"
     preferredWidth: 420
-
-    property string titleText
-    property string messageText
-    property bool acceptDanger: false
+    title: dialog.titleText
+    visible: false
 
     contentItem: ColumnLayout {
         spacing: Metrics.spacingLg
 
         Text {
             Layout.fillWidth: true
-            text: dialog.messageText
             color: Theme.textSecondary
             font.pixelSize: Typography.fontBody
+            text: dialog.messageText
             wrapMode: Text.WordWrap
         }
-
         RowLayout {
             Layout.fillWidth: true
             spacing: Metrics.spacingMd
@@ -38,17 +40,16 @@ AppDialog {
 
             // 默认焦点按安全性分配：危险操作落在取消上
             AppButton {
+                focus: dialog.visible && dialog.acceptDanger
                 objectName: "confirmCancelButton"
                 text: qsTr("取消")
-                focus: dialog.visible && dialog.acceptDanger
             }
-
             AppButton {
-                objectName: "confirmAcceptButton"
-                text: qsTr("确认")
-                primary: !dialog.acceptDanger
                 danger: dialog.acceptDanger
                 focus: dialog.visible && !dialog.acceptDanger
+                objectName: "confirmAcceptButton"
+                primary: !dialog.acceptDanger
+                text: qsTr("确认")
             }
         }
     }

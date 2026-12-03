@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 
@@ -12,7 +15,8 @@ Button {
     opacity: control.enabled ? 1.0 : Metrics.disabledOpacity
 
     background: Rectangle {
-        radius: Metrics.radiusMd
+        border.color: control.enabled ? Theme.transparentFill : Theme.borderDisabled
+        border.width: Metrics.borderWidth
         color: {
             if (!control.enabled) {
                 return Theme.surfaceDisabled;
@@ -25,28 +29,26 @@ Button {
             }
             return control.hovered ? Theme.surfaceAlt : Theme.transparentFill;
         }
-        border.width: Metrics.borderWidth
-        border.color: control.enabled ? Theme.transparentFill : Theme.borderDisabled
+        radius: Metrics.radiusMd
 
         // 焦点环
         Rectangle {
             anchors.fill: parent
             anchors.margins: -Metrics.focusRingOffset
-            radius: parent.radius + Metrics.focusRingOffset
-            color: Theme.transparentFill
-            border.width: Metrics.focusRingWidth
             border.color: Theme.focusRing
+            border.width: Metrics.focusRingWidth
+            color: Theme.transparentFill
+            radius: parent.radius + Metrics.focusRingOffset
             visible: control.enabled && (control.activeFocus || control.visualFocus)
         }
     }
-
     contentItem: Text {
+        color: !control.enabled ? Theme.textDisabled : (control.selected ? Theme.selectionText : Theme.textSecondary)
+        elide: Text.ElideRight
+        font.bold: control.selected
+        font.pixelSize: Typography.fontSubtitle
         leftPadding: Metrics.spacingLg
         text: control.text
-        color: !control.enabled ? Theme.textDisabled : (control.selected ? Theme.selectionText : Theme.textSecondary)
-        font.pixelSize: Typography.fontSubtitle
-        font.bold: control.selected
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
     }
 }

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 
@@ -6,8 +9,6 @@ import QtQuick.Controls
 
 Button {
     id: control
-
-    property int statusLevel: 0
 
     readonly property int badgeSize: 6
     readonly property color statusColor: {
@@ -22,39 +23,39 @@ Button {
         }
         return Theme.textMuted;
     }
+    property int statusLevel: 0
 
     implicitHeight: Metrics.buttonHeight
     leftPadding: Metrics.spacingLg
-    rightPadding: Metrics.spacingLg
     opacity: control.enabled ? 1.0 : Metrics.disabledOpacity
+    rightPadding: Metrics.spacingLg
 
     background: Rectangle {
-        radius: Metrics.radiusSm
-        color: {
-            if (!control.enabled) {
-                return Theme.surfaceDisabled;
-            }
-            return control.down ? Theme.surfacePressed : (control.hovered ? Theme.surfaceAlt : Theme.surface);
-        }
-        border.width: Metrics.borderWidth
         border.color: {
             if (!control.enabled) {
                 return Theme.borderDisabled;
             }
             return (control.hovered || control.activeFocus || control.visualFocus) ? Theme.accent : Theme.border;
         }
+        border.width: Metrics.borderWidth
+        color: {
+            if (!control.enabled) {
+                return Theme.surfaceDisabled;
+            }
+            return control.down ? Theme.surfacePressed : (control.hovered ? Theme.surfaceAlt : Theme.surface);
+        }
+        radius: Metrics.radiusSm
 
         Rectangle {
             anchors.fill: parent
             anchors.margins: -Metrics.focusRingOffset
-            radius: parent.radius + Metrics.focusRingOffset
-            color: Theme.transparentFill
-            border.width: Metrics.focusRingWidth
             border.color: Theme.focusRing
+            border.width: Metrics.focusRingWidth
+            color: Theme.transparentFill
+            radius: parent.radius + Metrics.focusRingOffset
             visible: control.enabled && (control.activeFocus || control.visualFocus)
         }
     }
-
     contentItem: Item {
         id: contentRoot
 
@@ -63,25 +64,24 @@ Button {
         Rectangle {
             id: badgeDot
 
-            x: Math.max(0, (contentRoot.width - contentRoot.groupWidth) / 2)
             anchors.verticalCenter: parent.verticalCenter
-            width: control.badgeSize
+            color: control.enabled ? control.statusColor : Theme.textDisabled
             height: control.badgeSize
             radius: width / 2
-            color: control.enabled ? control.statusColor : Theme.textDisabled
+            width: control.badgeSize
+            x: Math.max(0, (contentRoot.width - contentRoot.groupWidth) / 2)
         }
-
         Text {
             id: contentLabel
 
-            x: badgeDot.x + badgeDot.width + Metrics.spacingSm
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, contentRoot.width - x)
-            text: control.text
             color: control.enabled ? Theme.textPrimary : Theme.textDisabled
-            font.pixelSize: Typography.fontBody
-            verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
+            font.pixelSize: Typography.fontBody
+            text: control.text
+            verticalAlignment: Text.AlignVCenter
+            width: Math.max(0, contentRoot.width - x)
+            x: badgeDot.x + badgeDot.width + Metrics.spacingSm
         }
     }
 }

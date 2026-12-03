@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Layouts
 
@@ -5,22 +8,8 @@ import QtQuick.Layouts
 GlassCard {
     id: root
 
-    objectName: "dashboardTriggerCard"
-    title: qsTr("近期触发")
-
-    readonly property int feedLimit: 8
     readonly property var entries: root.recentEntries()
-
-    // eventBridge.triggers 按时间正序返回，倒序取最近 N 条让最新的排在最上
-    function recentEntries() {
-        const source = eventBridge.triggers;
-        const list = [];
-        const start = Math.max(0, source.length - root.feedLimit);
-        for (let i = source.length - 1; i >= start; --i) {
-            list.push(source[i]);
-        }
-        return list;
-    }
+    readonly property int feedLimit: 8
 
     function entryTitle(item) {
         const module = (item.module === undefined || item.module === null) ? "" : String(item.module);
@@ -33,18 +22,31 @@ GlassCard {
         return title;
     }
 
-    Text {
-        objectName: "dashboardTriggerEmpty"
-        width: parent.width
-        visible: root.entries.length === 0
-        text: qsTr("暂无触发")
-        color: Theme.textMuted
-        font.pixelSize: Typography.fontBody
+    // eventBridge.triggers 按时间正序返回，倒序取最近 N 条让最新的排在最上
+    function recentEntries() {
+        const source = eventBridge.triggers;
+        const list = [];
+        const start = Math.max(0, source.length - root.feedLimit);
+        for (let i = source.length - 1; i >= start; --i) {
+            list.push(source[i]);
+        }
+        return list;
     }
 
-    Column {
+    objectName: "dashboardTriggerCard"
+    title: qsTr("近期触发")
+
+    Text {
+        color: Theme.textMuted
+        font.pixelSize: Typography.fontBody
+        objectName: "dashboardTriggerEmpty"
+        text: qsTr("暂无触发")
+        visible: root.entries.length === 0
         width: parent.width
+    }
+    Column {
         spacing: Metrics.spacingSm
+        width: parent.width
 
         Repeater {
             model: root.entries
@@ -52,40 +54,37 @@ GlassCard {
             delegate: RowLayout {
                 required property var modelData
 
-                width: parent.width
                 spacing: Metrics.spacingMd
+                width: parent.width
 
                 Text {
                     Layout.alignment: Qt.AlignVCenter
-                    text: modelData.time
                     color: Theme.textMuted
-                    font.pixelSize: Typography.fontBody
                     font.family: Typography.fontMonoFamily
+                    font.pixelSize: Typography.fontBody
+                    text: modelData.time
                 }
-
                 Text {
                     Layout.alignment: Qt.AlignVCenter
+                    color: Theme.textSecondary
+                    font.bold: true
+                    font.pixelSize: Typography.fontBody
                     text: modelData.channel
-                    color: Theme.textSecondary
-                    font.pixelSize: Typography.fontBody
-                    font.bold: true
                 }
-
                 Text {
+                    Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
-                    text: root.entryTitle(modelData)
                     color: Theme.textSecondary
-                    font.pixelSize: Typography.fontBody
                     elide: Text.ElideRight
+                    font.pixelSize: Typography.fontBody
+                    text: root.entryTitle(modelData)
                 }
-
                 Text {
                     Layout.alignment: Qt.AlignVCenter
-                    text: qsTr("Δ %1").arg(modelData.delta)
                     color: Theme.accent
-                    font.pixelSize: Typography.fontBody
                     font.bold: true
+                    font.pixelSize: Typography.fontBody
+                    text: qsTr("Δ %1").arg(modelData.delta)
                 }
             }
         }

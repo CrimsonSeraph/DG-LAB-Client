@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -8,11 +11,13 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    property var item: null
-    property string selectedEventId: ""
-
-    readonly property var eventList: (root.item !== null && root.item.events !== undefined) ? root.item.events : []
     readonly property var currentEvent: root.findEvent(root.selectedEventId)
+    readonly property string currentWaveName: root.currentEvent === null ? "" : String(root.currentEvent.wave)
+    readonly property var dataTypeModel: [qsTr("强度"), qsTr("百分比"), qsTr("波形")]
+    // 输出数据类型：strength 直接给强度值，percent 把强度值按数值上下限映射到 0-100，wave 让绑定波形参与叠加
+    readonly property var dataTypeValues: ["strength", "percent", "wave"]
+    readonly property var eventList: (root.item !== null && root.item.events !== undefined) ? root.item.events : []
+    property var item: null
     readonly property var optionList: (root.currentEvent !== null && root.currentEvent.options !== undefined) ? root.currentEvent.options : []
     // 触发数值的输出上下限与运行期当前值，全部来自桥接的只读字段
     // 数值未注册或未配置上下限时不给 0，直接显示范围未知
@@ -36,25 +41,8 @@ Item {
         }
         return qsTr("输出范围 ≥ %1，当前 %2").arg(Number(event.valueMin)).arg(current);
     }
-
-    readonly property var waveNames: {
-        const names = [];
-        const source = waveBridge.waves;
-        for (let i = 0; i < source.length; ++i) {
-            names.push(String(source[i].name));
-        }
-        return names;
-    }
-    readonly property var waveModel: [qsTr("默认（按当前设备）")].concat(root.waveNames)
-    readonly property string currentWaveName: root.currentEvent === null ? "" : String(root.currentEvent.wave)
-    // 预览点由 C++ 按 V3 帧解析；这里读 root.waveNames，让波形库内容变化时一并重算
-    readonly property var wavePreviewPoints: {
-        const name = root.currentWaveName;
-        if (name.length === 0 || root.waveNames.indexOf(name) < 0) {
-            return [];
-        }
-        return waveBridge.wavePoints(name);
-    }
+    readonly property string previewEmptyText: root.currentWaveName.length === 0 ? qsTr("默认波形：该事件不附加波形，因此没有可预览的曲线") : qsTr("波形《%1》没有可预览的帧，可能缺少 V3 帧或已不在波形库中").arg(root.currentWaveName)
+    readonly property int previewFrameCount: Math.round(root.wavePreviewPoints.length / 4)
     // AppSparkline 只吃数值序列：取每个 25ms 子单元的强度（0~100）
     readonly property var previewStrengths: {
         const points = root.wavePreviewPoints;
@@ -64,12 +52,29 @@ Item {
         }
         return values;
     }
-    readonly property int previewFrameCount: Math.round(root.wavePreviewPoints.length / 4)
-    readonly property string previewEmptyText: root.currentWaveName.length === 0 ? qsTr("默认波形：该事件不附加波形，因此没有可预览的曲线") : qsTr("波形《%1》没有可预览的帧，可能缺少 V3 帧或已不在波形库中").arg(root.currentWaveName)
-    // 输出数据类型：strength 直接给强度值，percent 把强度值按数值上下限映射到 0-100，wave 让绑定波形参与叠加
-    readonly property var dataTypeValues: ["strength", "percent", "wave"]
-    readonly property var dataTypeModel: [qsTr("强度"), qsTr("百分比"), qsTr("波形")]
+    property string selectedEventId: ""
+    readonly property var waveModel: [qsTr("默认（按当前设备）")].concat(root.waveNames)
+    readonly property var waveNames: {
+        const names = [];
+        const source = waveBridge.waves;
+        for (let i = 0; i < source.length; ++i) {
+            names.push(String(source[i].name));
+        }
+        return names;
+    }
+    // 预览点由 C++ 按 V3 帧解析；这里读 root.waveNames，让波形库内容变化时一并重算
+    readonly property var wavePreviewPoints: {
+        const name = root.currentWaveName;
+        if (name.length === 0 || root.waveNames.indexOf(name) < 0) {
+            return [];
+        }
+        return waveBridge.wavePoints(name);
+    }
 
+    function dataTypeIndex(dataType) {
+        const index = root.dataTypeValues.indexOf(String(dataType));
+        return index < 0 ? 0 : index;
+    }
     function findEvent(eventId) {
         for (let i = 0; i < root.eventList.length; ++i) {
             if (String(root.eventList[i].id) === String(eventId)) {
@@ -78,7 +83,9 @@ Item {
         }
         return root.eventList.length > 0 ? root.eventList[0] : null;
     }
-
+    function optionValueText(option) {
+        return String(option.mode) === "percent" ? qsTr("%1 / 100").arg(Number(option.percent)) : String(Number(option.value));
+    }
     function waveIndex(waveName) {
         for (let i = 0; i < root.waveNames.length; ++i) {
             if (root.waveNames[i] === String(waveName)) {
@@ -87,12 +94,6 @@ Item {
         }
         return 0;
     }
-
-    function dataTypeIndex(dataType) {
-        const index = root.dataTypeValues.indexOf(String(dataType));
-        return index < 0 ? 0 : index;
-    }
-
     function writeEvent(wave, frames, dataType) {
         const event = root.currentEvent;
         if (event === null || root.item === null) {
@@ -110,22 +111,17 @@ Item {
         eventBridge.setOptionOutput(root.item.module, event.id, option.id, String(option.channel), String(option.operation), mode === undefined ? String(option.mode) : mode, Number(option.value), Number(option.percent), Number(option.step));
     }
 
-    function optionValueText(option) {
-        return String(option.mode) === "percent" ? qsTr("%1 / 100").arg(Number(option.percent)) : String(Number(option.value));
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: Metrics.cardSpacing
 
         Text {
             Layout.fillWidth: true
-            visible: root.eventList.length === 0
-            text: qsTr("该插件未声明可配置的事件")
             color: Theme.textMuted
             font.pixelSize: Typography.fontBody
+            text: qsTr("该插件未声明可配置的事件")
+            visible: root.eventList.length === 0
         }
-
         Flow {
             Layout.fillWidth: true
             spacing: Metrics.spacingSm
@@ -136,231 +132,228 @@ Item {
                 delegate: AppChip {
                     required property var modelData
 
-                    text: String(modelData.label)
                     checked: root.currentEvent !== null && String(root.currentEvent.id) === String(modelData.id)
+                    text: String(modelData.label)
+
                     onClicked: root.selectedEventId = modelData.id
                 }
             }
         }
-
         Flickable {
-            Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: root.currentEvent !== null
-            contentWidth: width
-            contentHeight: formColumn.implicitHeight
-            clip: true
+            Layout.fillWidth: true
             boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            contentHeight: formColumn.implicitHeight
+            contentWidth: width
+            visible: root.currentEvent !== null
 
             Column {
                 id: formColumn
 
-                width: parent.width
                 spacing: Metrics.cardSpacing
+                width: parent.width
 
                 RowLayout {
-                    width: parent.width
                     spacing: Metrics.spacingMd
+                    width: parent.width
 
                     Text {
                         Layout.fillWidth: true
-                        text: root.currentEvent === null ? "" : String(root.currentEvent.label)
                         color: Theme.textPrimary
-                        font.pixelSize: Typography.fontSubtitle
+                        elide: Text.ElideRight
                         font.bold: true
-                        elide: Text.ElideRight
+                        font.pixelSize: Typography.fontSubtitle
+                        text: root.currentEvent === null ? "" : String(root.currentEvent.label)
                     }
-
                     Text {
-                        text: root.currentEvent === null ? "" : qsTr("触发：%1 · 阈值 %2").arg(String(root.currentEvent.trigger.value)).arg(Number(root.currentEvent.trigger.amount))
                         color: Theme.textMuted
-                        font.pixelSize: Typography.fontBody
                         elide: Text.ElideRight
+                        font.pixelSize: Typography.fontBody
+                        text: root.currentEvent === null ? "" : qsTr("触发：%1 · 阈值 %2").arg(String(root.currentEvent.trigger.value)).arg(Number(root.currentEvent.trigger.amount))
                     }
                 }
-
                 Text {
-                    width: parent.width
-                    text: root.outputRangeText
                     color: Theme.textSecondary
                     font.pixelSize: Typography.fontBody
+                    text: root.outputRangeText
+                    width: parent.width
                     wrapMode: Text.WordWrap
                 }
-
                 RowLayout {
-                    width: parent.width
                     spacing: Metrics.spacingXl
+                    width: parent.width
 
                     AppField {
                         Layout.fillWidth: true
                         Layout.minimumWidth: Metrics.navWidth * 2
-                        label: qsTr("波形")
                         hint: qsTr("默认即不附加波形")
+                        label: qsTr("波形")
 
                         AppComboBox {
                             id: waveCombo
 
+                            model: root.waveModel
                             objectName: "eventWaveCombo"
                             width: parent.width
-                            model: root.waveModel
+
                             Binding on currentIndex {
-                                value: root.currentEvent === null ? 0 : root.waveIndex(root.currentEvent.wave)
                                 restoreMode: Binding.RestoreNone
+                                value: root.currentEvent === null ? 0 : root.waveIndex(root.currentEvent.wave)
                             }
+
                             onActivated: function (index) {
                                 root.writeEvent(index === 0 ? "" : root.waveNames[index - 1], undefined, undefined);
                             }
                         }
                     }
-
                     AppField {
-                        Layout.preferredWidth: Metrics.navWidth
                         Layout.minimumWidth: Metrics.navWidth
-                        label: qsTr("激活窗口（秒）")
+                        Layout.preferredWidth: Metrics.navWidth
                         hint: qsTr("1 秒 = 10 帧")
+                        label: qsTr("激活窗口（秒）")
 
                         AppSpinBox {
                             id: framesSpin
 
-                            width: parent.width
                             from: 1
                             to: 60
+                            width: parent.width
+
                             Binding on value {
+                                restoreMode: Binding.RestoreNone
                                 value: root.currentEvent === null ? 1 : Math.max(1, Math.round(Number(root.currentEvent.frames) / 10))
                                 when: !framesSpin.activeFocus
-                                restoreMode: Binding.RestoreNone
                             }
+
                             onValueModified: root.writeEvent(undefined, value * 10, undefined)
                         }
                     }
                 }
-
                 AppField {
-                    width: parent.width
                     label: qsTr("输出数据类型")
+                    width: parent.width
 
                     AppSegment {
                         id: dataTypeSegment
 
-                        width: parent.width
                         model: root.dataTypeModel
+                        width: parent.width
+
                         Binding on currentIndex {
-                            value: root.currentEvent === null ? 0 : root.dataTypeIndex(root.currentEvent.dataType)
                             restoreMode: Binding.RestoreNone
+                            value: root.currentEvent === null ? 0 : root.dataTypeIndex(root.currentEvent.dataType)
                         }
+
                         onSelected: function (index) {
                             root.writeEvent(undefined, undefined, root.dataTypeValues[index]);
                         }
                     }
                 }
-
                 Text {
-                    width: parent.width
-                    text: qsTr("强度：直接可用的强度值；百分比：按该数值的上下限映射到 0-100；波形：绑定波形参与叠加。")
                     color: Theme.textMuted
                     font.pixelSize: Typography.fontBody
+                    text: qsTr("强度：直接可用的强度值；百分比：按该数值的上下限映射到 0-100；波形：绑定波形参与叠加。")
+                    width: parent.width
                     wrapMode: Text.WordWrap
                 }
-
                 Repeater {
                     model: root.optionList
 
                     delegate: Rectangle {
                         required property var modelData
 
-                        width: parent.width
+                        border.color: Theme.border
+                        border.width: Metrics.borderWidth
+                        color: Theme.surface
                         implicitHeight: optionColumn.implicitHeight + Metrics.cardPadding * 2
                         radius: Metrics.cardRadius
-                        color: Theme.surface
-                        border.width: Metrics.borderWidth
-                        border.color: Theme.border
+                        width: parent.width
 
                         ColumnLayout {
                             id: optionColumn
 
                             anchors.left: parent.left
+                            anchors.margins: Metrics.cardPadding
                             anchors.right: parent.right
                             anchors.top: parent.top
-                            anchors.margins: Metrics.cardPadding
                             spacing: Metrics.spacingMd
 
                             Text {
                                 Layout.fillWidth: true
-                                text: String(modelData.label) + qsTr(" · %1").arg(String(modelData.operation))
                                 color: Theme.textPrimary
-                                font.pixelSize: Typography.fontBody
-                                font.bold: true
                                 elide: Text.ElideRight
+                                font.bold: true
+                                font.pixelSize: Typography.fontBody
+                                text: String(modelData.label) + qsTr(" · %1").arg(String(modelData.operation))
                             }
-
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Metrics.spacingXl
 
                                 AppField {
                                     Layout.fillWidth: true
-                                    Layout.preferredWidth: 0
                                     Layout.minimumWidth: Metrics.navWidth
+                                    Layout.preferredWidth: 0
                                     label: qsTr("数值模式")
 
                                     AppSegment {
                                         id: optionModeSegment
 
-                                        width: parent.width
                                         model: [qsTr("百分比"), qsTr("数值")]
+                                        width: parent.width
+
                                         Binding on currentIndex {
-                                            value: String(modelData.mode) === "percent" ? 0 : 1
                                             restoreMode: Binding.RestoreNone
+                                            value: String(modelData.mode) === "percent" ? 0 : 1
                                         }
+
                                         onSelected: function (index) {
                                             root.writeOption(modelData, index === 0 ? "percent" : "value");
                                         }
                                     }
                                 }
-
                                 AppField {
-                                    Layout.preferredWidth: Metrics.navWidth
                                     Layout.minimumWidth: Metrics.navWidth
+                                    Layout.preferredWidth: Metrics.navWidth
                                     label: qsTr("强度数值")
 
                                     Text {
-                                        width: parent.width
-                                        text: root.optionValueText(modelData)
                                         color: Theme.textPrimary
-                                        font.pixelSize: Typography.fontBody
                                         elide: Text.ElideRight
+                                        font.pixelSize: Typography.fontBody
+                                        text: root.optionValueText(modelData)
+                                        width: parent.width
                                     }
                                 }
                             }
                         }
                     }
                 }
-
                 AppField {
-                    width: parent.width
-                    label: qsTr("强度预览")
                     hint: root.currentWaveName.length === 0 ? qsTr("该事件不附加波形，按当前设备播放") : qsTr("%1 · %2 帧").arg(root.currentWaveName).arg(root.previewFrameCount)
+                    label: qsTr("强度预览")
+                    width: parent.width
 
                     Column {
-                        width: parent.width
                         spacing: Metrics.spacingXs
+                        width: parent.width
 
                         AppSparkline {
-                            objectName: "eventWaveSparkline"
-                            width: parent.width
                             height: ComponentStyle.wavePreviewHeight
-                            visible: root.previewStrengths.length > 0
-                            points: root.previewStrengths
                             maxValue: 100
-                        }
-
-                        Text {
-                            objectName: "eventWavePreviewEmpty"
+                            objectName: "eventWaveSparkline"
+                            points: root.previewStrengths
+                            visible: root.previewStrengths.length > 0
                             width: parent.width
-                            visible: root.previewStrengths.length === 0
-                            text: root.previewEmptyText
+                        }
+                        Text {
                             color: Theme.textMuted
                             font.pixelSize: Typography.fontBody
+                            objectName: "eventWavePreviewEmpty"
+                            text: root.previewEmptyText
+                            visible: root.previewStrengths.length === 0
+                            width: parent.width
                             wrapMode: Text.WordWrap
                         }
                     }

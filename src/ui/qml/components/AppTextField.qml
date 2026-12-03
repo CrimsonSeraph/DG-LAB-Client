@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 
@@ -7,20 +10,20 @@ TextField {
 
     color: !control.enabled ? Theme.textDisabled : (control.readOnly ? Theme.textSecondary : Theme.textPrimary)
     placeholderTextColor: !control.enabled ? Theme.textDisabled : Theme.textMuted
-    selectionColor: Theme.selectionBg
     selectedTextColor: !control.enabled ? Theme.textDisabled : Theme.textPrimary
+    selectionColor: Theme.selectionBg
 
     background: Rectangle {
-        implicitWidth: ComponentStyle.inputMinWidth
-        implicitHeight: ComponentStyle.inputHeight
-        radius: Metrics.radiusSm
-        color: !control.enabled ? Theme.surfaceDisabled : Theme.surfaceAlt
-        border.width: (control.enabled && (control.activeFocus || control.visualFocus)) ? Metrics.focusRingWidth : Metrics.borderWidth
         border.color: {
             if (!control.enabled) {
                 return Theme.borderDisabled;
             }
             return (control.activeFocus || control.visualFocus) ? Theme.focusRing : Theme.border;
         }
+        border.width: (control.enabled && (control.activeFocus || control.visualFocus)) ? Metrics.focusRingWidth : Metrics.borderWidth
+        color: !control.enabled ? Theme.surfaceDisabled : Theme.surfaceAlt
+        implicitHeight: ComponentStyle.inputHeight
+        implicitWidth: ComponentStyle.inputMinWidth
+        radius: Metrics.radiusSm
     }
 }

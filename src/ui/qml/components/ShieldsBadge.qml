@@ -1,68 +1,24 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick 2.15
 
 Row {
     id: root
 
-    property string label: ""
-    // 加载中占位
-    property string value: "…"
-    property color badgeColor: "#000000"
     property url apiUrl: ""
-    property int badgeHeight: 20
-    // 是否自动刷新（0 = 不自动刷新）
-    property int refreshInterval: 0
     // 是否在 Component.onCompleted 时自己发起请求
     property bool autoFetch: true
+    property color badgeColor: "#000000"
+    property int badgeHeight: 20
+    property string label: ""
+    // 是否自动刷新（0 = 不自动刷新）
+    property int refreshInterval: 0
+    // 加载中占位
+    property string value: "…"
     // 必填：如何从响应 JSON 中取出要显示的字符串
     property var valueExtractor: function (data) {
         return String(data);
-    }
-
-    height: badgeHeight
-    spacing: 0
-
-    // 左侧标签
-    Rectangle {
-        height: parent.height
-        width: labelText.implicitWidth + 10
-        color: "#555"
-        radius: 3
-        Rectangle {
-            width: parent.radius
-            height: parent.height
-            anchors.right: parent.right
-            color: parent.color
-        }
-        Text {
-            id: labelText
-            anchors.centerIn: parent
-            text: root.label
-            color: "white"
-            font.pixelSize: Math.round(root.badgeHeight * 0.55)
-            font.bold: true
-        }
-    }
-
-    // 右侧数值
-    Rectangle {
-        height: parent.height
-        width: valueText.implicitWidth + 10
-        color: root.badgeColor
-        radius: 3
-        Rectangle {
-            width: parent.radius
-            height: parent.height
-            anchors.left: parent.left
-            color: parent.color
-        }
-        Text {
-            id: valueText
-            anchors.centerIn: parent
-            text: root.value
-            color: "white"
-            font.pixelSize: Math.round(root.badgeHeight * 0.55)
-            font.bold: true
-        }
     }
 
     function fetchValue() {
@@ -88,13 +44,64 @@ Row {
         xhr.send();
     }
 
+    height: badgeHeight
+    spacing: 0
+
     Component.onCompleted: if (root.autoFetch)
         fetchValue()
 
+    // 左侧标签
+    Rectangle {
+        color: "#555"
+        height: parent.height
+        radius: 3
+        width: labelText.implicitWidth + 10
+
+        Rectangle {
+            anchors.right: parent.right
+            color: parent.color
+            height: parent.height
+            width: parent.radius
+        }
+        Text {
+            id: labelText
+
+            anchors.centerIn: parent
+            color: "white"
+            font.bold: true
+            font.pixelSize: Math.round(root.badgeHeight * 0.55)
+            text: root.label
+        }
+    }
+
+    // 右侧数值
+    Rectangle {
+        color: root.badgeColor
+        height: parent.height
+        radius: 3
+        width: valueText.implicitWidth + 10
+
+        Rectangle {
+            anchors.left: parent.left
+            color: parent.color
+            height: parent.height
+            width: parent.radius
+        }
+        Text {
+            id: valueText
+
+            anchors.centerIn: parent
+            color: "white"
+            font.bold: true
+            font.pixelSize: Math.round(root.badgeHeight * 0.55)
+            text: root.value
+        }
+    }
     Timer {
         interval: root.refreshInterval
-        running: root.autoFetch && root.refreshInterval > 0
         repeat: true
+        running: root.autoFetch && root.refreshInterval > 0
+
         onTriggered: root.fetchValue()
     }
 }

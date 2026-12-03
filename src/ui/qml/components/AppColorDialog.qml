@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -7,10 +10,11 @@ import QtQuick.Layouts
 AppDialog {
     id: root
 
-    // 当前颜色：打开时取传入颜色，之后随滑杆拖动或 HEX 输入实时更新
-    property color selectedColor: Theme.accent
     // HEX 校验提示：非空即格式非法，界面显示错误行并禁用「确定」
     property string hexError: ""
+
+    // 当前颜色：打开时取传入颜色，之后随滑杆拖动或 HEX 输入实时更新
+    property color selectedColor: Theme.accent
 
     // 宽度沿用基类默认值，高度由内容隐式高度决定
     preferredWidth: Metrics.navWidth * 2 + Metrics.spacing3xl * 2
@@ -26,32 +30,32 @@ AppDialog {
 
             // 颜色预览块：只绑 selectedColor，不参与交互
             Rectangle {
-                objectName: "colorDialogPreview"
-                Layout.preferredWidth: ComponentStyle.swatchMinWidth
                 Layout.preferredHeight: ComponentStyle.swatchHeight
-                radius: Metrics.radiusSm
-                color: root.selectedColor
-                border.width: Metrics.borderWidth
+                Layout.preferredWidth: ComponentStyle.swatchMinWidth
                 border.color: Theme.border
+                border.width: Metrics.borderWidth
+                color: root.selectedColor
+                objectName: "colorDialogPreview"
+                radius: Metrics.radiusSm
             }
 
             // HEX 输入：文本由 C++ 直接读写，QML 不绑 text（绑定会被用户输入打断）
             AppTextField {
-                objectName: "colorDialogHexField"
                 Layout.fillWidth: true
-                placeholderText: qsTr("#RRGGBB")
                 maximumLength: 7
+                objectName: "colorDialogHexField"
+                placeholderText: qsTr("#RRGGBB")
             }
         }
 
         // 格式错误行：hexError 为空时不可见，也不占高度
         Text {
-            objectName: "colorDialogHexError"
             Layout.fillWidth: true
-            visible: root.hexError.length > 0
-            text: root.hexError
             color: Theme.danger
             font.pixelSize: Typography.fontBody
+            objectName: "colorDialogHexError"
+            text: root.hexError
+            visible: root.hexError.length > 0
             wrapMode: Text.WordWrap
         }
 
@@ -61,19 +65,18 @@ AppDialog {
             spacing: Metrics.spacingMd
 
             Text {
-                text: qsTr("色相")
+                Layout.preferredWidth: 48
                 color: Theme.textSecondary
                 font.pixelSize: Typography.fontBody
-                Layout.preferredWidth: 48
+                text: qsTr("色相")
             }
-
             AppSlider {
-                objectName: "colorDialogHueSlider"
                 Layout.fillWidth: true
                 from: 0
-                to: 359
-                step: 1
+                objectName: "colorDialogHueSlider"
                 showValue: true
+                step: 1
+                to: 359
             }
         }
 
@@ -83,19 +86,18 @@ AppDialog {
             spacing: Metrics.spacingMd
 
             Text {
-                text: qsTr("饱和度")
+                Layout.preferredWidth: 48
                 color: Theme.textSecondary
                 font.pixelSize: Typography.fontBody
-                Layout.preferredWidth: 48
+                text: qsTr("饱和度")
             }
-
             AppSlider {
-                objectName: "colorDialogSaturationSlider"
                 Layout.fillWidth: true
                 from: 0
-                to: 100
-                step: 1
+                objectName: "colorDialogSaturationSlider"
                 showValue: true
+                step: 1
+                to: 100
             }
         }
 
@@ -105,19 +107,18 @@ AppDialog {
             spacing: Metrics.spacingMd
 
             Text {
-                text: qsTr("明度")
+                Layout.preferredWidth: 48
                 color: Theme.textSecondary
                 font.pixelSize: Typography.fontBody
-                Layout.preferredWidth: 48
+                text: qsTr("明度")
             }
-
             AppSlider {
-                objectName: "colorDialogValueSlider"
                 Layout.fillWidth: true
                 from: 0
-                to: 100
-                step: 1
+                objectName: "colorDialogValueSlider"
                 showValue: true
+                step: 1
+                to: 100
             }
         }
 
@@ -129,17 +130,15 @@ AppDialog {
             Item {
                 Layout.fillWidth: true
             }
-
             AppButton {
                 objectName: "colorDialogCancelButton"
                 text: qsTr("取消")
             }
-
             AppButton {
-                objectName: "colorDialogConfirmButton"
-                text: qsTr("确定")
-                primary: true
                 enabled: root.hexError.length === 0
+                objectName: "colorDialogConfirmButton"
+                primary: true
+                text: qsTr("确定")
             }
         }
     }

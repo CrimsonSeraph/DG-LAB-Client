@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Layouts
 
@@ -5,14 +8,13 @@ import QtQuick.Layouts
 Item {
     id: header
 
-    objectName: "pageHeader"
-    property string title: ""
-    property string subtitle: ""
-
     default property alias actions: actionRow.data
+    property string subtitle: ""
+    property string title: ""
 
-    implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
+    implicitWidth: row.implicitWidth
+    objectName: "pageHeader"
 
     RowLayout {
         id: row
@@ -28,25 +30,23 @@ Item {
             spacing: Metrics.pageSubtitleGap
 
             Text {
-                objectName: "pageHeaderTitle"
                 Layout.fillWidth: true
-                text: header.title
                 color: Theme.textPrimary
-                font.pixelSize: Typography.fontTitle
+                elide: Text.ElideRight
                 font.bold: true
-                elide: Text.ElideRight
+                font.pixelSize: Typography.fontTitle
+                objectName: "pageHeaderTitle"
+                text: header.title
             }
-
             Text {
-                objectName: "pageHeaderSubtitle"
                 Layout.fillWidth: true
-                text: header.subtitle
                 color: Theme.textSecondary
-                font.pixelSize: Typography.fontBody
                 elide: Text.ElideRight
+                font.pixelSize: Typography.fontBody
+                objectName: "pageHeaderSubtitle"
+                text: header.subtitle
             }
         }
-
         RowLayout {
             id: actionRow
 

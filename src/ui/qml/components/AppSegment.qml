@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -8,42 +11,36 @@ import QtQuick
 Item {
     id: root
 
-    property var model: []
-    property int currentIndex: 0
-
     readonly property int count: root.model ? root.model.length : 0
+    property int currentIndex: 0
+    property var model: []
     readonly property real segmentInset: Metrics.spacing2xs
     readonly property real segmentWidth: root.count > 0 ? (root.width - root.segmentInset * 2 - Metrics.spacingXs * (root.count - 1)) / root.count : 0
 
     signal selected(int index)
 
-    implicitWidth: root.count > 0 ? root.count * 64 : 120
     implicitHeight: ComponentStyle.inputHeight
+    implicitWidth: root.count > 0 ? root.count * 64 : 120
     opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
 
     Rectangle {
         anchors.fill: parent
-        radius: Metrics.radiusSm
-        color: Theme.surfaceAlt
-        border.width: Metrics.borderWidth
         border.color: root.enabled ? Theme.border : Theme.borderDisabled
+        border.width: Metrics.borderWidth
+        color: Theme.surfaceAlt
+        radius: Metrics.radiusSm
     }
-
     Repeater {
         model: root.count
 
         delegate: Rectangle {
             id: segment
 
+            readonly property bool current: root.currentIndex === segment.index
             required property int index
 
-            readonly property bool current: root.currentIndex === segment.index
-
-            x: root.segmentInset + segment.index * (root.segmentWidth + Metrics.spacingXs)
-            y: root.segmentInset
-            width: root.segmentWidth
-            height: Math.max(0, root.height - root.segmentInset * 2)
-            radius: Metrics.radiusSm
+            border.color: Theme.accent
+            border.width: segment.current ? Metrics.borderWidth : 0
             color: {
                 if (!root.enabled) {
                     return Theme.surfaceDisabled;
@@ -53,28 +50,31 @@ Item {
                 }
                 return (area.pressed || area.containsMouse) ? Theme.surfacePressed : Theme.transparentFill;
             }
-            border.width: segment.current ? Metrics.borderWidth : 0
-            border.color: Theme.accent
+            height: Math.max(0, root.height - root.segmentInset * 2)
+            radius: Metrics.radiusSm
+            width: root.segmentWidth
+            x: root.segmentInset + segment.index * (root.segmentWidth + Metrics.spacingXs)
+            y: root.segmentInset
 
             Text {
                 anchors.centerIn: parent
-                text: root.model[segment.index]
                 color: {
                     if (!root.enabled) {
                         return Theme.textDisabled;
                     }
                     return segment.current ? Theme.accentText : Theme.textSecondary;
                 }
-                font.pixelSize: Typography.fontBody
                 font.bold: segment.current
+                font.pixelSize: Typography.fontBody
+                text: root.model[segment.index]
             }
-
             MouseArea {
                 id: area
 
                 anchors.fill: parent
-                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                hoverEnabled: true
+
                 onClicked: root.selected(segment.index)
             }
         }

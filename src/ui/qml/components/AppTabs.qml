@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -8,15 +11,14 @@ import QtQuick
 Item {
     id: root
 
-    property var model: []
-    property int currentIndex: 0
-
     readonly property int count: root.model ? root.model.length : 0
+    property int currentIndex: 0
+    property var model: []
 
     signal tabClicked(int index)
 
-    implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
+    implicitWidth: row.implicitWidth
     opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
 
     Row {
@@ -30,24 +32,10 @@ Item {
             delegate: Rectangle {
                 id: pill
 
+                readonly property bool current: root.currentIndex === pill.index
                 required property int index
                 required property var modelData
 
-                readonly property bool current: root.currentIndex === pill.index
-
-                implicitWidth: pillLabel.implicitWidth + Metrics.spacingLg * 2
-                implicitHeight: ComponentStyle.inputHeight
-                radius: height / 2
-                color: {
-                    if (!root.enabled) {
-                        return Theme.surfaceDisabled;
-                    }
-                    if (pill.current) {
-                        return area.pressed ? Theme.pressed : (area.containsMouse ? Theme.hover : Theme.accent);
-                    }
-                    return (area.pressed || area.containsMouse) ? Theme.surfacePressed : Theme.transparentFill;
-                }
-                border.width: Metrics.borderWidth
                 border.color: {
                     if (!root.enabled) {
                         return Theme.borderDisabled;
@@ -57,28 +45,41 @@ Item {
                     }
                     return area.containsMouse ? Theme.border : Theme.divider;
                 }
+                border.width: Metrics.borderWidth
+                color: {
+                    if (!root.enabled) {
+                        return Theme.surfaceDisabled;
+                    }
+                    if (pill.current) {
+                        return area.pressed ? Theme.pressed : (area.containsMouse ? Theme.hover : Theme.accent);
+                    }
+                    return (area.pressed || area.containsMouse) ? Theme.surfacePressed : Theme.transparentFill;
+                }
+                implicitHeight: ComponentStyle.inputHeight
+                implicitWidth: pillLabel.implicitWidth + Metrics.spacingLg * 2
+                radius: height / 2
 
                 Text {
                     id: pillLabel
 
                     anchors.centerIn: parent
-                    text: pill.modelData
                     color: {
                         if (!root.enabled) {
                             return Theme.textDisabled;
                         }
                         return pill.current ? Theme.accentText : Theme.textSecondary;
                     }
-                    font.pixelSize: Typography.fontBody
                     font.bold: pill.current
+                    font.pixelSize: Typography.fontBody
+                    text: pill.modelData
                 }
-
                 MouseArea {
                     id: area
 
                     anchors.fill: parent
-                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    hoverEnabled: true
+
                     onClicked: root.tabClicked(pill.index)
                 }
             }

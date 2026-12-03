@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Layouts
 
@@ -14,20 +17,19 @@ Item {
 
         PageHeader {
             Layout.fillWidth: true
-            title: qsTr("小游戏")
             subtitle: qsTr("娱乐玩法入口，独立于设备控制链路")
+            title: qsTr("小游戏")
         }
-
         Item {
-            Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.fillWidth: true
 
             Text {
-                objectName: "miniGamePagePlaceholder"
                 anchors.centerIn: parent
-                text: qsTr("小游戏 · 敬请期待")
                 color: Theme.textMuted
                 font.pixelSize: Typography.fontSubtitle
+                objectName: "miniGamePagePlaceholder"
+                text: qsTr("小游戏 · 敬请期待")
             }
         }
     }

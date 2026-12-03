@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 
@@ -6,24 +9,22 @@ import QtQuick.Controls
 Item {
     id: root
 
-    property alias value: slider.value
     property alias from: slider.from
-    property alias to: slider.to
-    property real step: 1
-    property bool showValue: false
-    property string valueText: Math.round(slider.value).toString()
-
-    readonly property bool pressed: slider.pressed
-    readonly property bool hovered: slider.hovered
-
-    readonly property int trackThickness: 4
     readonly property int handleSize: ComponentStyle.checkIndicatorSize
+    readonly property bool hovered: slider.hovered
+    readonly property bool pressed: slider.pressed
+    property bool showValue: false
+    property real step: 1
+    property alias to: slider.to
+    readonly property int trackThickness: 4
+    property alias value: slider.value
     readonly property int valueLabelWidth: 40
+    property string valueText: Math.round(slider.value).toString()
 
     signal moved
 
-    implicitWidth: 220
     implicitHeight: ComponentStyle.swatchHeight
+    implicitWidth: 220
     opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
 
     Slider {
@@ -33,48 +34,40 @@ Item {
         anchors.right: root.showValue ? valueLabel.left : parent.right
         anchors.rightMargin: root.showValue ? Metrics.spacingMd : 0
         anchors.verticalCenter: parent.verticalCenter
-        height: root.height
         from: 0
-        to: 100
-        stepSize: root.step > 0 ? root.step : 0
+        height: root.height
         opacity: root.enabled ? 1.0 : Metrics.disabledOpacity
-
-        onMoved: root.moved()
+        stepSize: root.step > 0 ? root.step : 0
+        to: 100
 
         background: Rectangle {
-            x: slider.leftPadding
-            y: slider.topPadding + (slider.availableHeight - height) / 2
-            width: slider.availableWidth
-            height: root.trackThickness
-            radius: height / 2
+            border.color: slider.enabled ? Theme.border : Theme.borderDisabled
+            border.width: Metrics.borderWidth
             color: {
                 if (!slider.enabled) {
                     return Theme.surfaceDisabled;
                 }
                 return (slider.hovered || slider.pressed) ? Theme.surfacePressed : Theme.surfaceAlt;
             }
-            border.width: Metrics.borderWidth
-            border.color: slider.enabled ? Theme.border : Theme.borderDisabled
+            height: root.trackThickness
+            radius: height / 2
+            width: slider.availableWidth
+            x: slider.leftPadding
+            y: slider.topPadding + (slider.availableHeight - height) / 2
 
             Rectangle {
-                width: slider.visualPosition * parent.width
-                height: parent.height
-                radius: parent.radius
                 color: {
                     if (!slider.enabled) {
                         return Theme.textDisabled;
                     }
                     return slider.pressed ? Theme.pressed : Theme.accent;
                 }
+                height: parent.height
+                radius: parent.radius
+                width: slider.visualPosition * parent.width
             }
         }
-
         handle: Rectangle {
-            x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
-            y: slider.topPadding + (slider.availableHeight - height) / 2
-            width: root.handleSize
-            height: root.handleSize
-            radius: height / 2
             color: {
                 if (!slider.enabled) {
                     return Theme.surfaceDisabled;
@@ -84,21 +77,27 @@ Item {
                 }
                 return slider.hovered ? Theme.hover : Theme.accent;
             }
+            height: root.handleSize
+            radius: height / 2
+            width: root.handleSize
+            x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
+            y: slider.topPadding + (slider.availableHeight - height) / 2
         }
-    }
 
+        onMoved: root.moved()
+    }
     Text {
         id: valueLabel
 
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: root.showValue ? root.valueLabelWidth : 0
-        visible: root.showValue
-        text: root.valueText
         color: root.enabled ? Theme.textSecondary : Theme.textDisabled
+        elide: Text.ElideRight
         font.pixelSize: Typography.fontBody
         horizontalAlignment: Text.AlignRight
+        text: root.valueText
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+        visible: root.showValue
+        width: root.showValue ? root.valueLabelWidth : 0
     }
 }

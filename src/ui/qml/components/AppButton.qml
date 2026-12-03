@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 
@@ -6,17 +9,26 @@ import QtQuick.Controls
 Button {
     id: control
 
-    property bool primary: false
     property bool danger: false
     property bool outline: false
+    property bool primary: false
 
     implicitHeight: Metrics.buttonHeight
     leftPadding: Metrics.spacingLg
-    rightPadding: Metrics.spacingLg
     opacity: control.enabled ? 1.0 : Metrics.disabledOpacity
+    rightPadding: Metrics.spacingLg
 
     background: Rectangle {
-        radius: Metrics.radiusSm
+        border.color: {
+            if (!control.enabled) {
+                return Theme.borderDisabled;
+            }
+            if (control.outline) {
+                return control.danger ? Theme.danger : Theme.border;
+            }
+            return (control.primary || control.danger) ? Theme.transparentFill : Theme.border;
+        }
+        border.width: (control.outline && control.down) ? Metrics.focusRingWidth : Metrics.borderWidth
         color: {
             if (!control.enabled) {
                 return Theme.surfaceDisabled;
@@ -33,31 +45,20 @@ Button {
             }
             return control.down ? Theme.surfacePressed : (control.hovered ? Theme.surfaceAlt : Theme.surface);
         }
-        border.width: (control.outline && control.down) ? Metrics.focusRingWidth : Metrics.borderWidth
-        border.color: {
-            if (!control.enabled) {
-                return Theme.borderDisabled;
-            }
-            if (control.outline) {
-                return control.danger ? Theme.danger : Theme.border;
-            }
-            return (control.primary || control.danger) ? Theme.transparentFill : Theme.border;
-        }
+        radius: Metrics.radiusSm
 
         // 焦点环：键盘/程序聚焦时向外扩一圈
         Rectangle {
             anchors.fill: parent
             anchors.margins: -Metrics.focusRingOffset
-            radius: parent.radius + Metrics.focusRingOffset
-            color: Theme.transparentFill
-            border.width: Metrics.focusRingWidth
             border.color: Theme.focusRing
+            border.width: Metrics.focusRingWidth
+            color: Theme.transparentFill
+            radius: parent.radius + Metrics.focusRingOffset
             visible: control.enabled && (control.activeFocus || control.visualFocus)
         }
     }
-
     contentItem: Text {
-        text: control.text
         color: {
             if (!control.enabled) {
                 return Theme.textDisabled;
@@ -74,9 +75,10 @@ Button {
             }
             return Theme.textPrimary;
         }
+        elide: Text.ElideRight
         font.pixelSize: Typography.fontBody
         horizontalAlignment: Text.AlignHCenter
+        text: control.text
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
     }
 }

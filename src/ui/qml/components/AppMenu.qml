@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Controls
 
@@ -9,17 +12,17 @@ Menu {
 
     // 逐色组写而不是写 palette.windowText 这种全色组写法：全色组写法会把禁用组一起刷成同一色
     palette.active.windowText: Theme.textPrimary
-    palette.inactive.windowText: Theme.textPrimary
     palette.disabled.windowText: Theme.textDisabled
+    palette.inactive.windowText: Theme.textPrimary
     palette.light: Theme.selectionBg
-    palette.midlight: Theme.surfacePressed
     palette.mid: Theme.divider
+    palette.midlight: Theme.surfacePressed
 
     background: Rectangle {
+        border.color: Theme.border
+        border.width: Metrics.borderWidth
+        color: Theme.surface
         implicitWidth: Metrics.navWidth
         radius: Metrics.radiusSm
-        color: Theme.surface
-        border.width: Metrics.borderWidth
-        border.color: Theme.border
     }
 }

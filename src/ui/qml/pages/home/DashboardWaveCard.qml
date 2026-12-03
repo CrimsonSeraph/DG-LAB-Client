@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 import QtQuick
 import QtQuick.Layouts
 
@@ -6,86 +9,81 @@ import QtQuick.Layouts
 GlassCard {
     id: root
 
+    readonly property var amplitudes: (root.channel === "B") ? waveBridge.amplitudeB : waveBridge.amplitudeA
+    readonly property bool bound: root.waveName.length > 0
+
     // 卡片渲染的通道（"A" / "B"）：取数与 objectName 都按它派生
     property string channel: "A"
-
-    objectName: "dashboardWaveCard" + root.channel
-    title: qsTr("通道 %1 波形").arg(root.channel)
-
-    // 无障碍：整卡作为 Pane 暴露（UIA 与辅助技术能读到卡片范围与标题）
-    Accessible.role: Accessible.Pane
-    Accessible.name: root.title
-
+    readonly property int frame: (root.channel === "B") ? home.waveFrameB : home.waveFrameA
+    readonly property int frames: (root.channel === "B") ? home.waveFramesB : home.waveFramesA
+    readonly property int limit: (root.channel === "B") ? home.limitB : home.limitA
+    readonly property bool sending: (root.channel === "B") ? home.waveSendingB : home.waveSendingA
+    readonly property int strength: (root.channel === "B") ? home.strengthB : home.strengthA
     readonly property string waveName: {
         const name = (root.channel === "B") ? waveBridge.currentB : waveBridge.currentA;
         return (name === undefined || name === null) ? "" : String(name);
     }
-    readonly property bool bound: root.waveName.length > 0
-    readonly property var amplitudes: (root.channel === "B") ? waveBridge.amplitudeB : waveBridge.amplitudeA
-    readonly property int strength: (root.channel === "B") ? home.strengthB : home.strengthA
-    readonly property int limit: (root.channel === "B") ? home.limitB : home.limitA
-    readonly property bool sending: (root.channel === "B") ? home.waveSendingB : home.waveSendingA
-    readonly property int frame: (root.channel === "B") ? home.waveFrameB : home.waveFrameA
-    readonly property int frames: (root.channel === "B") ? home.waveFramesB : home.waveFramesA
+
+    Accessible.name: root.title
+
+    // 无障碍：整卡作为 Pane 暴露（UIA 与辅助技术能读到卡片范围与标题）
+    Accessible.role: Accessible.Pane
+    objectName: "dashboardWaveCard" + root.channel
+    title: qsTr("通道 %1 波形").arg(root.channel)
 
     Text {
-        objectName: "dashboardWaveName" + root.channel
-        width: parent.width
-        visible: root.bound
-        text: root.waveName
         color: Theme.textMuted
-        font.pixelSize: Typography.fontBody
         elide: Text.ElideRight
-    }
-
-    Item {
+        font.pixelSize: Typography.fontBody
+        objectName: "dashboardWaveName" + root.channel
+        text: root.waveName
+        visible: root.bound
         width: parent.width
+    }
+    Item {
         height: ComponentStyle.wavePreviewHeight
+        width: parent.width
 
         AppSparkline {
-            objectName: "dashboardWaveSparkline" + root.channel
             anchors.fill: parent
-            visible: root.bound
-            points: root.amplitudes
             maxValue: 100
+            objectName: "dashboardWaveSparkline" + root.channel
+            points: root.amplitudes
             showAxisLabels: true
+            visible: root.bound
         }
-
         Text {
-            objectName: "dashboardWaveEmpty" + root.channel
             anchors.centerIn: parent
-            visible: !root.bound
-            text: qsTr("未绑定波形")
             color: Theme.textMuted
             font.pixelSize: Typography.fontBody
+            objectName: "dashboardWaveEmpty" + root.channel
+            text: qsTr("未绑定波形")
+            visible: !root.bound
         }
     }
-
     Text {
-        objectName: "dashboardWaveSending" + root.channel
-        width: parent.width
-        visible: root.sending
-        text: qsTr("正在下发 · 第 %1/%2 帧").arg(root.frame).arg(root.frames)
         color: Theme.success
-        font.pixelSize: Typography.fontBody
         elide: Text.ElideRight
-    }
-
-    Text {
-        objectName: "dashboardWaveStrength" + root.channel
+        font.pixelSize: Typography.fontBody
+        objectName: "dashboardWaveSending" + root.channel
+        text: qsTr("正在下发 · 第 %1/%2 帧").arg(root.frame).arg(root.frames)
+        visible: root.sending
         width: parent.width
-        text: qsTr("强度 %1 / 上限 %2").arg(root.strength).arg(root.limit)
+    }
+    Text {
         color: Theme.textSecondary
-        font.pixelSize: Typography.fontBody
         elide: Text.ElideRight
-    }
-
-    Text {
-        objectName: "dashboardWaveHint"
+        font.pixelSize: Typography.fontBody
+        objectName: "dashboardWaveStrength" + root.channel
+        text: qsTr("强度 %1 / 上限 %2").arg(root.strength).arg(root.limit)
         width: parent.width
-        text: qsTr("静态预览 · 强度与下发帧随通道实时刷新，滚动播放在迷你窗提供")
+    }
+    Text {
         color: Theme.textMuted
         font.pixelSize: Typography.fontBody
+        objectName: "dashboardWaveHint"
+        text: qsTr("静态预览 · 强度与下发帧随通道实时刷新，滚动播放在迷你窗提供")
+        width: parent.width
         wrapMode: Text.WordWrap
     }
 }

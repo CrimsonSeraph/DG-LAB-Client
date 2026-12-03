@@ -1,3 +1,6 @@
+// Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+// SPDX-License-Identifier: GPL-3.0-only
+
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -9,88 +12,82 @@ ComboBox {
 
     opacity: control.enabled ? 1.0 : Metrics.disabledOpacity
 
-    contentItem: Text {
-        leftPadding: ComponentStyle.inputPadding
-        rightPadding: control.indicator ? control.indicator.width + control.spacing : 0
-        text: control.displayText
-        font: control.font
-        color: control.enabled ? Theme.textPrimary : Theme.textDisabled
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
-    }
-
-    indicator: Text {
-        x: control.mirrored ? control.padding : control.width - width - control.padding
-        y: control.topPadding + (control.availableHeight - height) / 2
-        text: "▾"
-        color: control.enabled ? Theme.textSecondary : Theme.textDisabled
-        font.pixelSize: Typography.fontBody
-    }
-
-    delegate: ItemDelegate {
-        id: optionDelegate
-
-        required property int index
-
-        width: ListView.view.width
-        // 委托文案统一走 ComboBox.textAt：textRole 为空时取列表项本身，非空时取该字段
-        text: control.textAt(index)
-        highlighted: control.highlightedIndex === index
-        hoverEnabled: control.hoverEnabled
-
-        background: Rectangle {
-            color: (optionDelegate.highlighted || optionDelegate.hovered) ? Theme.selectionBg : Theme.surface
-        }
-
-        contentItem: Text {
-            leftPadding: ComponentStyle.inputPadding
-            rightPadding: ComponentStyle.inputPadding
-            text: control.textAt(index)
-            font: optionDelegate.font
-            color: control.enabled ? Theme.textPrimary : Theme.textDisabled
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-    }
-
-    popup: Popup {
-        y: control.height
-        width: control.width
-        implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
-        padding: Metrics.borderWidth
-
-        background: Rectangle {
-            radius: Metrics.radiusSm
-            color: Theme.surface
-            border.width: Metrics.borderWidth
-            border.color: Theme.border
-        }
-
-        contentItem: ListView {
-            clip: true
-            implicitHeight: contentHeight
-            model: control.delegateModel
-            currentIndex: control.highlightedIndex
-            highlightMoveDuration: 0
-        }
-    }
-
     background: Rectangle {
-        implicitWidth: ComponentStyle.inputMinWidth
-        implicitHeight: ComponentStyle.inputHeight
-        radius: Metrics.radiusSm
+        border.color: {
+            if (!control.enabled) {
+                return Theme.borderDisabled;
+            }
+            return (control.activeFocus || control.visualFocus) ? Theme.focusRing : Theme.border;
+        }
+        border.width: (control.enabled && (control.activeFocus || control.visualFocus)) ? Metrics.focusRingWidth : Metrics.borderWidth
         color: {
             if (!control.enabled) {
                 return Theme.surfaceDisabled;
             }
             return control.hovered ? Theme.surface : Theme.surfaceAlt;
         }
-        border.width: (control.enabled && (control.activeFocus || control.visualFocus)) ? Metrics.focusRingWidth : Metrics.borderWidth
-        border.color: {
-            if (!control.enabled) {
-                return Theme.borderDisabled;
-            }
-            return (control.activeFocus || control.visualFocus) ? Theme.focusRing : Theme.border;
+        implicitHeight: ComponentStyle.inputHeight
+        implicitWidth: ComponentStyle.inputMinWidth
+        radius: Metrics.radiusSm
+    }
+    contentItem: Text {
+        color: control.enabled ? Theme.textPrimary : Theme.textDisabled
+        elide: Text.ElideRight
+        font: control.font
+        leftPadding: ComponentStyle.inputPadding
+        rightPadding: control.indicator ? control.indicator.width + control.spacing : 0
+        text: control.displayText
+        verticalAlignment: Text.AlignVCenter
+    }
+    delegate: ItemDelegate {
+        id: optionDelegate
+
+        required property int index
+
+        highlighted: control.highlightedIndex === index
+        hoverEnabled: control.hoverEnabled
+        // 委托文案统一走 ComboBox.textAt：textRole 为空时取列表项本身，非空时取该字段
+        text: control.textAt(index)
+        width: ListView.view.width
+
+        background: Rectangle {
+            color: (optionDelegate.highlighted || optionDelegate.hovered) ? Theme.selectionBg : Theme.surface
+        }
+        contentItem: Text {
+            color: control.enabled ? Theme.textPrimary : Theme.textDisabled
+            elide: Text.ElideRight
+            font: optionDelegate.font
+            leftPadding: ComponentStyle.inputPadding
+            rightPadding: ComponentStyle.inputPadding
+            text: control.textAt(index)
+            verticalAlignment: Text.AlignVCenter
+        }
+    }
+    indicator: Text {
+        color: control.enabled ? Theme.textSecondary : Theme.textDisabled
+        font.pixelSize: Typography.fontBody
+        text: "▾"
+        x: control.mirrored ? control.padding : control.width - width - control.padding
+        y: control.topPadding + (control.availableHeight - height) / 2
+    }
+    popup: Popup {
+        implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
+        padding: Metrics.borderWidth
+        width: control.width
+        y: control.height
+
+        background: Rectangle {
+            border.color: Theme.border
+            border.width: Metrics.borderWidth
+            color: Theme.surface
+            radius: Metrics.radiusSm
+        }
+        contentItem: ListView {
+            clip: true
+            currentIndex: control.highlightedIndex
+            highlightMoveDuration: 0
+            implicitHeight: contentHeight
+            model: control.delegateModel
         }
     }
 }
