@@ -12,21 +12,22 @@
 
 ### Added
 
-- 版本注意事项提示：升级后需要告知的变化在启动时提示一次，已读记录写入 `user.json` 的 `app.notice_acknowledged`
-- 核心层（Core / Event / EventModel / Module / Rule / Wave / Ble / Device / Net）以 C++20 模块提供，Ui 层保持常规头文件
+- **版本注意事项提示**: 新增应用启动时提示窗口，**升级后需要告知的变化**在启动时提示一次，已读记录写入 `user.json` 的 `app.notice_acknowledged`
+- **模块化迁移**: 核心层（Core / Event / EventModel / Module / Rule / Wave / Ble / Device / Net）以 C++20 模块提供，Ui 层保持常规头文件
+- **新增 shields.io 风格徽标组件**: 添加 shields.io 风格徽标组件 `ShieldsBadge.qml` 并与关于页中应用，渲染所需的仓库信息仅在应用启动时获取一次
 
 ### Changed
 
-- 插件运行期目录由 `<程序目录>/module/` 改为 `<程序目录>/plugins/`，`app.module.path` 默认值为 `./plugins`
-- 插件独立构建与发布：每个插件自带 `CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS`（默认 OFF）扫描加入；应用安装包不含插件
-- 模块接口单元统一放在 `modules/<层>/`，插件源码目录由 `module/` 改为 `plugins/`
-- 注释与文档改为描述式表述
+- **插件目录变更**: 插件运行期目录由 `<程序目录>/module/` 改为 `<程序目录>/plugins/`，`app.module.path` 默认值为 `./plugins`
+- **插件独立构建与发布**: 每个插件自带 `CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS`（默认 OFF）扫描加入；应用安装包不含插件
+- **模块接口单元目录变更**: 模块接口单元统一放在 `modules/<层>/`，插件源码目录由 `module/` 改为 `plugins/`
+- **注释及文档变更**: 注释与文档改为描述式表述，大幅简化内容
 
 ### Fixed
 
-- 托盘图标不可达时关窗即退出，不再留下无窗口进程
-- 各平台更新脚本的安装路径、回滚清理与启动问题
-- 更新失败后的残留清理（`.bak`、临时挂载点）
+- **修复图标不可见导致无窗口进程**: 某些特殊情况导致托盘图标不可见而应用无法正常关闭，改为托盘图标不可达时关窗即退出，不再留下无窗口进程
+- **修复、完善更新脚本**: 修复各平台更新脚本的安装路径、回滚清理与启动问题并针对可能的受控目录权限问题添加提权
+- **修复更新潜在问题**: 修复更新失败后的残留清理（`.bak`、临时挂载点）
 
 ## [v2.6.0] - 2026-11-23
 
