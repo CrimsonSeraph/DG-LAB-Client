@@ -734,7 +734,7 @@ private:
     /// @return 规则图
     RuleGraph load_plugin_rule_graph_locked(const std::string& plugin_id) const;
     bool write_plugin_rule_graph(const std::string& plugin_id, const RuleGraph& graph,
-        bool& cascade_dirty);                                                    ///< 写插件图文件并按需重算级联（不重建引用列表）
+        bool& cascade_dirty); ///< 写插件图文件并按需重算级联（不重建引用列表）
     /// @brief 载入总规则图（需已持有锁）
     /// @return 规则图
     RuleGraph load_top_rule_graph_locked() const;
@@ -752,7 +752,7 @@ private:
     /// @return 有变化返回 true
     bool refresh_cascades_locked();
     void evaluate_graphs_locked(std::vector<QJsonObject>& pending_commands,
-        std::vector<ResultEvent>& pending_results);                                        ///< 多图求值（需已持有锁）
+        std::vector<ResultEvent>& pending_results); ///< 多图求值（需已持有锁）
     /// @brief 扫描目录获取可用规则文件
     void scan_directory();
     /// @brief 取文件的完整路径
@@ -792,7 +792,7 @@ private slots:
 };
 
 // 模板成员实现：模板必须在接口单元里可见
-export template<typename... Args>
+template<typename... Args>
 inline QJsonObject RuleManager::evaluate_command(const std::string& rule_name, Args... args) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = rules_.find(rule_name);
