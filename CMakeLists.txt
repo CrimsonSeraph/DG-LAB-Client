@@ -1,13 +1,10 @@
-# 要求 CMake 最低版本 3.28（C++20 模块依赖扫描）
+# 要求 CMake 最低版本 3.28
 cmake_minimum_required(VERSION 3.28)
 # project() 的 VERSION 只接受字面量；版本号在下方从配置读取后注入
 project(DG-LAB-Client LANGUAGES CXX)
 
-# ---------------------------------------------------------------------------
-# C++20 模块的编译器门槛（详见 docs/build.md 的「C++20 模块」一节）
+# C++20 模块的编译器门槛（详见 docs/architecture.md 的「C++20 模块」一节）
 # 模块分区、IFC 与 moc -i 的接线都要求：GCC >= 14 / Clang(含 AppleClang) >= 16 / MSVC >= 19.4。
-# 低于门槛时这里的报错比后面一堆看不懂的模块诊断更容易定位。
-# ---------------------------------------------------------------------------
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 	set(_dglab_mod_min 14)
 	set(_dglab_mod_min_desc "GCC 14")
@@ -28,7 +25,7 @@ if(_dglab_mod_min GREATER 0)
 	if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS _dglab_mod_min)
 		message(FATAL_ERROR
 			"C++20 模块需要 ${_dglab_mod_min_desc} 或更高，当前是 ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}。\n"
-			"见 docs/build.md 的「C++20 模块」一节（含各平台工具链版本与安装方式）。"
+			"见 docs/architecture.md 的「C++20 模块」一节（含各平台工具链版本与安装方式）。"
 		)
 	endif()
 	if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
@@ -36,14 +33,14 @@ if(_dglab_mod_min GREATER 0)
 		message(FATAL_ERROR
 			"AppleClang 不支持 CMake 的 C++20 模块扫描（CMake 只认 Clang / GCC / MSVC 三个编译器 ID）。"
 			"macOS 请改用 Homebrew 的 LLVM Clang：brew install llvm 后把 CC / CXX 指到 "
-			"$(brew --prefix llvm)/bin/clang(++)。详见 docs/build.md 的「C++20 模块」一节。"
+			"$(brew --prefix llvm)/bin/clang(++)。详见 docs/architecture.md 的「C++20 模块」一节。"
 		)
 	endif()
 	if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 		# MSVC 的工具集版本要单独看：19.4 门槛对应 _MSC_VER >= 1940，实测 14.52 工具集（cl 19.52）可用
 		if(MSVC_TOOLSET_VERSION AND MSVC_TOOLSET_VERSION LESS 144)
 			message(FATAL_ERROR
-				"C++20 模块需要 MSVC 工具集 14.4x 及以上，当前工具集 ${MSVC_TOOLSET_VERSION}（cl ${CMAKE_CXX_COMPILER_VERSION}）。参考 docs/build.md。"
+				"C++20 模块需要 MSVC 工具集 14.4x 及以上，当前工具集 ${MSVC_TOOLSET_VERSION}（cl ${CMAKE_CXX_COMPILER_VERSION}）。参考 docs/architecture.md。"
 			)
 		endif()
 	endif()
@@ -116,12 +113,12 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
 # 构建开关
-# 单元测试默认不构建（OFF）：普通构建与发布构建都不编 14 个测试目标，测试产物也不进
-# 应用输出目录；需要跑测试时显式传 -DDGLAB_BUILD_TESTS=ON（见 docs/build.md）
+# 单元测试默认不构建（OFF）
+# 需要跑测试时显式传 -DDGLAB_BUILD_TESTS=ON
 option(DGLAB_BUILD_TESTS "构建单元测试" OFF)
 
-# 插件默认不构建（OFF）：插件独立构建、独立发布，app 安装包与压缩包里不含插件；
-# 本地调试插件时显式传 -DDGLAB_BUILD_PLUGINS=ON（见 docs/build.md）
+# 插件默认不构建（OFF）
+# 本地调试插件时显式传 -DDGLAB_BUILD_PLUGINS=ON
 option(DGLAB_BUILD_PLUGINS "构建 plugins/ 下的插件" OFF)
 
 # 第三方库：nlohmann/json 单头文件（MIT）
@@ -175,8 +172,6 @@ target_include_directories(miniz
 
 # 查找 Qt
 # 项目使用的 Qt 模块清单：find_package 与 target_link_libraries 的取值来源。
-# 构建后部署不读这份清单 —— windeployqt 按可执行文件的真实导入部署（见
-# cmake/deploy_qt.cmake），因此这里多列的模块不会导致部署检查误报。
 set(DGLAB_QT_MODULES
 	Core
 	Gui
@@ -211,12 +206,9 @@ set(ENTRY_SOURCES
 
 # 核心基础设施（core）
 
-# 配置系统
-# 配置系统：AppConfig / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs
-# 已整体迁到模块 Dglab.Core（见下方 dglab_modules），不再有独立源码组
-
 # 日志系统
-# 日志：DebugLog / LogExporter 已迁到模块 Dglab.Core（见下方 dglab_modules），这里只留桥接头
+# 日志：DebugLog / LogExporter 已迁到模块 Dglab.Core（见下方 dglab_modules）
+# 仅保留桥接头
 set(CORE_LOG
 	include/core/DglabCoreHeaders.hpp
 	include/core/DebugLog_macros.hpp
@@ -225,19 +217,16 @@ set(CORE_LOG
 	include/core/LogExporter.h
 )
 
-# 工具类：ProcessChecker 已迁到模块 Dglab.Core（见下方 dglab_modules），不再有独立源码组
-
 # 更新系统
-# 更新系统：UpdateManager 已迁到模块 Dglab.Core（见下方 dglab_modules），
-# 这里只留门面头做源码分组；实现单元由 CXX_MODULES 文件集承载，不要再列进普通源列表
-# （否则同一个 .cpp 会被编两次：一次模块单元、一次常规 TU → C7684/C7621）
+# 更新系统：UpdateManager 已迁到模块 Dglab.Core（见下方 dglab_modules）
+# 只留门面头做源码分组；实现单元由 CXX_MODULES 文件集承载，不要再列进普通源列表
 set(CORE_UPDATE
 	include/core/UpdateManager.h
 )
 
 # 规则引擎（rule）
-# 规则层：Rule / RuleGraph / RuleManager 已迁到模块 Dglab.Rule（见 CXX_MODULES 文件集）。
-# 这里只留门面头 RuleGraph.h（未迁移的 include/ui/RuleGraphBridge.h 仍在用）与 GMF 头集合。
+# 规则层：Rule / RuleGraph / RuleManager 已迁到模块 Dglab.Rule
+# 只留门面头 RuleGraph.h（include/ui/RuleGraphBridge.h 仍在用）与 GMF 头集合
 set(RULE
 	# 源文件（常规 TU：QJSEngine 求值不能进模块单元，见 include/rule/RuleExpression.hpp）
 	src/rule/RuleExpression.cpp
@@ -248,9 +237,9 @@ set(RULE
 )
 
 # 数值模块（module）
-# 模块层：Module / PluginMeta / DataListener / ModuleManager 已迁到模块 Dglab.Module（见 CXX_MODULES 文件集）。
+# 模块层：Module / PluginMeta / DataListener / ModuleManager 已迁到模块 Dglab.Module
 # ModuleValue 是**永久桥接**：普通头 + 常规 TU，且 src/module/ModuleValue.cpp 要被编进每个插件
-# （cmake/Plugins.cmake 显式引用它），因此不进 FILE_SET、也不迁进模块。
+# cmake/Plugins.cmake 显式引用
 set(MODULE
 	# 源文件（仅永久桥接）
 	src/module/ModuleValue.cpp
@@ -260,12 +249,11 @@ set(MODULE
 )
 
 # 事件（event）：插件事件声明与用户映射
-# 事件层：6 个分区已迁到模块 Dglab.Event（见下方 dglab_modules 的 CXX_MODULES 文件集），
-# 这里只留「仍由常规 TU 编译」的源与还没搬进模块的头：
+# 事件层：6 个分区已迁到模块 Dglab.Event
+# 仅保留「仍由常规 TU 编译」的源与未搬进模块的头：
 #   EventDefinition.cpp —— 根分区的类型定义仍留在头里（全局模块），函数实现由常规 TU 编译
 #   EventRuleBridge.cpp —— 规则层取数桥，隔离含 import 的门面头，避免污染模块单元的 GMF
-# 事件层：源与实现单元都已在模块里（Dglab.Event / Dglab.EventModel），这里只留头集合与门面头。
-# EventRuleBridge 已在阶段 6 删除（EventRuntime 直接 import Dglab.Rule）。
+# 事件层：源与实现单元都已在模块里（Dglab.Event / Dglab.EventModel），这里只留头集合与门面头
 set(EVENT
 	# 头文件
 	include/event/DglabEventHeaders.hpp
@@ -275,8 +263,8 @@ set(EVENT
 
 # 蓝牙（ble）：扫描入口（CoyoteBleController）、郊狼 V3 / 负鼠 V1 输出驱动、
 # 爪印 V1.1 与灵猫 V1 输入侧直连，以及按 MAC 登记输出驱动的链路管理器（BleDeviceManager）
-# 蓝牙层：8 个分区已迁到模块 Dglab.Ble（见 CXX_MODULES 文件集）。
-# 这里只留 GMF 头集合与门面头 IOutputDevice.h（tests/StubOutputDevice.h 仍在用）。
+# 蓝牙层：8 个分区已迁到模块 Dglab.Ble
+# 只留 GMF 头集合与门面头 IOutputDevice.h（tests/StubOutputDevice.h 仍在用）
 set(BLE
 	# 头文件
 	include/ble/DglabBleHeaders.hpp
@@ -284,22 +272,22 @@ set(BLE
 )
 
 # 设备数值桥（device）：输入类设备的通知 → 数值模块（爪印 → paw，灵猫 → civet）
-# 设备数值桥已迁到模块 Dglab.Device（见 CXX_MODULES 文件集），这里只留 GMF 头集合。
+# 设备数值桥已迁到模块 Dglab.Device，只留 GMF 头集合。
 set(DEVICE
 	# 头文件
 	include/device/DglabDeviceHeaders.hpp
 )
 
 # 网络（net）：应用内中转服务
-# 中转服务与网卡选择器已迁到模块 Dglab.Net（见 CXX_MODULES 文件集），这里只留 GMF 头集合。
+# 中转服务与网卡选择器已迁到模块 Dglab.Net，只留 GMF 头集合
 set(NET
 	# 头文件
 	include/net/DglabNetHeaders.hpp
 )
 
 # 波形（wave）
-# 波形层：5 个分区已迁到模块 Dglab.Wave（见 CXX_MODULES 文件集）。
-# 这里只留 GMF 头集合与两个门面头（include/ui/WaveBridge.h 等未迁移代码仍在用）。
+# 波形层：5 个分区已迁到模块 Dglab.Wave
+# 只留 GMF 头集合与两个门面头（include/ui/WaveBridge.h 等未迁移代码仍在用）
 set(WAVE
 	# 头文件
 	include/wave/DglabWaveHeaders.hpp
@@ -431,8 +419,7 @@ if(QT_VERSION_MAJOR EQUAL 6)
 	qt_policy(SET QTP0001 NEW)
 	qt_policy(SET QTP0004 NEW)
 
-	# style/ 下全部是 QML 单例（设计令牌）：QT_QML_SINGLETON_TYPE 是逐文件属性，
-	# 一次 set_source_files_properties 写多组同名属性只有最后一组生效，故一个文件一条
+	# style/ 下全部是 QML 单例（设计令牌）：QT_QML_SINGLETON_TYPE 是逐文件属性
 	set_source_files_properties(src/ui/qml/style/Metrics.qml
 		PROPERTIES QT_QML_SINGLETON_TYPE TRUE
 	)
@@ -521,7 +508,7 @@ endif()
 
 # 构建后部署 Qt 运行时（Windows）
 # 直接运行构建输出目录中的可执行文件需要 Qt DLL / 平台插件 / QML 模块；
-# 这里在构建后调用 windeployqt 部署到可执行文件目录（已部署则跳过）
+# 在构建后调用 windeployqt 部署到可执行文件目录（已部署则跳过）
 if(WIN32)
 	get_target_property(_qt_qmake_location
 		Qt${QT_VERSION_MAJOR}::qmake
@@ -768,19 +755,12 @@ target_include_directories(${PROJECT_NAME}
 		${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 		${CMAKE_CURRENT_SOURCE_DIR}/include/wave
 		${CMAKE_CURRENT_SOURCE_DIR}/include/ble
-		# include/net 与 include/device 已删除：阶段 11 审计确认没有任何源/头以裸文件名依赖它们，
-		# 头集合一律写成 "net/DglabNetHeaders.hpp" / "device/DglabDeviceHeaders.hpp" 的路径限定形式
 		${CMAKE_CURRENT_SOURCE_DIR}/include/ui
 		# 第三方库（QR 码生成）
 		${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
 )
 
-# C++20 模块库：全部模块的单元（清单见 docs/module-graph.json）
-# 接口单元在 modules/<层>/，同名实现单元仍在 src/<层>/
-# FILE_SET CXX_MODULES 只放接口单元（.cppm）：CMake 要求这个文件集里的每个文件都提供接口单元，
-# 实现单元放进去会被直接判错。实现单元写成主模块实现单元 module Dglab.<层>;，作为普通源文件编译，
-# 列在下方 target_sources(dglab_modules PRIVATE ...) 里。改回分区实现单元 module Dglab.<层>:<分区>;
-# 会让 Ninja 生成器报 circular dependency / multiple rules generate <分区>.ifc（详见 docs/build.md）。
+# C++20 模块库：全部模块的单元
 add_library(dglab_modules STATIC)
 target_sources(dglab_modules
 	PUBLIC
@@ -835,8 +815,8 @@ target_sources(dglab_modules
 	modules/net/DglabRelayServer.cppm
 	modules/net/IpSelector.cppm
 )
-# >>> dglab 模块实现单元（迁移脚本生成，勿手改） >>>
-# 实现单元一律是主模块实现单元（module Dglab.<层>;）：作为普通源文件编译，不进 FILE_SET。
+
+# dglab 模块实现单元
 target_sources(dglab_modules
 	PRIVATE
 		src/core/AppConfig.cpp
@@ -875,12 +855,7 @@ target_sources(dglab_modules
 		src/net/DglabRelayServer.cpp
 		src/net/IpSelector.cpp
 )
-# <<< dglab 模块实现单元 <<<
-# 分区接口在 GMF 里 include Qt 头与 nlohmann，导出签名也暴露它们：链接本目标即拿到同名头
-# Qt::Network 是 PUBLIC：UpdateManager 的声明里有 QNetworkAccessManager / QNetworkReply，
-# 门面头（= GMF 头集合）也包含它们，所有消费方都要有 Network 的包含路径；
-# Qt::Concurrent 只在实现单元用（<QtConcurrent>），保持 PRIVATE。
-# Qt::WebSockets 是 PUBLIC：DglabRelayServer 的声明里有 QWebSocket* / QWebSocketServer* 成员与参数
+# dglab 模块实现单元
 target_link_libraries(dglab_modules
 	PUBLIC
 		Qt::Core
@@ -889,27 +864,19 @@ target_link_libraries(dglab_modules
 		Qt::WebSockets
 		nlohmann_json
 )
-# Qt::Qml 只在实现单元用：Rule.cpp 的 GMF 用 <QJSEngine> 求值规则表达式
-# Qt::Gui 同理：CoyoteBleController.cpp 的 GMF 用 <QGuiApplication>（取应用名做配对广播名）
+
 target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml Qt::Gui)
 target_include_directories(dglab_modules
 	PUBLIC
-		# 模块单元的 GMF 用 #include "core/..." 引用共享头集合与宏头
 		${CMAKE_CURRENT_SOURCE_DIR}/include
-		# AppVersion.h：AppConfig / DefaultConfigs 的 GMF 要用（构建期由 config/main.json 生成）
 		${DGLAB_GENERATED_DIR}
-		# 过渡用（模块层尚未迁移，它们的头用裸文件名互相包含）：
-		# include/module —— ModuleValue.h（永久桥接）
-		# include/plugin —— PluginHost.h 内部的裸 IPlugin.h
-		# third_party/miniz —— ModuleManager.cpp 与 WaveImportExport.cpp 的 GMF 用到 miniz.h
 		${CMAKE_CURRENT_SOURCE_DIR}/include/module
 		${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 		${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
-		# moc 生成的 .inc 落在构建目录：接口单元与实现单元都要能找到（见下方 dglab_add_module_moc）
 		${CMAKE_CURRENT_BINARY_DIR}
 )
 # 首个 Q_OBJECT 分区：元对象由 moc -i 生成为构建目录里的 moc_UpdateManager.inc，
-# 再由 src/core/UpdateManager.cpp 末尾 #include（moc 不认识模块，这是唯一可行的接线）
+# 再由 src/core/UpdateManager.cpp 末尾 #include
 dglab_add_module_moc(
 	dglab_modules
 	modules/core/UpdateManager.cppm
@@ -981,11 +948,9 @@ dglab_add_module_moc(
 	moc_IpSelector.inc
 )
 
-# GMF 头集合约定检查（scripts/check_module_gmf.py）：构建 dglab_modules 前先跑，
-# 违规会以非 0 退出并打印「哪个单元缺哪个头集合 / 哪个门面头混进了 GMF」。
-# 规则说明见 docs/build.md 的「GMF 头集合规则」。
+# GMF 头集合约定检查（scripts/check_module_gmf.py）
+# 规则说明见 docs/architecture.md 的「C++20 模块」一节（GMF 头集合规则）。
 # 环检查的严格度：默认 ON（环已清零，回归即构建失败）。改用 OFF 只用于临时排查。
-# 环的成因、清零判据与台账见 docs/architecture.md 的分类台账（阶段 12 条目）。
 option(DGLAB_STRICT_MODULE_CYCLES
 	"模块依赖图出现环时让 dglab_check_module_gmf 失败"
 	ON
@@ -1006,12 +971,7 @@ add_dependencies(dglab_modules dglab_check_module_gmf)
 
 # 宿主与各测试目标 import Dglab.Core，必须链接这份模块库
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_modules)
-# 宿主的 Ui 桥接头（include/ui/*.h）不迁入模块，但每个都含 import：它们若交给 AUTOMOC，
-# 汇总出来的 _autogen/mocs_compilation.cpp 会间接引入 import，而 CMake 不扫描 AUTOGEN 产物，
-# Ninja 下这条 TU 拿不到模块搜索路径（cl: error C2230）。这里与模块分区用同一套配方：
-# moc -i 生成为构建目录里的 moc_<Name>.inc，由 src/ui/<Name>.cpp 末尾 #include 取 metaobject，
-# 桥接头本身 SKIP_AUTOMOC。列表必须覆盖 include/ui 下每一个 Q_OBJECT 类
-# （ModuleBannerImageProvider / QrImageProvider 是 QQuickImageProvider，没有 Q_OBJECT，不需要进）。
+
 set(_dglab_ui_moc_names
 	AppBridge
 	DeviceController
@@ -1036,8 +996,7 @@ foreach(_dglab_ui_moc_name IN LISTS _dglab_ui_moc_names)
 	)
 endforeach()
 
-# 断言: include/ui 下每个写了 Q_OBJECT 的头都必须登记在上面，否则 AUTOMOC 会把它塞回 mocs_compilation.cpp，
-# 而该汇总单元不被模块扫描，GCC/AppleClang 下会报 module not found
+# 断言
 file(GLOB _dglab_ui_headers ${CMAKE_CURRENT_SOURCE_DIR}/include/ui/*.h)
 foreach(_dglab_ui_header IN LISTS _dglab_ui_headers)
 	file(READ ${_dglab_ui_header} _dglab_ui_text)
@@ -1052,7 +1011,6 @@ foreach(_dglab_ui_header IN LISTS _dglab_ui_headers)
 endforeach()
 
 # 插件 SDK：宿主与插件共用的 C ABI 动态库
-# 只导出 extern "C" 函数，不导出 C++ 类、不跨模块传 STL 容器，也不链接宿主内部实现
 add_library(dglab_plugin_sdk SHARED
 	src/plugin/PathFinder.cpp
 	src/plugin/PythonRunner.cpp
@@ -1061,13 +1019,12 @@ target_compile_definitions(dglab_plugin_sdk PRIVATE DGLAB_SDK_BUILD)
 target_include_directories(dglab_plugin_sdk
 	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 )
-# 只依赖 Qt::Core（PythonRunner 的 QProcess），不碰 GUI 与服务端模块
+
 target_link_libraries(dglab_plugin_sdk PRIVATE Qt::Core)
 if(WIN32)
-	# 注册表查询来自 advapi32
 	target_link_libraries(dglab_plugin_sdk PRIVATE advapi32)
 endif()
-# 默认可见性隐藏：只有带 DGLAB_SDK_EXPORT 的符号对外可见
+# 默认可见性隐藏
 set_target_properties(dglab_plugin_sdk
 	PROPERTIES
 		CXX_VISIBILITY_PRESET hidden
@@ -1091,10 +1048,8 @@ elseif(UNIX)
 endif()
 
 # 插件
-# 每个插件自带 plugins/<插件>/CMakeLists.txt，由这里统一扫描后加入；关闭时完全不进
-# plugins/ 子目录，插件的 install 规则也就不存在，安装包里自然没有 plugins/
+# 每个插件自带 plugins/<插件>/CMakeLists.txt，由这里统一扫描后加入
 if(DGLAB_BUILD_PLUGINS)
-	# CONFIGURE_DEPENDS：新增或删除插件目录后重新配置会自动跟进，不必改本文件
 	file(GLOB _dglab_plugin_cmake_files
 		CONFIGURE_DEPENDS
 		"${CMAKE_CURRENT_SOURCE_DIR}/plugins/*/CMakeLists.txt"
@@ -1112,7 +1067,7 @@ endif()
 
 # 单元测试
 # 纯函数测试只链接 Qt::Core，不含 ModuleManager / AppConfig / WaveLibrary
-# 由 option(DGLAB_BUILD_TESTS) 控制，默认 OFF：普通构建与发布构建都不编译测试目标
+# 由 option(DGLAB_BUILD_TESTS) 控制，默认 OFF
 if(DGLAB_BUILD_TESTS)
 	enable_testing()
 	add_executable(event_engine_test
@@ -1131,8 +1086,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME event_engine_test COMMAND event_engine_test)
 
-	# 规则图求值链路与启用级联（多图求值 + 依赖集合级联）：需要规则、模块、事件与配置层
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 规则图求值链路与启用级联
 	add_executable(rule_graph_eval_test
 		tests/rule_graph_eval_test.cpp
 		${RULE}
@@ -1164,8 +1118,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME rule_graph_eval_test COMMAND rule_graph_eval_test)
 
-	# 事件引擎模块移除（插件卸载清理）：需要规则、模块、事件、波形与配置层
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 事件引擎模块移除
 	add_executable(event_engine_module_test
 		tests/event_engine_module_test.cpp
 		${RULE}
@@ -1197,11 +1150,10 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME event_engine_module_test COMMAND event_engine_module_test)
 
-	# 通道强度合并（事件输出与规则命令取较大值、按通道上限钳制、相同值不重复下发）：纯函数，只链接 Qt::Core
+	# 通道强度合并
 	add_executable(event_merge_test
 		tests/event_merge_test.cpp
 	)
-	# EventMath 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_merge_test
 		PRIVATE
 			Qt::Core
@@ -1214,12 +1166,10 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME event_merge_test COMMAND event_merge_test)
 
-	# 事件波形下发状态机（首次启动、连续触发不重启、播完恢复、被新波形替换、缺帧拒绝、通道关闭中止）：
-	# 纯函数，只链接 Qt::Core
+	# 事件波形下发状态机
 	add_executable(event_wave_test
 		tests/event_wave_test.cpp
 	)
-	# EventMath 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_wave_test
 		PRIVATE
 			Qt::Core
@@ -1232,8 +1182,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME event_wave_test COMMAND event_wave_test)
 
-	# 负鼠振动控制器指令构造（B0 布局与越界整通道弃用、郊狼 V3 帧转强度字节、B3 的 0xFF 语义、
-	# B2 的 24 / 20 两种形态）：纯函数，只链接 Qt::Core
+	# 负鼠振动控制器指令构造
 	add_executable(opossum_frames_test
 		tests/opossum_frames_test.cpp
 	)
@@ -1249,8 +1198,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME opossum_frames_test COMMAND opossum_frames_test)
 
-	# 多链路设备登记与默认设备评选（MAC 登记表增删、用户覆盖、同类型先连接者优先、
-	# 断开一台不影响其它）：纯逻辑用例，用实现 IOutputDevice 的合成设备驱动，不连接真实蓝牙
+	# 多链路设备登记与默认设备评选
 	add_executable(device_link_test
 		tests/device_link_test.cpp
 		tests/StubOutputDevice.h
@@ -1266,8 +1214,8 @@ if(DGLAB_BUILD_TESTS)
 			${CMAKE_CURRENT_SOURCE_DIR}/include
 			${CMAKE_CURRENT_SOURCE_DIR}/include/ble
 	)
-	# StubOutputDevice 经门面头 include/ble/IOutputDevice.h（内含 import Dglab.Ble）取声明，
-	# 交给 AUTOMOC 会让汇总单元带进 import（Ninja 下报 C2230）：改为自管 moc，
+
+	# 自管 moc
 	# 元对象覆盖在测试 TU 末尾（见 cmake/Modules.cmake）
 	dglab_add_module_moc(
 		device_link_test
@@ -1276,9 +1224,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME device_link_test COMMAND device_link_test)
 
-	# 爪印无线按钮传感器 V1.1 输入侧（50 指令构造、51/5A/5B/5C/D0/F1 解析与 F1 的 /2 展示、数值钳制、
-	# 内置事件声明进入 EventRuntime）：解析为纯函数，事件声明用例需要模块、事件、波形与配置层
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 爪印无线按钮传感器 V1.1 输入侧
 	add_executable(paw_device_test
 		tests/paw_device_test.cpp
 		include/ble/IOutputDevice.h
@@ -1315,10 +1261,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME paw_device_test COMMAND paw_device_test)
 
-	# 灵猫边缘控制传感器 V1 输入侧（50 指令构造、D0 气压宽容解析、66 指令 13 / 14 两形态、
-	# 气压换算与阈值抑制、数值钳制、内置事件声明进入 EventRuntime）：解析为纯函数，
-	# 事件声明用例需要模块、事件、波形与配置层
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 灵猫边缘控制传感器 V1 输入侧
 	add_executable(civet_device_test
 		tests/civet_device_test.cpp
 		include/ble/IOutputDevice.h
@@ -1355,9 +1298,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME civet_device_test COMMAND civet_device_test)
 
-	# 输入设备多实例（爪印 / 灵猫按 MAC 实例化）：实例模块名生成与同后四位消歧、
-	# 连接注册 / 断开注销（数值模块、内置事件声明与引擎运行期状态三者同步）、旧配置迁移
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 输入设备多实例
 	add_executable(input_link_test
 		tests/input_link_test.cpp
 		include/ble/IOutputDevice.h
@@ -1394,8 +1335,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME input_link_test COMMAND input_link_test)
 
-	# 型号识别（名称命中型号表、名称未命中时按 MAC 记忆补齐型号、首帧反推含 0xD0 歧义）
-	# 只调纯函数，不连接设备；不进 PROJECT_SOURCES / 安装规则，不触碰仓库 config/
+	# 型号识别
 	add_executable(model_recognition_test
 		tests/model_recognition_test.cpp
 		include/ble/IOutputDevice.h
@@ -1432,9 +1372,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME model_recognition_test COMMAND model_recognition_test)
 
-	# 波形库数据层（官方内置波形资源、V2/V3 双版本帧、存储 round-trip、旧格式兼容与非法帧拒绝）
-	# 需要配置层（wave.path / app.wave.protocol）与 DGLABClient.qrc 内的官方波形资源；
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 波形库数据层
 	add_executable(wave_library_test
 		tests/wave_library_test.cpp
 		${WAVE}
@@ -1467,9 +1405,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME wave_library_test COMMAND wave_library_test)
 
-	# 波形导入导出（JSON 单对象 / 数组、.pulse 单文件、名称冲突三选、逐条容错与缺帧标记）
-	# 需要配置层（wave.path / app.wave.protocol）与 DGLABClient.qrc 内的官方波形资源；
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 波形导入导出
 	add_executable(wave_import_export_test
 		tests/wave_import_export_test.cpp
 		${WAVE}
@@ -1502,9 +1438,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME wave_import_export_test COMMAND wave_import_export_test)
 
-	# 波形 zip 批量互操作（多波形导出 zip 后重新导入、非 .pulse 与损坏条目、路径穿越、
-	# 解压大小上限、store 与 deflate 两种压缩方式）：需要配置层、波形库与 DGLABClient.qrc 内的官方波形资源；
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 波形 zip 批量互操作
 	add_executable(wave_zip_test
 		tests/wave_zip_test.cpp
 		${WAVE}
@@ -1537,10 +1471,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME wave_zip_test COMMAND wave_zip_test)
 
-	# 波形标签库（标签规范化、波形上的标签 round-trip、旧库无 tags 字段兼容、导入自动登记、
-	# 内置标签不可删、删除自定义标签从使用中的波形移除、JSON 导出含 tags 且可再导入）
-	# 需要配置层（wave.path）与 DGLABClient.qrc 内的官方波形资源；
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 波形标签库
 	add_executable(wave_tag_test
 		tests/wave_tag_test.cpp
 		${WAVE}
@@ -1573,10 +1504,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME wave_tag_test COMMAND wave_tag_test)
 
-	# 配置热重读（外部改动经 reload 生效、load 保持幂等、保存不丢外部新增键、损坏 JSON 保留旧值、
-	# 文件删除后重建、文件监听去抖与自身写盘抑制、AppConfig::reload_all 走同一条链路）
-	# AppConfig::reload_all 依赖规则系统，故带上规则 / 模块 / 事件 / 波形层；
-	# 只用于测试，不进 PROJECT_SOURCES / 安装规则；全部用例在临时目录内构造，不触碰仓库 config/
+	# 配置热重读
 	add_executable(config_reload_test
 		tests/config_reload_test.cpp
 		${RULE}
@@ -1608,9 +1536,7 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME config_reload_test COMMAND config_reload_test)
 
-	# 测试产物统一落在 ${CMAKE_BINARY_DIR}/tests，不与应用 / 插件共用输出目录：
-	# Visual Studio / Xcode 这类多配置生成器会再追加配置子目录（tests/Release、tests/Debug），
-	# 单配置生成器（Ninja / Makefile）直接用 tests/新增测试目标时请加进下面的列表
+	# 测试产物统一落在 ${CMAKE_BINARY_DIR}/tests，不与应用 / 插件共用输出目录
 	set(DGLAB_TEST_TARGETS
 		event_engine_test
 		rule_graph_eval_test
@@ -1629,9 +1555,6 @@ if(DGLAB_BUILD_TESTS)
 		config_reload_test
 	)
 
-	# Windows 上测试程序不再与 windeployqt 部署过的输出目录同处一地，加载 Qt DLL 只能靠 PATH：
-	# 从 Qt6::Core 的导入位置反推 Qt 的 bin 目录，写进每个测试的 ENVIRONMENT；其余平台靠
-	# 构建树里的 rpath 找 Qt，不需要这一步
 	if(WIN32)
 		get_target_property(_dglab_qt_core_dll Qt6::Core IMPORTED_LOCATION_RELEASE)
 		if(NOT _dglab_qt_core_dll)
@@ -1643,7 +1566,6 @@ if(DGLAB_BUILD_TESTS)
 		endif()
 	endif()
 
-	# 测试名与目标名一一对应（add_test(NAME x COMMAND x)），才能按目标名批量设属性
 	foreach(_dglab_test IN LISTS DGLAB_TEST_TARGETS)
 		set_target_properties(${_dglab_test}
 			PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests"
@@ -1655,18 +1577,10 @@ if(DGLAB_BUILD_TESTS)
 		endif()
 	endforeach()
 else()
-	# 复用同一个构建目录时，上一次开启测试留下的 CTestTestfile.cmake 不会自动清掉：
-	# 它还指向已被移除的测试程序，ctest 会逐个报 Not Run这里显式删除，让默认构建的
-	# ctest 回到「No tests were found」
 	file(REMOVE "${CMAKE_BINARY_DIR}/CTestTestfile.cmake")
 endif()
 
-# 安装规则（供 CPack 使用）
-# Qt 的部署脚本把 Qt 运行时写进 CMAKE_INSTALL_BINDIR，并假定可执行文件也在那里；
-# 因此 Windows 把可执行文件连同它运行所需的数据（config / python / assets 等）
-# 一起装进 bin/部署脚本会在 exe 旁写 qt.conf，其中的 Prefix = .. 指回安装根，
-# plugins / qml / translations 仍留在安装根Linux/macOS 的安装布局由
-# linuxdeployqt / macdeployqt 决定，保持在安装根不动
+# 安装规则
 if(WIN32)
 	set(DGLAB_APP_DIR "${CMAKE_INSTALL_BINDIR}")
 else()
@@ -1680,7 +1594,7 @@ install(
 	LIBRARY DESTINATION ${DGLAB_APP_DIR}
 )
 
-# 插件 SDK 随应用分发：与可执行文件同级；macOS 放进 .app 内才会被 dmg/zip 打包
+# 插件 SDK 随应用分发
 if(APPLE)
 	install(
 		TARGETS dglab_plugin_sdk
@@ -1709,9 +1623,7 @@ endif()
 
 # Qt 部署工具
 if(WIN32)
-	# 生成 CPack 兼容的 Qt 部署脚本QML 应用必须用 qml 变体：普通的
-	# qt_generate_deploy_app_script 不做 QML 导入扫描，QtQuick.Controls 等
-	# Qt 自带的 QML 模块不会被复制到安装目录，安装版加载界面会直接失败
+	# 生成 CPack 兼容的 Qt 部署脚本QML 应用必须用 qml 变体
 	# 该脚本同时负责运行 windeployqt 部署 Qt 库与平台插件
 	qt_generate_deploy_qml_app_script(
 		TARGET

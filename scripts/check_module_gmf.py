@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """校验 C++20 模块单元的 GMF 头集合约定。
 
-规则（与 docs/build.md 的「GMF 头集合规则」一致）：
+规则（与 docs/architecture.md「C++20 模块」一节的 GMF 头集合规则一致）：
   1. 每个模块单元都必须 include 自己模块的 GMF 头集合 include/<层>/Dglab<Layer>Headers.hpp；
   2. 单元里出现 import Dglab.X; 时，它的 GMF 必须同时 include X 的头集合
      （否则类型会在 BMI 与头文件之间被算成两个实体）；
@@ -173,7 +173,7 @@ def main() -> int:
         print("模块 GMF 约定检查失败：")
         for name, why in problems:
             print("  " + name + "：" + why)
-        print("共 " + str(len(problems)) + " 处违规。规则见 docs/build.md 的「GMF 头集合规则」。")
+        print("共 " + str(len(problems)) + " 处违规。规则见 docs/architecture.md「C++20 模块」一节的 GMF 头集合规则。")
         return 1
     print("模块 GMF 约定检查通过：检查了 " + str(units) + " 个模块单元"
           + "（接口单元 " + str(len(iface)) + " 个 + 主模块实现单元 " + str(len(impl)) + " 个）")
