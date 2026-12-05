@@ -1,0 +1,41 @@
+name: probe-clang18
+
+# 一次性诊断工作流：只编译探针，不构建项目。定位完成后删除。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/qt6121-clang18
+
+jobs:
+  probe:
+    name: clang 版本矩阵 / Qt 6.12.1
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 clang 18 与 19/20
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/llvm.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-19 main" | sudo tee /etc/apt/sources.list.d/llvm19.list
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-20 main" | sudo tee /etc/apt/sources.list.d/llvm20.list
+          sudo apt-get update || true
+          sudo apt-get install -y --no-install-recommends clang-19 || echo "::warning::clang-19 安装失败"
+          sudo apt-get install -y --no-install-recommends clang-20 || echo "::warning::clang-20 安装失败"
+          ls -d /usr/lib/llvm-* | xargs -n1 basename | tr '\n' ' '
+
+      - name: 安装 Qt 6.12.1
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.12.1"
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtwebsockets qtconnectivity
+          cache: true
+          cache-key-prefix: probe-qt-linux
+
+      - name: 跑探针
+        run: bash scripts/probe_clang18.sh
