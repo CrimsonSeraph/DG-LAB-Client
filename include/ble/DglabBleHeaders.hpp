@@ -20,6 +20,7 @@
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QtCore/qpermissions.h>
 #include <QtGlobal>
 
 #include <algorithm>

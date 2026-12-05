@@ -59,7 +59,7 @@ namespace {
 
     const char* kSilentFrame = "0A0A0A0A00000000";
 
-    // 蓝牙名前缀 → 型号，GATT 与郊狼 V3 相同的设备靠名字区分，未登记的型号一律不可连接
+    /// @brief 蓝牙名前缀 → 型号，GATT 与郊狼 V3 相同的设备靠名字区分，未登记的型号一律不可连接
     struct ModelEntry {
         const char* prefix; // 蓝牙名前缀
         const char* label;  // 型号显示名
@@ -70,7 +70,8 @@ namespace {
         const char* type;   // 类型标识（默认设备优先级用）
         const char* hint;   // 型号特定的行内提示（空串表示按三态生成）
     };
-    // 前缀按「先长后短」排列：47L120100（爪印 V1.0）必须先命中，否则会落到 47L120
+
+    /// @brief 前缀按「先长后短」排列：47L120100（爪印 V1.0）必须先命中，否则会落到 47L120
     constexpr ModelEntry kModelTable[] = {
         {"47L120100", "爪印 V1.0", false, false, true, false, "pawprint",
             "需先升级固件（V1.0 不可连接，请在 DG-LAB 3.0 APP 更新配件固件）"},
@@ -140,6 +141,15 @@ namespace {
     const char* kConnectedSuffix = " · 已连接"; // 扫描列表里已连接设备的行内标记
 
 } // namespace
+
+void CoyoteBleController::PermissionHandler::operator()(QPermission perm) const {
+    if (perm.status() == Qt::PermissionStatus::Granted) {
+        controller->do_start_scan();
+    }
+    else {
+        controller->set_status(QStringLiteral("蓝牙权限被拒绝"));
+    }
+}
 
 CoyoteBleController::CoyoteBleController(QObject* parent)
     : QObject(parent) {
@@ -387,14 +397,7 @@ void CoyoteBleController::startScan() {
     QBluetoothPermission permission;
     permission.setCommunicationModes(QBluetoothPermission::Access);
 
-    qApp->requestPermission(permission, [this](QPermission perm) {
-        if (perm.status() == Qt::PermissionStatus::Granted) {
-            do_start_scan();
-        }
-        else {
-            set_status(QStringLiteral("蓝牙权限被拒绝"));
-        }
-    });
+    qApp->requestPermission(permission, this, PermissionHandler{.controller = this});
     return;
 #else
     do_start_scan();
