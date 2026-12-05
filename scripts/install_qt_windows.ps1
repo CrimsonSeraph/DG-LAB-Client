@@ -75,10 +75,25 @@ foreach ($pkg in $packages) {
     foreach ($archive in ($pkg.DownloadableArchives -split ',')) {
         $name = $archive.Trim()
         if (-not $name) { continue }
-        $file = Join-Path $env:RUNNER_TEMP $name
-        Write-Host "下载 $name"
-        curl.exe -fsSL --retry 3 -o "$file" "$baseUrl/$($pkg.Name)/$name"
-        if ($LASTEXITCODE -ne 0) { throw "下载 $name 失败" }
+        # 仓库里的归档文件名带包版本前缀（<Version><归档名>）
+        $url = "$baseUrl/$($pkg.Name)/$($pkg.Version)$name"
+        $file = Join-Path $env:RUNNER_TEMP "$($pkg.Version)$name"
+        Write-Host "下载 $($pkg.Version)$name"
+        curl.exe -fsSL --retry 3 -o "$file" "$url"
+        if ($LASTEXITCODE -ne 0) { throw "下载失败：$url" }
+
+        # 归档旁的 .sha1 只含 40 位摘要；缺失时只告警，不拦
+        $expected = (& curl.exe -fsSL --retry 2 "$url.sha1" 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $expected) {
+            $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA1).Hash.ToLower()
+            if ($actual -ne $expected.Trim().ToLower()) {
+                Remove-Item -LiteralPath $file -Force
+                throw "校验和不符：$name（期望 $($expected.Trim())，实际 $actual）"
+            }
+            Write-Host "  校验通过"
+        } else {
+            Write-Host "::warning title=缺少校验和::$name 没有 sha1 旁文件，跳过校验"
+        }
         New-Item -ItemType Directory -Force -Path $installDir | Out-Null
         Write-Host "解包 $name"
         & $sevenZip x -y "-o$installDir" "$file" | Out-Null
