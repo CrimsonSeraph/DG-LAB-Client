@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # DG-LAB-Client · Linux 桌面构建（x64）
 # 触发方式：
 #   * workflow_dispatch —— 手动触发

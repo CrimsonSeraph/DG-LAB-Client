@@ -22,7 +22,7 @@
 - **插件独立构建与发布**: 每个插件自带 `CMakeLists.txt`，由 `DGLAB_BUILD_PLUGINS`（默认 OFF）扫描加入；应用安装包不含插件
 - **模块接口单元目录变更**: 模块接口单元统一放在 `modules/<层>/`，插件源码目录由 `module/` 改为 `plugins/`
 - **注释及文档变更**: 注释与文档改为描述式表述，大幅简化内容
-- **Qt 版本升级**: 构建与发布改用 Qt 6.12.1（CI 工作流、文档与许可证声明同步更新），蓝牙权限请求删除为绕开约束误判引入的 `PermissionHandler` 结构体，回到 `qApp->requestPermission(...)` 的 lambda 形式
+- **Qt 版本升级**: 构建与发布改用 Qt 6.12.1（CI 工作流、文档与许可证声明同步更新）
 - **Linux 编译器要求**: 构建改用 LLVM Clang 20，C++20 模块的编译器门槛同步提到 Clang 20
 
 ### Fixed

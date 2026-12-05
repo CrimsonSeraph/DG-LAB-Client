@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # 将 Qt 运行时（DLL/插件/QML 模块）部署到可执行文件所在目录。
 # 由根 CMakeLists 的 POST_BUILD 以 `cmake -P` 调用。
 #

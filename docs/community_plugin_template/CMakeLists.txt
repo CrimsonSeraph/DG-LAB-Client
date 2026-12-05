@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # 插件构建单元示例：复制本目录到 plugins/<你的插件名>/ 后改目标名与源码列表
 # 根 CMakeLists.txt 在 -DDGLAB_BUILD_PLUGINS=ON 时扫描 plugins/*/CMakeLists.txt，无需改动根文件
 dgl_add_plugin(

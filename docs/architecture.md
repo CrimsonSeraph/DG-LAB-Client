@@ -83,7 +83,7 @@ DG-LAB-Client/
 
 ## 界面层与配置层
 
-- **QML 界面层**：`Dglab` QML 模块含主窗口、页面、组件与对话框；样式令牌集中在 `style/` 单例（间距 / 字号 / 断点 / 组件度量）与 C++ 的 `Theme` 单例（颜色，17 套预设与自定义主 / 副色）。QML 不写信号处理器，交互由 C++ 的 `UiConnector` 按 `objectName` 集中连接，画布类手势是登记在案的例外。控件契约见 [src/ui/README.md](../src/ui/README.md)。
+- **QML 界面层**：`Dglab` QML 模块含主窗口、页面、组件与对话框；样式令牌集中在 `style/` 单例（间距 / 字号 / 断点 / 组件度量）与 C++ 的 `Theme` 单例（颜色，预设主题与自定义主 / 副色）。QML 不写信号处理器，交互由 C++ 的 `UiConnector` 按 `objectName` 集中连接，画布类手势是登记在案的例外。控件契约见 [src/ui/README.md](../src/ui/README.md)。
 - **配置系统**：`MultiConfigManager` 管理多个 JSON 配置文件（main / user / system），支持优先级覆盖、文件监听式热重载与变更监听；配置项经 `ConfigValue<T>` 或 `ConfigObject<T>` 包装，提供类型安全访问与缓存。
 
 ## 数据流
@@ -140,7 +140,7 @@ DG-LAB-Client/
 
 ## 关键架构决策
 
-- **主题与令牌**：17 套预设，默认 `classic`（DefaultConfigs、出厂 `config/user.json` 与 ThemeManager 回退值三处一致）。颜色只走 `Theme` 令牌，QML 不出现颜色字面量；令牌清单见 [theme.md](theme.md)。
+- **主题与令牌**：默认 `classic`（DefaultConfigs、出厂 `config/user.json` 与 ThemeManager 回退值三处一致）。颜色只走 `Theme` 令牌，QML 不出现颜色字面量；令牌清单见 [theme.md](theme.md)。
 - **插件侧车元数据**：展示元数据在 `<exe>/plugins/<dll 主干名>/plugin.json`（源码侧 `plugins/<name>/meta/`，经 `dgl_add_plugin(META_DIR ...)` 部署）。展示名与模块标识分离，`IPlugin::name()` 是模块标识，规则引用依赖它。
 - **事件模型**：声明在侧车 `events`，触发由宿主按「已注册数值 + compare」判定，映射存 `user.json`；事件只产出数值，走向与强度由规则决定；事件不落 `enabled`，只由级联决定；`dataType` 取 strength / percent / wave；无子选项事件用隐式子选项 id `default`。见 [reference.md](reference.md#事件声明与映射)。
 - **通道上限**：`app.channels.<A|B>.{limit,safety}` 是通道级全局配置，首次读取从旧 per-plugin 值迁移一次；界面显示与下发都取 `min(limit, safety)`。
@@ -148,7 +148,7 @@ DG-LAB-Client/
 - **设备分发**：应用只做收集、处理与分发，向所有已连接设备同时下发，插件配置不选设备。蓝牙输出按「扫描入口 + 链路管理」两段组织：`CoyoteBleController` 只做发现与型号识别（按 MAC 去重），`BleDeviceManager` 按型号为每台设备创建驱动实例（郊狼 `CoyoteBleDevice` / 负鼠 `OpossumBleController`）并以 MAC 为键登记；任意数量可同时在线，断开只销毁该 MAC 的实例。每台设备的连接状态、电量、强度回执与波形进度都是实例自己的状态，界面读默认设备的一份只读快照。
 - **连接状态口径**：蓝牙链路数加 App WebSocket 在线客户端数（`DglabRelayServer::client_count()` → `DeviceController::appClientCount`），任一连接即「已连接设备 ×N」。多台蓝牙设备同时在线时界面仍按 1 计，按台计数在设备管理页（`ble.connectedLinks` 给全部已连接设备）。
 - **图标**：Font Awesome Free 7.3.1 两个字重入库加 `AppIcon` 组件；FA7 两字重共用族名，solid 图标要显式指定 `font.weight`（solid = Black）。
-- **波形库**：官方 16 个波形是只读资源（`assets/waves/official_waves.json`），`Wave` 同时持有 `raw` 与两种协议的帧（`frames_v2` / `frames_v3`），`app.wave.protocol` 决定发送用哪套，缺帧拒发。见 [reference.md](reference.md#波形数据)。
+- **波形库**：官方波形是只读资源（`assets/waves/official_waves.json`），`Wave` 同时持有 `raw` 与两种协议的帧（`frames_v2` / `frames_v3`），`app.wave.protocol` 决定发送用哪套，缺帧拒发。见 [reference.md](reference.md#波形数据)。
 - **波形导入导出**：JSON / `.pulse` / `.zip`（vendor miniz，读取支持 store 与 deflate，含路径穿越与大小上限拦截）。
 - **波形标签**：标签库分两层，内置为代码常量，自定义存 `config/waves/tags.json`；官方波形的标签是用户侧叠加数据（`official_wave_tags` 段）。
 - **输出设备接口**：`IOutputDevice` 抽象加 `47L1` 型号识别（未支持型号拒绝连接）与每通道输出目标 `app.output.<A|B>.target`；事件波形（`dataType=wave`）按设备实际写入帧数推进。设备实例由链路管理器动态注入 `DeviceController::attach_output()`，销毁时经 `detach_output()` 移出（另有 `QObject::destroyed` 兜底）。
@@ -158,7 +158,7 @@ DG-LAB-Client/
 
 - **编译器**：支持 C++20 模块（GCC 14+、Clang 20+、MSVC 19.4+）。门槛由模块扫描与模块单元编译决定。
 - **CMake**：3.28 及以上（`CMAKE_CXX_SCAN_FOR_MODULES` 依赖扫描自 3.28 起覆盖各生成器）。
-- **Qt 6**：Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets（系统托盘菜单）、Concurrent。
+- **Qt 6**：**推荐使用 Qt 6.12.1**，Windows 平台仍然可以使用 Qt 6.9.3，但 **Linux 无法使用**，需切换至更高版本。Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets（系统托盘菜单）、Concurrent。
 - **Python**（可选）：只用于打包第三方 Python 包（`PYTHON_PACKAGES_DIR`）。插件自带的 Python 脚本由宿主配置 `python.path` 指定的解释器执行，构建时不需要 Python。
 
 | 平台 | 编译器 | 说明 |
@@ -168,7 +168,6 @@ DG-LAB-Client/
 | macOS | Homebrew LLVM Clang | AppleClang 不支持：CMake 的模块扫描只认 Clang / GCC / MSVC 三个编译器 ID，`find_package(Qt6)` 时即报「compiler does not provide a way to discover the import graph dependencies」，CMakeLists 对此显式报错 |
 
 macOS 构建单一架构（arm64）：clang 的 `-fmodule-output` 不能与多个 `-arch` 同用，通用二进制无法构建。
-
 
 CI 的 Linux 任务装 `clang-20` 并设 `CC/CXX`，macOS 任务 `brew install llvm` 后把 `CC/CXX` 指向 `$(brew --prefix llvm)/bin/clang(++)`。CI 的 Windows 任务用 VS 生成器，Linux / macOS 任务用 Ninja。
 
@@ -192,15 +191,7 @@ CI 的 Linux 任务装 `clang-20` 并设 `CC/CXX`，macOS 任务 `brew install l
 - **Qt / 第三方 / 系统头写在 `module;` global module fragment 里 `#include`**。
 - **GMF 里不出现 import**，门面头不进 GMF。
 
-**Q_OBJECT 分区**：moc 不认模块，元对象代码由构建期 `Qt6::moc -i <Name>.cppm` 生成 `.inc`，并入同名分区的实现单元（实测 Qt 6.12.1 + MSVC 19.52）：
-
-1. 接口单元 `modules/<layer>/<Name>.cppm`：`module;` → GMF（只 include 本模块的 `include/<layer>/Dglab<Layer>Headers.hpp`）→ `export module Dglab.<Layer>:<Name>;` → `export class <Name> : public QObject { … };`（信号 / 槽 / `Q_PROPERTY` 原样保留）。`.cppm` 里不写 `Q_DECLARE_METATYPE`，也不进 `<QJSEngine>`。
-2. 实现单元 `src/<layer>/<Name>.cpp`：`module;` → GMF（本模块头集合、`core/DglabCoreHeaders.hpp`、用到 `LOG_MODULE` 时加 `core/DebugLog_macros.hpp`、moc 需要的四个 Qt 头与 `<memory>`）→ `module Dglab.<Layer>:<Name>;` → `import :<Name>;` → 成员定义 → 文件末尾 `#include "moc_<Name>.inc"`。
-3. CMake：两个文件都写进 `dglab_modules` 的 `FILE_SET CXX_MODULES`，再调 `dglab_add_module_moc(dglab_modules modules/<layer>/<Name>.cppm moc_<Name>.inc)`——函数内部跑 `Qt6::moc -i`、建依赖目标、把构建目录推进包含路径、对接口单元设 `SKIP_AUTOMOC`。
-4. GMF 头集合：`include/<layer>/Dglab<Layer>Headers.hpp` 是该模块的唯一来源。签名里出现的 Qt 类型要加进这份，并把对应 Qt 模块提到 `dglab_modules` 的 PUBLIC 链接（类型出现在声明里）或 PRIVATE（只在实现单元用）。
-5. 门面头：原 `include/<layer>/<Name>.h` 仍被未迁移的头 / 源包含时降级为门面头（`#include` 集合 → `import Dglab.<Layer>;`）；只被 `.cpp` 包含时删除并改成 import。未迁移头里不保留同名前置声明。
-
-已落地的样板：`UpdateManager`、`EventRuntime`、`ModuleManager`、`DataListener`、`RuleManager`、`WaveLibrary` 与 Ble 层 6 个。
+**Q_OBJECT 分区**：moc 不认模块，元对象代码由构建期 `Qt6::moc -i <Name>.cppm` 生成 `.inc`，并入同名分区的实现单元。
 
 依赖环检查：`python scripts/check_module_cycles.py`（已接进 `dglab_check_module_gmf` 与三平台 CI，非 0 退出即违规）。CMake 的模块依赖图按提供者单元建边，`import Dglab.X;` 指向 X 的全部单元，两个模块的单元互相 import 即成环；出现该报错时合并强耦合分区，或把具体类型从接口签名挪走（参数改 `QObject*`，实现单元再 `qobject_cast` 还原）。
 
@@ -261,14 +252,13 @@ GitHub Actions 在推送到 `main` 或创建 `v` 开头的标签时，于 Ubuntu
 
 ## 验收清单
 
-交付前核对：
+提交前核对：
 
 1. `cmake --build build --config Release` 0 error；带 `-DDGLAB_BUILD_TESTS=ON` 配置时 `ctest -C Release --test-dir build` 16/16 全绿。
 2. 以 `QT_FORCE_STDERR_LOGGING=1 QT_ASSUME_STDERR_HAS_CONSOLE=1` 启动，`err.txt` 与 `out.txt` 均 0 字节。
-3. DPI 感知截图与参考截图对照；界面无颜色字面量（只用 `Theme` 令牌）。
-4. 文档同步项已更新（接口、字段、objectName、节点表）。
-5. 数据落盘位置正确（`user.json` 的 `app.channels.*`、`app.plugins.<模块>.events.*`、`config/rules/*.json`）。
-6. `python scripts/check_module_gmf.py` 与 `python scripts/check_module_cycles.py` 返回 0。
+3. 文档同步项已更新（接口、字段、objectName、节点表）。
+4. 数据落盘位置正确（`user.json` 的 `app.channels.*`、`app.plugins.<模块>.events.*`、`config/rules/*.json`）。
+5. `python scripts/check_module_gmf.py` 与 `python scripts/check_module_cycles.py` 返回 0。
 
 ## 开发约束
 
@@ -279,9 +269,3 @@ GitHub Actions 在推送到 `main` 或创建 `v` 开头的标签时，于 Ubuntu
 - 布局内子项用 `Layout.*` 附加属性，位置器内子项必须用 `width: parent.width`；换容器时逐个核对。
 - 导航是 C++ 驱动的：`AppBridge::Page` 加 `UiConnector::nav_bindings()` 的 objectName 映射；QML 导航按钮不写 onClicked，页内按钮可以写。
 - 侧车 `banner` 有两种写法，判定只在 `ModuleBridge::bannerSource()` 里做一次（QML 不拼路径、不判 scheme）：绝对 http(s) URL 原样返回，由 `Image` 直接联网加载，不拼插件目录也不进提供器的 id 校验；纯文件名拼成 `image://modulebanner/<插件文件名>/<banner>`，由 `ModuleBannerImageProvider` 按 `<插件扫描目录>/<dll 主干名>/<banner>` 解析。空串、带路径分隔符的文件名、非 http(s) 的 URL 与读不到的文件都按无图处理，卡片与详情页保持空态。
-
-**构建与环境**
-
-- 启用 CS2 插件会往本机 Steam 的 CS2 cfg 目录写 `gamestate_integration_dglab.cfg`。
-- 两个子代理同时构建同一 `build` 会互相抢 exe（LNK1104）；同一产物只允许一个构建在跑。
-- 截图脚本坐标用屏幕绝对坐标（`SetCursorPos` 不收窗口相对偏移），且必须 DPI 感知。

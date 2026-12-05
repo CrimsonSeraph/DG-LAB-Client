@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # DG-LAB-Client · 插件发布工作流
 # 触发方式：只有 workflow_dispatch —— 手动指定插件与版本
 #   主仓库不再打 <插件>-v<版本> 这类标签：标签只存在于主仓库，插件仓库里没有，
@@ -40,8 +43,7 @@ env:
   QT_VERSION: "6.12.1"
   PYTHON_VERSION: "3.10"
   PLUGIN_REPO: CrimsonSeraph/DG-LAB-Client-Plugin
-  # 封面对外基地址：registry Worker 的自定义域名。registry.json 的 banner 全部指向这里，
-  # 客户端因此不再访问 GitHub raw
+  # 封面对外基地址：registry Worker 的自定义域名。
   BANNER_BASE_URL: https://dglab-registry.crimsonseraph.top
 
 jobs:

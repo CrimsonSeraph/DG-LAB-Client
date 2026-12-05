@@ -45,29 +45,29 @@
 | `dangerOnAlt` / `warningOnAlt` / `successOnAlt` | color | 语义色在 `surfaceAlt` 上的校正版本（≥4.5:1） |
 | `presets` | list | 预设主题数组：`{ mode, name, primary, secondary, dark }` |
 
-## 内置预设（17 套）
+## 内置预设
 
 每个预设只定义 `primary` / `secondary` 与明暗，其余令牌由 `recompute()` 派生。
 
-| 中文名 | mode | primary | secondary | 明暗 |
-| --- | --- | --- | --- | --- |
-| 浅色模式 | `light` | `#E8F0FE` | `#D4E6F1` | 浅色 |
-| 深色模式 | `night` | `#2C3E50` | `#1A252F` | 深色 |
-| 炭黑甜粉 | `charcoal_pink` | `#1A1A1D` | `#E6397C` | 深色 |
-| 深海奶白 | `deepsea_cream` | `#122E8A` | `#F5EFEA` | 浅色 |
-| 藤紫钛绿 | `vine_purple_tea_green` | `#91C53A` | `#5E55A2` | 深色 |
-| 无白茶花 | `offwhite_camellia` | `#F1DDDF` | `#E72D48` | 浅色 |
-| 捣蓝清水 | `dark_blue_clear_blue` | `#113056` | `#91D5D3` | 深色 |
-| 克莱因黄 | `klein_yellow` | `#002EA6` | `#FFE76F` | 深色 |
-| 马尔斯玫瑰 | `mars_green_rose` | `#01847F` | `#F9D2E4` | 深色 |
-| 爱马仕深蓝 | `hermes_orange_navy` | `#FF770F` | `#000026` | 深色 |
-| 蒂芙尼奶酪 | `tiffany_blue_cheese` | `#81D8CF` | `#F8F5D6` | 浅色 |
-| 中国红黄 | `china_red_yellow` | `#FF0000` | `#FAEAD3` | 浅色 |
-| 凡戴克棕卡其 | `vandyke_brown_khaki` | `#492D22` | `#D8C7B5` | 浅色 |
-| 普鲁士雾灰 | `prussian_blue_fog` | `#003153` | `#E5DDD7` | 浅色 |
-| 午夜蓝 | `midnight_blue` | `#142240` | `#5B8DEF` | 深色 |
-| 森野绿 | `forest_green` | `#16332A` | `#7BC98A` | 深色 |
-| 经典 | `classic` | `#111111` | `#F1E3A6` | 深色 |
+| 中文名       | mode                    | primary   | secondary | 明暗 |
+| ------------ | ----------------------- | --------- | --------- | ---- |
+| 浅色模式     | `light`                 | `#E8F0FE` | `#D4E6F1` | 浅色 |
+| 深色模式     | `night`                 | `#2C3E50` | `#1A252F` | 深色 |
+| 炭黑甜粉     | `charcoal_pink`         | `#1A1A1D` | `#E6397C` | 深色 |
+| 深海奶白     | `deepsea_cream`         | `#122E8A` | `#F5EFEA` | 浅色 |
+| 藤紫钛绿     | `vine_purple_tea_green` | `#91C53A` | `#5E55A2` | 深色 |
+| 无白茶花     | `offwhite_camellia`     | `#F1DDDF` | `#E72D48` | 浅色 |
+| 捣蓝清水     | `dark_blue_clear_blue`  | `#113056` | `#91D5D3` | 深色 |
+| 克莱因黄     | `klein_yellow`          | `#002EA6` | `#FFE76F` | 深色 |
+| 马尔斯玫瑰   | `mars_green_rose`       | `#01847F` | `#F9D2E4` | 深色 |
+| 爱马仕深蓝   | `hermes_orange_navy`    | `#FF770F` | `#000026` | 深色 |
+| 蒂芙尼奶酪   | `tiffany_blue_cheese`   | `#81D8CF` | `#F8F5D6` | 浅色 |
+| 中国红黄     | `china_red_yellow`      | `#FF0000` | `#FAEAD3` | 浅色 |
+| 凡戴克棕卡其 | `vandyke_brown_khaki`   | `#492D22` | `#D8C7B5` | 浅色 |
+| 普鲁士雾灰   | `prussian_blue_fog`     | `#003153` | `#E5DDD7` | 浅色 |
+| 午夜蓝       | `midnight_blue`         | `#142240` | `#5B8DEF` | 深色 |
+| 森野绿       | `forest_green`          | `#16332A` | `#7BC98A` | 深色 |
+| 经典         | `classic`               | `#111111` | `#F1E3A6` | 深色 |
 
 自定义主/副色不进入 `presets`，`custom` 是独立模式。
 
@@ -86,7 +86,7 @@
 
 校正按 1% 步进向黑或白逼近直到达标（`relative_luminance` / `contrast_ratio` / `ensure_contrast` / `ensure_background` / `selection_band`，均在 `ThemeManager.cpp`）；`selectionText` 的搜索目标取 4.55:1，留出 16 位通道量化余量。
 
-下表为 17 套预设计算后的关键令牌（近似整数值，实际以运行时 `QColor` 为准）：
+下表为各预设计算后的关键令牌（近似整数值，实际以运行时 `QColor` 为准）：
 
 | mode | surface | surfaceAlt | textPrimary | textSecondary | textMuted | accent | border | textPrimary/surface |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -110,36 +110,36 @@
 
 ### 对比度约束
 
-| 约束 | 下限 |
-| --- | --- |
-| `textPrimary` / `surface` | 7.0:1 |
-| `textPrimary` / `surfaceAlt`、`windowBg` | 4.5:1 |
-| `textSecondary` / `surface`、`surfaceAlt` | 4.5:1 |
-| `textMuted` / `surface`、`surfaceAlt` | 4.5:1 |
-| `border` / `surface`、`surfaceAlt` | 1.35:1 |
-| `divider` / `surface`、`surfaceAlt` | 1.15:1 |
-| `danger`、`warning`、`success` / `surface` | 4.5:1 |
-| `accentText` / `accent`、`hover`、`pressed` | 4.5:1 |
-| `selectionBg` / `surface` | 1.20:1 |
-| `textPrimary` / `selectionBg`（下拉委托） | 4.5:1 |
-| `selectionText` / `selectionBg` | 4.5:1 |
-| `dangerText` / `danger`、`dangerHover`、`dangerPressed` | 4.5:1 |
-| `dangerOnAlt` / `warningOnAlt` / `successOnAlt` / `surfaceAlt` | 4.5:1 |
-| `focusRing` / `surface`、`surfaceAlt` | 3.0:1 |
-| `textDisabled` / `surfaceDisabled` | 3.0:1 |
-| `borderDisabled` / `surfaceDisabled` | 1.35:1 |
-| `surfacePressed` / `textPrimary` | 4.5:1 |
+| 约束                                                           | 下限   |
+| -------------------------------------------------------------- | ------ |
+| `textPrimary` / `surface`                                      | 7.0:1  |
+| `textPrimary` / `surfaceAlt`、`windowBg`                       | 4.5:1  |
+| `textSecondary` / `surface`、`surfaceAlt`                      | 4.5:1  |
+| `textMuted` / `surface`、`surfaceAlt`                          | 4.5:1  |
+| `border` / `surface`、`surfaceAlt`                             | 1.35:1 |
+| `divider` / `surface`、`surfaceAlt`                            | 1.15:1 |
+| `danger`、`warning`、`success` / `surface`                     | 4.5:1  |
+| `accentText` / `accent`、`hover`、`pressed`                    | 4.5:1  |
+| `selectionBg` / `surface`                                      | 1.20:1 |
+| `textPrimary` / `selectionBg`（下拉委托）                      | 4.5:1  |
+| `selectionText` / `selectionBg`                                | 4.5:1  |
+| `dangerText` / `danger`、`dangerHover`、`dangerPressed`        | 4.5:1  |
+| `dangerOnAlt` / `warningOnAlt` / `successOnAlt` / `surfaceAlt` | 4.5:1  |
+| `focusRing` / `surface`、`surfaceAlt`                          | 3.0:1  |
+| `textDisabled` / `surfaceDisabled`                             | 3.0:1  |
+| `borderDisabled` / `surfaceDisabled`                           | 1.35:1 |
+| `surfacePressed` / `textPrimary`                               | 4.5:1  |
 
 17 套预设的上述组合均在运行时达到下限：`accentText` 在 `pressed` 上普遍 7:1 以上；`hover` 与 `pressed` 的对比度最紧的是克莱因黄、藤紫钛绿、马尔斯玫瑰、经典（1.06–1.10，这四套的 `accent` 接近白色、`accentText` 为深色，`pressed` 取朝白方向的物理上限）。
 
 选中态由 `selectionBg` 与 `selectionText` 成对承担：`selectionBg` 上只画 `textPrimary`（下拉委托）或 `selectionText`（导航选中）。
 
-| mode | `selectionBg` | `selectionText` | `textPrimary` | `accent` | `pressed` |
-| --- | --- | --- | --- | --- | --- |
-| `light` | `#E0E4E9` | `#5E656A` | `#4F565A` | `#697277` | `#3D4245` |
-| `night` | `#3F4953` | `#B2B8BF` | `#E6E8EA` | `#959EA7` | `#C2C7CC` |
-| `charcoal_pink` | `#593142` | `#F088B1` | `#FCE7EF` | `#EC6599` | `#F4A6C4` |
-| `classic` | `#54503E` | `#F1E3A6` | `#FDFCF4` | `#F1E3A6` | `#F7EFCB` |
+| mode            | `selectionBg` | `selectionText` | `textPrimary` | `accent`  | `pressed` |
+| --------------- | ------------- | --------------- | ------------- | --------- | --------- |
+| `light`         | `#E0E4E9`     | `#5E656A`       | `#4F565A`     | `#697277` | `#3D4245` |
+| `night`         | `#3F4953`     | `#B2B8BF`       | `#E6E8EA`     | `#959EA7` | `#C2C7CC` |
+| `charcoal_pink` | `#593142`     | `#F088B1`       | `#FCE7EF`     | `#EC6599` | `#F4A6C4` |
+| `classic`       | `#54503E`     | `#F1E3A6`       | `#FDFCF4`     | `#F1E3A6` | `#F7EFCB` |
 
 ## 新增预设
 

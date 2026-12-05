@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # DG-LAB-Client · macOS 桌面构建（arm64）
 # 可选 secrets（缺失不报错，仅跳过签名/公证并输出 warning）：
 #   APPLE_CERT_P12_BASE64  —— Developer ID Application 证书（.p12）base64

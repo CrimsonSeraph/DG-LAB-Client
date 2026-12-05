@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # DG-LAB-Client · Windows 桌面构建（x64 / MSVC）
 # 可选 secrets（缺失不报错，仅跳过签名并输出 warning）：
 #   WINDOWS_PFX_BASE64   —— PFX/P12 证书的 base64 内容（含私钥）

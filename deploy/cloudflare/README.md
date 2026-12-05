@@ -55,8 +55,6 @@ deploy/cloudflare/
 │   ├── registry.json
 │   ├── manifest.json
 │   └── banners/    # 从插件仓库 banners/ 镜像来的封面图片
-│       ├── gsi.jpg
-│       └── warthunder.jpg
 └── README.md
 ```
 

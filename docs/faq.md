@@ -2,27 +2,31 @@
 
 构建与环境口径见 [architecture.md](architecture.md)，功能操作见 [features.md](features.md)。
 
+> 最后更新日期 `2026/12/06`。
+
 ## 1. 编译与运行
 
 ### 1.1 CMake 配置时找不到 Qt
 
-报错：`Could not find a package configuration file provided by "Qt6" or "Qt5"`。
+报错：`Could not find a package configuration file provided by "Qt6"`。
 
-- 让 `CMAKE_PREFIX_PATH` 指向 Qt 安装目录，例如 `C:/Qt/6.5.0/msvc2019_64`。
-- 或设置环境变量 `Qt6_DIR` / `Qt5_DIR`。
-- Linux 上安装发行版 Qt 开发包（如 `qt6-base-dev`）后，CMake 可直接找到。
+- 让 `CMAKE_PREFIX_PATH` 指向 Qt 6.12.1 的安装前缀，例如 `C:/Qt/6.12.1/msvc2022_64`。
+- 或设置 `Qt6_DIR` 指向 `<前缀>/lib/cmake/Qt6`。
+- 本项目只认 Qt 6（`find_package` 已去掉 Qt5 回退），装 Qt5 不会命中。
+- 不要指望发行版包（如 `qt6-base-dev`）：版本普遍低于 6.12，且缺 QuickDialogs2 / Bluetooth / WebSockets 等本项目必需模块，配置期就会失败。
 
-### 1.2 nlohmann/json 下载失败
+### 1.2 第三方库缺失
 
-- 构建过程需要访问 `raw.githubusercontent.com`。
-- 离线时可手动下载 [json.hpp](https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp)，放入构建目录的 `include/nlohmann/`（路径以 CMake 输出为准）。
-- 或修改 `CMakeLists.txt` 指向本地头文件。
+`nlohmann/json`、`miniz`、`qrcodegen` 全部已入库到 `third_party/`，**构建不需要联网**。
 
-### 1.3 编译报 C++20 相关错误
+- `nlohmann/json`（v3.12.0 单头文件）缺失时，配置期直接 `FATAL_ERROR` 并打印目标路径：把它放回 `third_party/nlohmann/include/nlohmann/json.hpp`。
+- `miniz` 由 `third_party/miniz/miniz.c` 现场编译成静态库，`qrcodegen` 在 `third_party/qrcodegen/`，两者都不需要下载。
 
-- 编译器需支持 C++20 与模块，版本门槛见 [architecture.md](architecture.md)。
-- 配置时显式指定标准：`-DCMAKE_CXX_STANDARD=20`。
-- MSVC 使用 VS2022 及以上工具集。
+### 1.3 编译报 C++20 模块相关错误
+
+- 编译器门槛（配置期会直接拦下）：GCC 14+ / **Clang 20+** / MSVC 19.4+（cl 19.40，14.4x 工具集）。
+- **Clang 18 / 19 编不过**，报 `QtPrivate::AreFunctionsCompatible<...>::value was not satisfied` 或 `no matching function for call to 'checkTypeIsSuitableForMetaType'`：这是 clang 在模块实现单元（`module X;` + import BMI）里处理 Qt 模板约束的缺陷，20 才修，换编译器即可，不是代码问题。
+- C++ 标准由 `CMakeLists.txt` 固定为 20，不需要再传 `-DCMAKE_CXX_STANDARD`。
 
 ### 1.4 启动时提示找不到 Python 解释器或模块
 
@@ -44,14 +48,28 @@
 | `error C1001: Internal compiler error`（落在 `module/utilities.h`，位置指向 `.cppm` 的 EOF） | 编译器缺陷。已复现边界：`<QJSEngine>` 进模块 GMF、Ui 层 Q_OBJECT 桥接类作为模块接口单元、`Q_DECLARE_METATYPE` 类宏进 purview。这些结构留在模块外（见「分层与模块」）。 |
 | `error C1083: Cannot open include file: 'QBluetoothDeviceDiscoveryAgent'` | 声明里暴露了某 Qt 模块的类型，但该模块只作 PRIVATE 链接。按「声明暴露 → PUBLIC / 仅实现用 → PRIVATE」提为 PUBLIC，并加进该层的 GMF 头集合。 |
 | 构建通过但链接报 `cannot convert 'X *' to 'X *'`（同名类型两份） | 未迁移头里的前置声明遮蔽了模块实体。删掉前置声明，改成「GMF 头集合 include + import」。 |
+| `AreFunctionsCompatible<...>::value was not satisfied` / `checkTypeIsSuitableForMetaType`（Clang 18 / 19） | 编译器在模块实现单元里的模板约束缺陷，见 1.3，换 Clang 20+。 |
+| 链接报 `undefined reference to 'mz_zip_*'` 或 `evaluate_rule_expression`（Linux / Ninja） | GNU ld 单遍扫描：静态库排在引用它的库之前。把依赖以 PRIVATE 链接到 `dglab_modules`（`miniz`、`rule_expression`），CMake 才会把它排在后面。 |
+
+### 1.6 各平台工具链与构建开关
+
+| 平台 | 编译器 | 备注 |
+| --- | --- | --- |
+| Windows | MSVC 19.4+ | 用 Qt 官方安装器装 6.12.1 即可。CI 里不能用 `install-qt-action`（aqtinstall 不认 Qt 6.11 起的 Windows 仓库布局），改由 `scripts/install_qt_windows.ps1` 直连仓库安装 |
+| Linux | LLVM Clang 20+ | Qt 6.9.3 在 Linux 上编不过（见 1.3），必须 6.12.x；打 AppImage 需要 glibc ≤ 2.35 的宿主（如 ubuntu-22.04） |
+| macOS | Homebrew LLVM Clang 20+ | AppleClang 不支持（CMake 的模块扫描只认 Clang / GCC / MSVC）；只出 arm64，`-fmodule-output` 不能与多个 `-arch` 同用 |
+
+- 单元测试默认不构建：加 `-DDGLAB_BUILD_TESTS=ON` 后重新配置，产物在 `build/tests`，用 `ctest` 运行。
+- `plugins/` 下的插件默认不构建：加 `-DDGLAB_BUILD_PLUGINS=ON` 才会扫描加入。
 
 ## 2. 配置问题
 
 ### 2.1 修改 `user.json` 后不生效
 
+- 运行期读的是**可执行文件旁边**的 `config/`（如 `build/Release/config/`），不是仓库根目录那份；改了根目录的副本不会影响已构建的程序。
+- 三个文件都监听改动，外部保存后约 300~500ms 自动重读，不需要重启。
 - 配置优先级为 `user.json` > `system.json` > `main.json`；低优先级文件里的同名路径被覆盖。
-- 重新构建，或手动把改后的文件复制到构建目录的 `config/` 下。
-- JSON 格式需合法；多余的逗号会让整份文件回退到默认值。
+- JSON 格式需合法；多余的逗号会让整份文件回退到上一份有效配置。
 
 ### 2.2 `config/` 下的文件被删
 
@@ -139,15 +157,16 @@ JSON 消息超过 1950 字符时 APP 丢弃该消息；把消息拆成多条，�
 
 | 现象 | 原因 | 处置 |
 | --- | --- | --- |
-| 插件工作流报「标签归属错误」 | 打了 `v1.2.3` 这类应用标签 | 插件标签改成 `<插件>-v<版本>`。 |
-| 报「版本不一致」 | 标签版本与 `plugins/<插件>/meta/plugin.json` 的 `version` 不同 | 改 `plugin.json` 后重打标签。 |
-| 报「标识不一致」 | 侧车 `id` 与 `plugins/` 下的目录名不同 | 让两者一致，`id` 同时是市场里的插件键。 |
+| 报「插件不存在」 | dispatch 里填的插件标识在 `plugins/` 下没有同名目录 | 核对输入；标识就是目录名（如 `warthunder`）。 |
+| 报「插件标识格式错误」/「版本格式错误」 | 标识含非法字符，或版本不是三段数字 | 标识用 `plugins/` 下的目录名，版本写成 `0.2.0` 这种三段形式。 |
+| 报「版本不一致」 | 输入的版本与 `plugins/<插件>/meta/plugin.json` 的 `version` 不同 | 改 `plugin.json`，或在 dispatch 时填一致的值。发布标签由工作流按输入自动生成，仓库里不需要手工打标签。 |
+| 报「标识不一致」 | 侧车 `id` 与输入的插件标识不同 | 让两者一致，`id` 同时是市场里的插件键。 |
 | 报「插件未注册」 | `plugins/<插件>/CMakeLists.txt` 里没有 `dgl_add_plugin(dgl_<插件>_plugin ...)` | 补注册，目标名固定为 `dgl_<插件>_plugin`。 |
 | 报「侧车缺失」或 `build` 下没有 `*/plugins/<目标名>/plugin.json` | `META_DIR` 没指向侧车目录，或 `dgl_add_plugin` 参数漏写 | 检查 `META_DIR` 与构建后的复制路径。 |
 | 报「产物缺失」 | 动态库没落到 `plugins/` | 看失败日志里的候选路径，确认 CMake 目标构建成功。 |
 | 报「zip 结构错误」 | 根目录不是 `<目标名>/` 或缺少 `plugin.json` | 回到 `dgl_add_plugin` 的配置。 |
 | 插件启用后提示缺少 `dglab_plugin_sdk` | 手动解压时只放了 `<目标名>/`，或用了被裁过的残包 | 重跑应用安装包，确认 SDK 与可执行文件同级。 |
-| 插件已发布但市场里看不到 | 资产命名不符 `<插件>-<版本>-<平台>.zip`，或 tag 不合契约 | 按契约重命名资产并重传。 |
+| 插件已发布但市场里看不到 | 资产命名不符 `<插件>-<版本>-<平台>.zip`，或 Release 标签不是工作流生成的 `<插件>-v<版本>` | 按契约重命名资产；标签交给工作流生成，不要手工打。 |
 
 ### 6.2 应用发版与部署
 
@@ -157,6 +176,8 @@ JSON 消息超过 1950 字符时 APP 丢弃该消息；把消息拆成多条，�
 | `wrangler deploy` 报 `Cannot use assets with a binding in an assets-only Worker` | `[assets]` 里有 `binding` 却没有 `main` | 恢复 `main = "worker.js"`。 |
 | 线上请求 HTTP 500 `error code: 1101` | 部署成了无脚本的纯 assets Worker | 同上，恢复「脚本 + ASSETS 绑定」。 |
 | 部署后某份清单 404 | 最近一次 deploy 的 `public/` 里没有该文件，整体替换把它删了 | 补齐 `public/` 后重新 `wrangler deploy`，两条线都要确认该带的文件。 |
+| 应用发版报「缺少 macOS dmg」 | 挑包通配是 `DG-LAB-Client-*-macos-arm64.dmg` | macOS 只出 arm64 单架构（不做 universal），确认 dmg 名带 `-macos-arm64`。 |
+| `linuxdeployqt` 报 `The host system is too new` | 宿主 glibc 高于 2.35（如 ubuntu-24.04 的 2.39） | 换 glibc ≤ 2.35 的宿主打包，例如 ubuntu-22.04。 |
 
 ## 7. 更新问题
 
@@ -164,11 +185,11 @@ JSON 消息超过 1950 字符时 APP 丢弃该消息；把消息拆成多条，�
 
 插件运行期目录为 `<程序目录>/plugins/`；旧版使用的 `<程序目录>/module/` 不再读取。
 
-| 做法       | 说明                                                                              |
-| ---------- | --------------------------------------------------------------------------------- |
-| 手工移动   | 把旧 `module/` 下的插件目录（含 `plugin.json`）整体移到 `plugins/` 下，重启应用。 |
-| 重新安装   | 从插件市场重新下载安装，安装目标为 `plugins/`。                                   |
-| 清理旧目录 | 迁移完成后删除 `module/`。                                                        |
+| 做法 | 说明 |
+| --- | --- |
+| 手工移动 | 把旧 `module/` 下的插件目录（含 `plugin.json`）整体移到 `plugins/` 下，重启应用。 |
+| 重新安装 | 从插件市场重新下载安装，安装目标为 `plugins/`。 |
+| 清理过时旧目录 | `module/` 目录在 v2.6.0 之后被替换成 `plugins/`。 |
 
 升级后首次启动会提示一次「插件目录已变更」，点「我知道了」后不再重复；已读记录写入 `user.json` 的 `app.notice_acknowledged`。插件目录可用 `app.module.path` 改成其它路径，相对路径按程序目录展开。
 
@@ -176,7 +197,7 @@ JSON 消息超过 1950 字符时 APP 丢弃该消息；把消息拆成多条，�
 
 | 原因 | 处理 |
 | --- | --- |
-| 无法访问 GitHub | 需要能访问 `github.com` 与 `raw.githubusercontent.com`，需要代理时为系统或 Qt 配置代理。 |
+| 网络不可达 | 应用更新清单与资产在 `github.com/CrimsonSeraph/DG-LAB-Client/releases/latest/download/`，插件市场清单与封面在 `dglab-registry.crimsonseraph.top`；需要代理时为系统或 Qt 配置代理。 |
 | `manifest.json` 不存在 | 该文件只随正式 Release 附带，预发布与开发构建没有它。 |
 | SHA256 校验失败 | 下载文件损坏，删除临时文件后重试。 |
 | 当前平台无更新包 | manifest 的 `platforms` 缺少对应平台条目。 |

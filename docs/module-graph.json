@@ -1,198 +1,172 @@
 {
-  "schemaVersion": 2,
-  "about": "模块依赖速查：只回答「有哪些模块 / 每个模块含哪些分区 / 模块之间怎么依赖」。分层规则与桥接判据见 docs/architecture.md；环检查用 scripts/check_module_cycles.py。",
-  "layout": "接口单元 modules/<layer>/<Name>.cppm；聚合单元 modules/<layer>/Dglab.<Layer>.cppm 只做 export import；实现单元 src/<layer>/<Name>.cpp；GMF 头集合 include/<layer>/Dglab<Layer>Headers.hpp",
-  "modules": [
-    {
-      "name": "Dglab.Ble",
-      "layer": "ble",
-      "partitions": [
-        "BleDeviceManager",
-        "CivetBleController",
-        "CivetFrames",
-        "IOutputDevice",
-        "OpossumBleController",
-        "OpossumFrames",
-        "PawFrames",
-        "PawPrintsBleController"
-      ]
-    },
-    {
-      "name": "Dglab.Core",
-      "layer": "core",
-      "partitions": [
-        "AppConfig",
-        "AppConfigUtils",
-        "ConfigManager",
-        "ConfigStructs",
-        "Console",
-        "DebugLog",
-        "DebugLogUtils",
-        "DefaultConfigs",
-        "LogExporter",
-        "MultiConfigManager",
-        "ProcessChecker",
-        "UpdateManager"
-      ]
-    },
-    {
-      "name": "Dglab.Device",
-      "layer": "device",
-      "partitions": [
-        "DeviceValueBridge"
-      ]
-    },
-    {
-      "name": "Dglab.Event",
-      "layer": "event",
-      "partitions": [
-        "EventEngine",
-        "EventMapping",
-        "EventMath",
-        "EventRuntime"
-      ]
-    },
-    {
-      "name": "Dglab.EventModel",
-      "layer": "eventmodel",
-      "partitions": [
-        "EventDefinition"
-      ]
-    },
-    {
-      "name": "Dglab.Module",
-      "layer": "module",
-      "partitions": [
-        "DataListener",
-        "Module",
-        "ModuleManager",
-        "PluginMeta"
-      ]
-    },
-    {
-      "name": "Dglab.Net",
-      "layer": "net",
-      "partitions": [
-        "DglabRelayServer",
-        "IpSelector"
-      ]
-    },
-    {
-      "name": "Dglab.Rule",
-      "layer": "rule",
-      "partitions": [
-        "Rule",
-        "RuleManager"
-      ]
-    },
-    {
-      "name": "Dglab.Wave",
-      "layer": "wave",
-      "partitions": [
-        "TagCatalog",
-        "TagRule",
-        "Wave",
-        "WaveImportExport",
-        "WaveLibrary"
-      ]
-    }
-  ],
-  "edges": [
-    {
-      "from": "Dglab.Device",
-      "to": "Dglab.Ble"
-    },
-    {
-      "from": "Dglab.Device",
-      "to": "Dglab.Event"
-    },
-    {
-      "from": "Dglab.Event",
-      "to": "Dglab.EventModel"
-    },
-    {
-      "from": "Dglab.Module",
-      "to": "Dglab.EventModel"
-    },
-    {
-      "from": "Dglab.Rule",
-      "to": "Dglab.Core"
-    },
-    {
-      "from": "Dglab.Ble",
-      "to": "Dglab.Core",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Device",
-      "to": "Dglab.Core",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Device",
-      "to": "Dglab.Module",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Event",
-      "to": "Dglab.Core",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Event",
-      "to": "Dglab.Module",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Event",
-      "to": "Dglab.Rule",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Event",
-      "to": "Dglab.Wave",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Module",
-      "to": "Dglab.Core",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Net",
-      "to": "Dglab.Core",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Rule",
-      "to": "Dglab.Module",
-      "kind": "impl"
-    },
-    {
-      "from": "Dglab.Wave",
-      "to": "Dglab.Core",
-      "kind": "impl"
-    }
-  ],
-  "excluded": [
-    {
-      "name": "Dglab.Ui",
-      "reason": "MSVC C1001（导出这些 Q_OBJECT 类为模块接口单元时 ICE，module/utilities.h:51）",
-      "detail": "docs/architecture.md 的「分层与模块」一节"
-    }
-  ],
-  "permanent": [
-    {
-      "item": "ModuleValue",
-      "reason": "插件契约：每个插件都编译 src/module/ModuleValue.cpp，迁入模块会让插件依赖宿主 BMI"
-    },
-    {
-      "item": "RuleExpression",
-      "reason": "<QJSEngine> 进模块单元 GMF 会触发 MSVC C1001，求值留在常规 TU"
-    },
-    {
-      "item": "Ui 层的 16 个桥接类",
-      "reason": "同上 C1001；Ui 是叶子层、无模块依赖它，收益最小"
-    }
-  ]
+    "schemaVersion": 2,
+    "about": "模块依赖速查：只回答「有哪些模块 / 每个模块含哪些分区 / 模块之间怎么依赖」。分层规则与桥接判据见 docs/architecture.md；环检查用 scripts/check_module_cycles.py。",
+    "layout": "接口单元 modules/<layer>/<Name>.cppm；聚合单元 modules/<layer>/Dglab.<Layer>.cppm 只做 export import；实现单元 src/<layer>/<Name>.cpp；GMF 头集合 include/<layer>/Dglab<Layer>Headers.hpp",
+    "modules": [
+        {
+            "name": "Dglab.Ble",
+            "layer": "ble",
+            "partitions": [
+                "BleDeviceManager",
+                "CivetBleController",
+                "CivetFrames",
+                "IOutputDevice",
+                "OpossumBleController",
+                "OpossumFrames",
+                "PawFrames",
+                "PawPrintsBleController"
+            ]
+        },
+        {
+            "name": "Dglab.Core",
+            "layer": "core",
+            "partitions": [
+                "AppConfig",
+                "AppConfigUtils",
+                "ConfigManager",
+                "ConfigStructs",
+                "Console",
+                "DebugLog",
+                "DebugLogUtils",
+                "DefaultConfigs",
+                "LogExporter",
+                "MultiConfigManager",
+                "ProcessChecker",
+                "UpdateManager"
+            ]
+        },
+        {
+            "name": "Dglab.Device",
+            "layer": "device",
+            "partitions": ["DeviceValueBridge"]
+        },
+        {
+            "name": "Dglab.Event",
+            "layer": "event",
+            "partitions": ["EventEngine", "EventMapping", "EventMath", "EventRuntime"]
+        },
+        {
+            "name": "Dglab.EventModel",
+            "layer": "eventmodel",
+            "partitions": ["EventDefinition"]
+        },
+        {
+            "name": "Dglab.Module",
+            "layer": "module",
+            "partitions": ["DataListener", "Module", "ModuleManager", "PluginMeta"]
+        },
+        {
+            "name": "Dglab.Net",
+            "layer": "net",
+            "partitions": ["DglabRelayServer", "IpSelector"]
+        },
+        {
+            "name": "Dglab.Rule",
+            "layer": "rule",
+            "partitions": ["Rule", "RuleManager"]
+        },
+        {
+            "name": "Dglab.Wave",
+            "layer": "wave",
+            "partitions": ["TagCatalog", "TagRule", "Wave", "WaveImportExport", "WaveLibrary"]
+        }
+    ],
+    "edges": [
+        {
+            "from": "Dglab.Device",
+            "to": "Dglab.Ble"
+        },
+        {
+            "from": "Dglab.Device",
+            "to": "Dglab.Event"
+        },
+        {
+            "from": "Dglab.Event",
+            "to": "Dglab.EventModel"
+        },
+        {
+            "from": "Dglab.Module",
+            "to": "Dglab.EventModel"
+        },
+        {
+            "from": "Dglab.Rule",
+            "to": "Dglab.Core"
+        },
+        {
+            "from": "Dglab.Ble",
+            "to": "Dglab.Core",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Device",
+            "to": "Dglab.Core",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Device",
+            "to": "Dglab.Module",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Event",
+            "to": "Dglab.Core",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Event",
+            "to": "Dglab.Module",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Event",
+            "to": "Dglab.Rule",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Event",
+            "to": "Dglab.Wave",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Module",
+            "to": "Dglab.Core",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Net",
+            "to": "Dglab.Core",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Rule",
+            "to": "Dglab.Module",
+            "kind": "impl"
+        },
+        {
+            "from": "Dglab.Wave",
+            "to": "Dglab.Core",
+            "kind": "impl"
+        }
+    ],
+    "excluded": [
+        {
+            "name": "Dglab.Ui",
+            "reason": "MSVC C1001（导出这些 Q_OBJECT 类为模块接口单元时 ICE，module/utilities.h:51）",
+            "detail": "docs/architecture.md 的「分层与模块」一节"
+        }
+    ],
+    "permanent": [
+        {
+            "item": "ModuleValue",
+            "reason": "插件契约：每个插件都编译 src/module/ModuleValue.cpp，迁入模块会让插件依赖宿主 BMI"
+        },
+        {
+            "item": "RuleExpression",
+            "reason": "<QJSEngine> 进模块单元 GMF 会触发 MSVC C1001，求值留在常规 TU"
+        },
+        {
+            "item": "Ui 层的 16 个桥接类",
+            "reason": "同上 C1001；Ui 是叶子层、无模块依赖它，收益最小"
+        }
+    ]
 }

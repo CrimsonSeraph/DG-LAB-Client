@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # DG-LAB-Client · 统一发布工作流
 # 触发方式：
 #   * workflow_dispatch —— 手动触发，可勾选平台、是否签名、是否发布 Release

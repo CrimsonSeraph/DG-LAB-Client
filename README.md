@@ -17,12 +17,12 @@ C++20 + Qt6/QML 的 DG-LAB 桌面客户端。插件把外部数据（游戏遥�
 - 设备连接：郊狼 V3 蓝牙直连与多设备管理；负鼠、爪印、灵猫为实验性接入。
 - 数据接入：`IPlugin` 动态库插件，宿主负责扫描、加载、调度与日志。
 - 规则与事件：插件级规则图与总图、事件映射、按设备每帧合成下发。
-- 波形库：16 个官方只读波形，V2 / V3 双协议帧，JSON / `.pulse` / `.zip` 导入导出。
-- 界面：首页看板、迷你窗与托盘常驻；17 套主题预设（默认 `classic`），颜色统一取 `Theme` 令牌。
+- 波形库：官方只读波形，V2 / V3 双协议帧，JSON / `.pulse` / `.zip` 导入导出。
+- 界面：首页看板、迷你窗与托盘常驻；主题预设默认 `classic`，颜色统一取 `Theme` 令牌。
 
 ## 快速开始
 
-1. 依赖：Qt 6（Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets、Concurrent）与支持 C++20 的编译器。
+1. 依赖：Qt 6.12.1（Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets、Concurrent）与支持 C++20 模块的编译器（GCC 14+ / Clang 20+ / MSVC 19.4+）。
 2. 配置：`cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/qt`
 3. 编译：`cmake --build build --config Release`
 4. 运行：可执行文件在 `build/Release`，同级的 `config/`、`assets/`、`python/` 由构建自动复制。

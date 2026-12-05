@@ -5,15 +5,15 @@
 | 子目录 | 分类 | 说明 |
 | --- | --- | --- |
 | `core/` | 核心基础设施 | 配置系统（AppConfig / ConfigManager / MultiConfigManager / 结构体 / 默认配置）、日志系统（DebugLog、Console、LogExporter）；模块 `Dglab.Core` 的 GMF 头集合与门面头也在这里 |
-| `event/` | 事件引擎 | 已迁到模块 `Dglab.Event` + `Dglab.EventModel`：只剩两份 GMF 头集合（`DglabEventHeaders.hpp`、`DglabEventModelHeaders.hpp`）、门面头 `EventMath.h`、规则层取数桥 `EventRuleBridge.hpp`；其余事件头（含 `EventDefinition.h`）全部删除 |
-| `rule/` | 规则引擎 | 已迁到模块 `Dglab.Rule`：只剩 GMF 头集合 `DglabRuleHeaders.hpp`、门面头 `RuleGraph.h`、QJSEngine 求值桥 `RuleExpression.hpp`（常规 TU，不能进模块）；`Rule` / `RuleManager` 的头与 `RuleManager_impl.hpp` 已删除 |
-| `module/` | 数值模块 | 已迁到模块 `Dglab.Module`：只剩 GMF 头集合 `DglabModuleHeaders.hpp` 与**永久桥接** `ModuleValue.h`（普通头，随插件一起编译）；`Module` / `ModuleManager` / `DataListener` 的头已删除 |
-| `wave/` | 波形 | 已迁到模块 `Dglab.Wave`：只剩 GMF 头集合 `DglabWaveHeaders.hpp` 与两个门面头 `Wave.h` / `WaveLibrary.h`；TagCatalog / TagRule / WaveImportExport 的头已删除 |
-| `ble/` | 蓝牙 | 已迁到模块 `Dglab.Ble`（9 分区，6 个 Q_OBJECT）：只剩 GMF 头集合 `DglabBleHeaders.hpp` 与门面头 `IOutputDevice.h`；其余 8 个头已删除 |
-| `device/` | 设备数值桥 | 已迁到模块 `Dglab.Device`：只剩 GMF 头集合 `DglabDeviceHeaders.hpp`（原 `DeviceValueBridge.h` 已删除） |
-| `net/` | 网络 | 已迁到模块 `Dglab.Net`：只剩 GMF 头集合 `DglabNetHeaders.hpp`（`DglabRelayServer/IpSelector` 头已删除） |
-| `plugin/` | 插件接口 | `IPlugin`、`PluginHost`、`PathFinder`、`PythonRunner`、`plugin_export.h`（宿主专用的 `PluginMeta.h` 已随 Module 层迁移删除，声明只在 `Dglab.Module:PluginMeta`） |
-| `ui/` | 界面层 | **保持常规头文件形态**（16 个桥接类，不迁入模块）：MSVC 19.52 把 Q_OBJECT 桥接类导出为模块接口单元时报 C1001，见 docs/architecture.md 的「分层与模块」 |
+| `event/` | 事件引擎 | 两份 GMF 头集合（`DglabEventHeaders.hpp`、`DglabEventModelHeaders.hpp`）、门面头 `EventMath.h`、规则层取数桥 `EventRuleBridge.hpp` |
+| `rule/` | 规则引擎 | GMF 头集合 `DglabRuleHeaders.hpp`、门面头 `RuleGraph.h`、QJSEngine 求值桥 `RuleExpression.hpp`（常规 TU，不能进模块） |
+| `module/` | 数值模块 | GMF 头集合 `DglabModuleHeaders.hpp` 与**永久桥接** `ModuleValue.h`（普通头，随插件一起编译） |
+| `wave/` | 波形 | GMF 头集合 `DglabWaveHeaders.hpp` 与两个门面头 `Wave.h` / `WaveLibrary.h` |
+| `ble/` | 蓝牙 | GMF 头集合 `DglabBleHeaders.hpp` 与门面头 `IOutputDevice.h` |
+| `device/` | 设备数值桥 | GMF 头集合 `DglabDeviceHeaders.hpp` |
+| `net/` | 网络 | GMF 头集合 `DglabNetHeaders.hpp` |
+| `plugin/` | 插件接口 | `IPlugin`、`PluginHost`、`PathFinder`、`PythonRunner`、`plugin_export.h` |
+| `ui/` | 界面层 | **保持常规头文件形态**（16 个桥接类） |
 
 > 说明：`include/` 下除分类子目录外不再存放散落文件（仅保留本说明文件）。
 
@@ -39,12 +39,12 @@ include/
 | --- | --- |
 | `DglabCoreHeaders.hpp` | `Dglab.Core` 的 GMF 头集合唯一来源：任何 import `Dglab.Core` 的编译单元都要先 include 它（见 [../docs/architecture.md](../docs/architecture.md)「模块与分区」） |
 | `DebugLog_macros.hpp` | `LOG_MODULE(...)` 的唯一出处（不含任何 include，模块单元的 GMF 与门面头都 include 它） |
-| `DebugLog.h` | 门面头：`import Dglab.Core` + `LOG_MODULE` 宏（`DebugLog` / `LogSink` / `DebugLogUtil` 已迁到模块 `Dglab.Core`；调试控制台、进程检查与日志工具三个头文件随之删除，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」） |
+| `DebugLog.h` | 门面头：`import Dglab.Core` + `LOG_MODULE` 宏 |
 | `AppConfig_macros.hpp` | `BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 的唯一出处（零 include，宏不随模块导出） |
-| `LogExporter.h` | 门面头：`LogExporter` 已迁到模块 `Dglab.Core`，这里只留 `import Dglab.Core;`（被未迁移的 `include/ui/LogBridge.h` 包含） |
-| `UpdateManager.h` | 门面头：`UpdateManager` 已迁到模块 `Dglab.Core`（首个 Q_OBJECT 分区，元对象由构建期 moc 生成为 `.inc`），这里只留 `#include "DglabCoreHeaders.hpp"` + `import Dglab.Core;` |
+| `LogExporter.h` | 门面头：`import Dglab.Core;`（被未迁移的 `include/ui/LogBridge.h` 包含） |
+| `UpdateManager.h` | 门面头：`#include "DglabCoreHeaders.hpp"` + `import Dglab.Core;` |
 
-> 其余 core 头（AppConfig / AppConfigUtils / ConfigManager / MultiConfigManager / ConfigStructs / DefaultConfigs / Console / ProcessChecker / DebugLog_utils）已随迁移删除，声明与模板实现都在 `modules/core/` 下的 `.cppm` 里，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」。
+> 其余 core 头声明与模板实现都在 `modules/core/` 下的 `.cppm` 里，见 [../docs/architecture.md](../docs/architecture.md) 的「模块与分区」。
 
 ## 二、rule/
 
@@ -63,7 +63,7 @@ include/
 | `ModuleManager.h` | 数值调度、变化推送、插件宿主（`IPluginHost`） |
 | `DataListener.h`  | 通用数据接收器与解析器接口                    |
 
-> 本层是**数值模块**（规则与事件引擎订阅的命名数值通道），不是**插件**：插件契约在 `plugin/`，插件源码在 `plugins/`，两者的区别见 [../docs/architecture.md](../docs/architecture.md) 的「术语：插件与数值模块」。
+> 本层是**数值模块**（规则与事件引擎订阅的命名数值通道），不是**插件**。
 
 ## 四、wave/ · ble/ · net/ · device/
 
@@ -79,8 +79,8 @@ include/
 | `ble/PawFrames.h` | 爪印 50 指令构造与 51/5A/5B/5C/D0/F1 解析纯函数，含 F1 阈值的 `/2` 展示换算 |
 | `ble/CivetBleController.h` | 灵猫边缘控制传感器 V1 输入侧蓝牙直连（50 指令 + D0 气压 + 0x1500 电量），**不实现 `IOutputDevice`**，驱动支持程度固定为实验性 |
 | `ble/CivetFrames.h` | 灵猫 50 / 66 指令构造与 D0 气压宽容解析（第 8、9 字节小端 ÷ 100 = kPa）纯函数，含电量 1 字节百分比 |
-| `device/DglabDeviceHeaders.hpp` | 模块 `Dglab.Device` 的 GMF 头集合；原 `DeviceValueBridge.h` 已删除（分区 `:DeviceValueBridge`） |
-| `net/DglabNetHeaders.hpp` | 模块 `Dglab.Net` 的 GMF 头集合；原 `DglabRelayServer.h` / `IpSelector.h` 已删除（分区 `:DglabRelayServer` / `:IpSelector`） |
+| `device/DglabDeviceHeaders.hpp` | 模块 `Dglab.Device` 的 GMF 头集合 |
+| `net/DglabNetHeaders.hpp` | 模块 `Dglab.Net` 的 GMF 头集合 |
 | `net/IpSelector.h` | 局域网地址选择器（候选网卡枚举、黑/白名单、手动选中地址，QML 侧经 `device.ipSelector` 读取） |
 
 ## 五、plugin/
@@ -228,7 +228,7 @@ QML 不写信号处理器（`onClicked` / `Connections`），每个交互控件�
 
 ## 依赖关系
 
-- **Qt 6**：Core / Gui / Network / Qml / Quick / QuickControls2 / QuickDialogs2 / WebSockets / Bluetooth / Widgets（托盘菜单 `QSystemTrayIcon` / `QMenu`）
+- **Qt 6.12.1**：Core / Gui / Network / Qml / Quick / QuickControls2 / QuickDialogs2 / WebSockets / Bluetooth / Widgets（托盘菜单 `QSystemTrayIcon` / `QMenu`）
 - **nlohmann/json**：配置、规则与规则图
 - **qrcodegen**（`third_party/qrcodegen`）：二维码生成
 - **C++20**：模板与概念要求（`ConfigSerializable` 等）

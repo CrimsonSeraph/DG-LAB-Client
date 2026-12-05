@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 function(dgl_add_plugin _target)
 	cmake_parse_arguments(ARG "" "" "SOURCES;QT_LIBS;META_DIR" ${ARGN})
 	if(NOT ARG_SOURCES)

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # C++20 模块单元与 Q_OBJECT 桥接头的 moc 工具函数（与 Plugins.cmake 并列）
 #
 # dglab_add_module_moc(<目标> <Q_OBJECT 文件相对路径> <生成的 .inc 文件名>)

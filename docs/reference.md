@@ -92,7 +92,13 @@ std::string result = RuleManager::instance().evaluate("strength_up", 1);
 两个输出节点都携带插件标识与引用列表：
 
 ```json
-{ "id": 5, "type": "defaultOutput", "name": "默认输出", "pluginId": "my_plugin", "references": ["top"] }
+{
+    "id": 5,
+    "type": "defaultOutput",
+    "name": "默认输出",
+    "pluginId": "my_plugin",
+    "references": ["top"]
+}
 ```
 
 数据层不变量：
@@ -128,13 +134,13 @@ std::string result = RuleManager::instance().evaluate("strength_up", 1);
 
 `RuleManager::get_graph_dependencies(graph, from_node_id)` 返回 `GraphDependency`：
 
-| 字段 | 含义 |
-| --- | --- |
-| `rules` | 上游可达的规则节点名 |
-| `value_ids` | 上游可达的模块数值 ID |
-| `channels` | 上游可达的通道（`A` / `B`） |
-| `plugins` | 图涉及的插件标识（输出节点归属与引用） |
-| `events` | 依赖插件声明的事件，写作 `<插件标识>/<事件 ID>` |
+| 字段        | 含义                                            |
+| ----------- | ----------------------------------------------- |
+| `rules`     | 上游可达的规则节点名                            |
+| `value_ids` | 上游可达的模块数值 ID                           |
+| `channels`  | 上游可达的通道（`A` / `B`）                     |
+| `plugins`   | 图涉及的插件标识（输出节点归属与引用）          |
+| `events`    | 依赖插件声明的事件，写作 `<插件标识>/<事件 ID>` |
 
 起点为通道节点或输出节点时得到「该输出依赖的子规则 / 事件」；`from_node_id = 0` 表示整图。总规则图查询并入其插件输出节点对应插件图的依赖（只展开一层），因此启动总规则图的通道 A 即可拿到 `my_plugin` 图里的规则与事件。事件来自插件侧车声明（`ModuleManager::get_plugins()`），只参与启用级联判定，不改变求值流程。
 
@@ -149,12 +155,12 @@ std::string result = RuleManager::instance().evaluate("strength_up", 1);
 
 顺序固定为「先插件图、后总规则图」，由 `RuleManager::evaluate_graph_outputs()` 统一驱动，与规则计算同一周期：
 
-| 时机 | 触发点 |
-| --- | --- |
-| 模块数值变化 | `RuleManager::on_module_value_changed`（与规则级联计算同一次回调） |
-| 通道启用 | `RuleManager::set_channel_enabled(channel, true)` 解锁后立即求值一帧 |
-| 图输出启用 | `RuleManager::set_graph_output_enabled(graph_ref, true)` |
-| 手动 | `RuleManager::evaluate_graph_outputs()` |
+| 时机         | 触发点                                                               |
+| ------------ | -------------------------------------------------------------------- |
+| 模块数值变化 | `RuleManager::on_module_value_changed`（与规则级联计算同一次回调）   |
+| 通道启用     | `RuleManager::set_channel_enabled(channel, true)` 解锁后立即求值一帧 |
+| 图输出启用   | `RuleManager::set_graph_output_enabled(graph_ref, true)`             |
+| 手动         | `RuleManager::evaluate_graph_outputs()`                              |
 
 1. 插件图：以默认输出节点的上游子图为起点求值（`RuleGraph::evaluate`），结果缓存为 `get_plugin_graph_output(plugin_id)`。
 2. 总规则图：`pluginOutput` 节点取对应插件图的上一步结果作为输入；通道节点据此得到强度，结果缓存为 `get_graph_channel_output(channel)`。
@@ -326,8 +332,24 @@ std::string result = RuleManager::instance().evaluate("strength_up", 1);
                         "merge": "multiply",
                         "weight": 1.0,
                         "options": {
-                            "heart": { "channel": "A", "operation": "increase", "mode": "value", "value": 5, "percent": 0, "step": 1, "edited_at": 0 },
-                            "rose": { "channel": "A", "operation": "set", "mode": "percent", "value": 0, "percent": 20, "step": 1, "edited_at": 0 }
+                            "heart": {
+                                "channel": "A",
+                                "operation": "increase",
+                                "mode": "value",
+                                "value": 5,
+                                "percent": 0,
+                                "step": 1,
+                                "edited_at": 0
+                            },
+                            "rose": {
+                                "channel": "A",
+                                "operation": "set",
+                                "mode": "percent",
+                                "value": 0,
+                                "percent": 20,
+                                "step": 1,
+                                "edited_at": 0
+                            }
                         }
                     }
                 },
@@ -360,12 +382,12 @@ std::string result = RuleManager::instance().evaluate("strength_up", 1);
 
 `operation`：
 
-| 取值 | 行为 |
-| --- | --- |
-| `increase` | 在当前强度上增加，增量取自 `mode` 选中的字段 |
-| `set` | 直接把强度设为给定值，受「设为」互斥约束 |
-| `decrease` | 在当前强度上减少，减量取自 `mode` 选中的字段 |
-| `ramp_up` | 每个 100 ms 帧对累加器增加 `step`，直到到达目标值，仅 `mode=value` |
+| 取值        | 行为                                                               |
+| ----------- | ------------------------------------------------------------------ |
+| `increase`  | 在当前强度上增加，增量取自 `mode` 选中的字段                       |
+| `set`       | 直接把强度设为给定值，受「设为」互斥约束                           |
+| `decrease`  | 在当前强度上减少，减量取自 `mode` 选中的字段                       |
+| `ramp_up`   | 每个 100 ms 帧对累加器增加 `step`，直到到达目标值，仅 `mode=value` |
 | `ramp_down` | 每个 100 ms 帧对累加器减少 `step`，直到到达目标值，仅 `mode=value` |
 
 ramp 的目标值是该子选项按 `mode` 算出的值，每帧对累加器 ±`step`，到达目标即结束该 ramp 并归零；单个 ramp 激活最多 100 帧（10 秒），超时同样结束并归零。
@@ -451,15 +473,15 @@ ramp 的目标值是该子选项按 `mode` 算出的值，每帧对累加器 ±`
 
 每次触发记录一条流水，供迷你窗展示：
 
-| 记录字段 | 说明 |
-| --- | --- |
-| 时间 | 触发时刻 |
-| 模块 | 插件模块标识（`IPlugin::name()`） |
-| 事件 | 事件的 `label` |
-| 子选项 | 子选项的 `label`，无子选项时留空 |
-| 通道 | 实际输出的通道 `A` / `B` |
-| 操作 | `operation` 取值 |
-| 变化量 | 本次输出引起的强度变化量 |
+| 记录字段 | 说明                              |
+| -------- | --------------------------------- |
+| 时间     | 触发时刻                          |
+| 模块     | 插件模块标识（`IPlugin::name()`） |
+| 事件     | 事件的 `label`                    |
+| 子选项   | 子选项的 `label`，无子选项时留空  |
+| 通道     | 实际输出的通道 `A` / `B`          |
+| 操作     | `operation` 取值                  |
+| 变化量   | 本次输出引起的强度变化量          |
 
 ## 波形数据
 
@@ -483,10 +505,10 @@ ramp 的目标值是该子选项按 `mode` 算出的值，每帧对累加器 ±`
 
 存储与资源中的帧一律大写、无空白、无分隔符、无 `0x` 前缀。
 
-| 版本 | 长度约束 | 校验入口 |
-| --- | --- | --- |
-| V3 | 固定 16 个十六进制字符（8 字节） | `Wave::normalize_hex_frame(text, 8)` |
-| V2 | 偶数长度合法 HEX，帧长不固定 | `Wave::normalize_hex_frame(text, 0)` |
+| 版本 | 长度约束                         | 校验入口                             |
+| ---- | -------------------------------- | ------------------------------------ |
+| V3   | 固定 16 个十六进制字符（8 字节） | `Wave::normalize_hex_frame(text, 8)` |
+| V2   | 偶数长度合法 HEX，帧长不固定     | `Wave::normalize_hex_frame(text, 0)` |
 
 `normalize_hex_frame` 先去掉空白与 `, ; : - _` 分隔符、去掉开头的 `0x`，再校验字符集与长度，返回大写帧；任一环节不合规返回空串。读取侧一律走它：`0x0a 0a0a 0a00 000000` 被规范成 `0A0A0A0A00000000`，而 `0A0A0A0A0000ZZ00`（非 HEX）、`0A0A0A0A0000000`（15 字符）、`A1010`（奇数长度）被拒绝。
 
@@ -671,3 +693,61 @@ V2 与 V3 同时写出，缺哪一套就写空数组，界面与日志同时标�
 **导入时自动登记**：JSON 导入里出现、且标签库里没有的名字自动登记进「用户自定义」分类（大小写不敏感去重），只有真正写进库的波形上的标签才登记；导入不自建分类，也不把标签塞进内置标签表。`.pulse` 与 zip 归档不带标签。
 
 **界面与写入入口**：`WaveBridge::tagCategories` 投影分类列表（每项含 `name` / `builtin` / `tags`，每个标签带 `builtin` / `usage` / `checked` / `locked`），写入口是 `createTagCategory` / `renameTagCategory` / `moveTagCategory` / `removeTagCategory` / `createTagInCategory`，写后由 `tagsChanged` 让 QML 重绑。新名字重复（大小写不同）沿用库里已有的写法，不产生第二条；已属于别的分类时拒绝并说明；空名字忽略；超过 32 个字符拒绝并弹 Toast 说明。
+
+## 设备协议
+
+蓝牙直连与内置中转服务各自有一套字节级协议，驱动的实现说明见 `src/README.md`，这里只记协议本身。
+
+### 数值与输出通道
+
+| 模块 | 数值定义表 | 字段 |
+| --- | --- | --- |
+| `paw_<MAC 后四位>` | `paw_values` | `button` / `param` / `event_id` / `accel` / `angle_x,y,z` / `voltage` / `battery`（均带钳制范围） |
+| `civet_<MAC 后四位>` | `civet_values` | `pressure`（0.01 kPa）/ `battery` / `raw` |
+
+- 爪印的 `D0` 10Hz 全量数据默认不落值，仅 `app.devices.paw.d0_values` 为 true 时写入；灵猫被阈值丢弃的气压帧计入 `civet_suppressed()`。
+- 负鼠 `support_state()` 固定实验性，类声明为 `OpossumBleController : IOutputDevice`；两类输入设备是纯 `QObject`，不实现该接口。
+- 输出目标按通道读写 `app.output.<A \| B>.target`（本版只有 `coyote` 一个可选值），入口为 `outputTargets()` / `outputTarget()` / `setOutputTarget()`；输出设备实例经 `attach_output()` / `detach_output()` 动态接入，默认设备评选见 `pick_default_device()`。
+
+### 型号识别
+
+型号按蓝牙名前缀 `47L1xxxx` 查 `kModelTable`（每项含型号段 / 显示名 / 驱动是否已实现 / 是否经实机验证 / 输出能力 / 类型 / 行内提示覆盖）；前缀按**先长后短**匹配，`47L120100` 排在 `47L120` 之前。未登记的 `47L1` 前缀与非 `47L1` 设备标注「暂不支持」且拒绝连接。扫描结果先按该 MAC 记忆的型号（`app.devices.<MAC>.model`）识别，记忆命中时按记忆型号的状态处理。
+
+### 郊狼 V3（`47L121`）
+
+- 每 100ms 写 **B0**：强度 + 双通道波形。
+- **BF** 承载软上限与平衡参数；**B1** 为强度回执。
+- 电量特征 `0x1500`：订阅通知并主动读取一次，两者回包都解析成百分比；连接期间每 60 秒再读一次，重连后按最近一次绝对强度重发。
+- 无回执不重发；蓝牙在线时强度回执只认 BLE 的 B1，中转回执只记录不外发。
+
+### 负鼠 V1（`47L127`）
+
+- 每 100ms 写 **B0**（双通道强度字节）、**B3** 强度指令（`0xFF` 表示该通道不改）、**B2** 屏幕强度同步。
+- **B2 三级回退**：24 字节完整形态失败后回退 20 字节截断形态，再失败置「屏幕同步不可用」并只记一条 WARN。
+- 波形帧取郊狼 V3 帧的第 4~7 字节（丢弃频率，有损转换）；非法帧跳过并静音。
+- **B0 无回执**，每次写入后主动发 `outputWaveChanged`；B3 有回执。
+- D0 按键数据本版未接入，只记一次 DEBUG。
+
+### 爪印 V1.1（`47L120`）
+
+- GATT 与郊狼 V3 相同，但**没有电量服务**；纯输入设备，不实现 `IOutputDevice`。
+- 服务发现完成后立即写 **50 指令**（17 字节，触发设置长度必须 15），以 `51` 消息为回执；无回执重试一次（共 2 次）后记 `LOG_ERROR` 并经 `errorOccurred` 提示。断连重连走同一条 `write_config()`。
+- 触发模式：`trigger_settings_none()` = `0x00`、`trigger_settings_button()` = `0x05`；`button_settings_byte()` 的 bit7 为抬起、bit6 为角度子模式、bit5~3 与 bit2~0 为消抖。
+- 消息解析 `parse_message()`：`51/5A/5B/5C/D0/F1`，长度或固定字节不符一律按未识别处理；`F1` 阈值展示时按 `halve_threshold()` 除以 `/2`。
+- 解析结果转成 `deviceInfoReceived` / `triggerStarted` / `triggerCancelled` / `paramChanged` / `physicalDataReceived` / `angleThresholdsChanged`。
+
+### 灵猫 V1（`47L124`）
+
+- 服务 `0x180C`、写 `0x150A`、通知 `0x150B`；电量走 `0x180A` / `0x1500`。
+- 服务发现完成后立即写 **50 指令**（17 字节，开气压上报）。协议没有定义 50 的回执，以**首帧 D0 视为生效**；无上报重试一次（共 2 次）后记 `LOG_ERROR`。断连重连走同一条 `write_report_command()`。
+- `build_report_command()` / `build_report_start()` / `build_report_stop()` 产出 50 指令，`build_command66()` / `build_command66_wide()` 产出 66 指令的两形态；50 指令里的 `0xD0` 开启气压上报。
+- **D0 宽容解析**（`parse_report()`）：长度 ≥ 10 字节才取第 8、9 字节（小端），不足 10 字节丢弃并计数；气压 `pressure_kpa()` = 原始值 ÷ 100（单位 kPa），电量 `battery_percent()` 按 1 字节百分比；解析结果转成 `pressureReceived`，电量转成 `batteryReceived`。
+- `resetPressureZero()` 写 **66 指令**：13 字节形态失败回退 14 字节形态，两次都失败只记 WARN。
+- 数值与事件的落地口径（`pressure` 单位 0.01 kPa、`app.devices.civet.pressure_epsilon` 缺省 10）见 [内置设备声明](#内置设备声明)。
+
+### 中转服务
+
+- 应用内托管 V3（默认 9999）与 V4（默认 9998）两个端口；V4 维护被控方设备列表并下发 `device.op`。
+- 处理 clientId 分配、bind 配对、心跳、断开通知，以及强度 / 波形 / 清除指令与回传解析。
+- 配对载荷由 `pairing_url()` 按官方终端二维码协议拼成：官网下载地址 + `DGLAB-SOCKET` 标签 + `ws://<ip>:<V3 端口>/<终端 ID>`，载荷里恰好两个 `#`；`pairing_url_display()` 另给界面展示用的裸 V3 地址。V4 端口继续监听，但不进入二维码。
+- 地址选择由 `IpSelector`（`app.network.*`）提供：手动选中优先 → 按黑白名单自动 → 回退 `127.0.0.1`。

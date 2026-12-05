@@ -1,7 +1,9 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # 在构建期以「可配置严格度」运行模块环检查：
-#   默认（DGLAB_STRICT_MODULE_CYCLES=ON）直接失败——环已清零，回归必须挡住；
+#   默认（DGLAB_STRICT_MODULE_CYCLES=ON）直接失败
 #   传 -DDGLAB_STRICT_MODULE_CYCLES=OFF 只打印警告，仅用于临时排查
-# 环的成因、清零判据见 docs/architecture.md 的分类
 foreach(var PY SCRIPT STRICT)
 	if(NOT DEFINED ${var})
 		message(FATAL_ERROR "CheckModuleCycles.cmake 需要 -D${var}=...")

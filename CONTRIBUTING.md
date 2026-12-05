@@ -2,7 +2,7 @@
 
 ## 构建
 
-依赖：Qt 6（Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets、Concurrent）与支持 C++20 的编译器。版本门槛、各平台安装方式与打包细节见 [docs/architecture.md](docs/architecture.md)。
+依赖：Qt 6.12.1（Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets、Concurrent）与支持 C++20 模块的编译器（GCC 14+ / Clang 20+ / MSVC 19.4+）。各平台安装方式与打包细节见 [docs/architecture.md](docs/architecture.md)。
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/qt
@@ -52,7 +52,7 @@ cmake --build build --config Release
 - <body>
 ```
 
-  `type` 取 `feat` / `fix` / `docs` / `style` / `refactor` / `perf` / `test` / `chore`，`scope` 为模块名（如 `config`、`rule`、`ui`），两者用英文；`subject` 与 `body` 用中文，body 简述关键变动；关闭 Issue 在 footer 写 `Closes #123`。
+`type` 取 `feat` / `fix` / `docs` / `style` / `refactor` / `perf` / `test` / `chore`，`scope` 为模块名（如 `config`、`rule`、`ui`），两者用英文；`subject` 与 `body` 用中文，body 简述关键变动；关闭 Issue 在 footer 写 `Closes #123`。
 
 - 提交前构建通过、`ctest` 全绿。
 - PR 提交到 `main` 分支，内容写明解决什么问题（关联 Issue）、改动概述与破坏性变更；CI 失败先修复，再按审查意见修改。

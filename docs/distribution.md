@@ -1,32 +1,32 @@
 # 分发链路
 
-应用与插件各有一条发布线：应用打 `v<版本>` 标签，插件打 `<插件>-v<版本>` 标签。两条线的产物都落在 GitHub Release 上，再由 Cloudflare 上的同一个静态资源 Worker 汇总成两份清单交给宿主读取。
+应用与插件各有一条发布线：应用打 `v<版本>` 标签触发发布；插件由手动触发 `workflow_dispatch` 发布，发布标签由工作流按输入拼成、建在插件仓库的 `main` 上，主仓库不打这类标签。两条线的产物都落在 GitHub Release 上，再由 Cloudflare 上的同一个静态资源 Worker 汇总成两份清单交给宿主读取。
 
 两条线的产物互不包含：应用安装包与压缩包里没有插件（app 构建固定 `-DDGLAB_BUILD_PLUGINS=OFF`，各工作流断言安装目录与包内都不存在 `plugins/`），插件只经插件线构建，用户从插件市场装到 `<程序目录>/plugins/` 下。唯一同时属于两者的是共享库 `dglab_plugin_sdk`：随应用分发，不随插件 zip 分发。
 
 ## 两条发布线
 
-| 维度 | 应用发布 | 插件发布 |
-| --- | --- | --- |
-| 触发标签 | `v<主>.<次>.<修订>`，如 `v2.5.0` | `<插件>-v<主>.<次>.<修订>`，如 `warthunder-v0.1.0` |
-| 工作流 | `.github/workflows/release-all.yml` | `.github/workflows/plugin-release.yml` |
-| 构建范围 | 全部平台的全部产物 | 只有标签点名的那个插件 |
-| 插件动态库 | 不含 | 每个插件一份 `<插件>-<版本>-<平台>.zip` |
-| 产物落点 | 主仓库 Release | 插件仓库 `DG-LAB-Client-Plugin` 的 Release |
-| 生成的清单 | `manifest.json`（应用自更新） | `registry.json`（插件市场） |
-| 消费方 | 客户端自更新 | 客户端插件市场 |
+| 维度       | 应用发布                              | 插件发布                                   |
+| ---------- | ------------------------------------- | ------------------------------------------ |
+| 触发方式   | 标签 `v<主>.<次>.<修订>`，如 `v1.0.0` | `workflow_dispatch` 手动填插件名与版本     |
+| 工作流     | `.github/workflows/release-all.yml`   | `.github/workflows/plugin-release.yml`     |
+| 构建范围   | 全部平台的全部产物                    | 只有输入点名的那个插件                     |
+| 插件动态库 | 不含                                  | 每个插件一份 `<插件>-<版本>-<平台>.zip`    |
+| 产物落点   | 主仓库 Release                        | 插件仓库 `DG-LAB-Client-Plugin` 的 Release |
+| 生成的清单 | `manifest.json`（应用自更新）         | `registry.json`（插件市场）                |
+| 消费方     | 客户端自更新                          | 客户端插件市场                             |
 
-两条线互斥：`plugin-release.yml` 对 `^v[0-9]` 开头的标签有守卫，遇到 `v1.2.3` 这类标签直接以「标签归属错误」失败。
+两条线互斥：应用发布只认 `v*` 标签，插件发布只由 `workflow_dispatch` 触发，互不交叉。主仓库不打 `<插件>-v<版本>` 这类标签——标签只存在于主仓库、插件仓库里没有，会让插件仓库的 Release 标签悬空；发布标签由工作流按输入拼成 `<插件>-v<版本>`，并显式 `--target main` 建在插件仓库自己的 `main` 上。
 
 ## 插件发布
 
-### 标签与校验
+### 输入与校验
 
-标签格式 `<插件>-v<主>.<次>.<修订>`，`<插件>` 为 `plugins/` 下的目录名，版本必须是三段数字。工作流解析标签后校验四项：`plugins/<插件>/meta/plugin.json` 存在、其中 `id` 等于标签里的插件名、`version` 等于标签里的版本、`plugins/<插件>/CMakeLists.txt` 含 `dgl_add_plugin(dgl_<插件>_plugin ...)`（根 `CMakeLists.txt` 按 `plugins/*/CMakeLists.txt` 扫描，见 [architecture.md](architecture.md)）。
+通过 `workflow_dispatch` 手动填写插件名与版本：`<插件>` 为 `plugins/` 下的目录名，版本必须是三段数字。工作流按输入拼成发布标签 `<插件>-v<版本>`，并校验四项：`plugins/<插件>/meta/plugin.json` 存在、其中 `id` 等于输入的插件名、`version` 等于输入的版本、`plugins/<插件>/CMakeLists.txt` 含 `dgl_add_plugin(dgl_<插件>_plugin ...)`（根 `CMakeLists.txt` 按 `plugins/*/CMakeLists.txt` 扫描，见 [architecture.md](architecture.md)）。
 
-`workflow_dispatch` 手动填插件名与版本，效果等价于打同名标签。
+发布标签不来自 `ref` 解析，而是由工作流按输入拼成，并 `--target main` 建在插件仓库自己的 `main` 上；主仓库不产生该标签。
 
-侧车 `plugin.json` 的 `version` 是 zip 内的版本依据，与标签版本不一致时 CI 以「版本不一致」失败；`id` 与目录名不一致时以「标识不一致」失败。
+侧车 `plugin.json` 的 `version` 是 zip 内的版本依据，与输入的版本不一致时 CI 以「版本不一致」失败；`id` 与目录名不一致时以「标识不一致」失败。
 
 ### 四个平台与产物结构
 
@@ -47,7 +47,7 @@ warthunder-0.1.0-windows-x64.zip
 
 ### 发布到插件仓库
 
-`publish` job 在插件仓库创建或更新同名标签的 Release，用 `gh release upload --clobber` 上传四份 zip；随后重新生成 `registry.json` 并部署 Worker。插件源码与动态库不进主仓库的 Release。
+`publish` job 在插件仓库创建或更新标签 `<插件>-v<版本>` 的 Release（`--target main`，指向插件仓库自己的 `main`），用 `gh release upload --clobber` 上传四份 zip；随后重新生成 `registry.json` 并部署 Worker。插件源码与动态库不进主仓库的 Release。
 
 ## 应用发布
 
@@ -59,7 +59,7 @@ warthunder-0.1.0-windows-x64.zip
 
 ```json
 {
-    "version": "2.5.0",
+    "version": "1.0.0",
     "release_notes": "本版本的说明正文",
     "release_url": "https://github.com/<仓库>/releases/tag/v2.5.0",
     "platforms": {
@@ -144,22 +144,19 @@ binding = "ASSETS"
 ## 插件发布操作清单
 
 1. 在 `plugins/<插件>/` 下写源码，侧车目录放 `plugin.json`，在该目录的 `CMakeLists.txt` 里用 `dgl_add_plugin(dgl_<插件>_plugin ... META_DIR meta)` 注册；用到 SDK 就补 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`；Python 脚本放 `plugins/<插件>/meta/python/`。
-2. 侧车 `id` 与 `plugins/` 下的目录名一致，`version` 与本轮标签版本一致。
+2. 侧车 `id` 与 `plugins/` 下的目录名一致，`version` 与本轮输入的版本一致。
 3. 封面图片传到插件仓库 `banners/`，侧车 `banner` 填其绝对 https URL。
 4. 先本地确认可编译：`cmake --build build --target dgl_<插件>_plugin --config Release`；同步更新 `CHANGELOG.md` 与 [release-notes.md](release-notes.md) 的对应小节。
-5. 推送代码，打标签 `<插件>-v<主>.<次>.<修订>` 并 push。
+5. 推送代码，在 GitHub Actions 里手动触发 `plugin-release.yml`，填入插件名与本轮版本。
 6. 等 `plugin-release.yml` 绿灯：Release 上有四份 `<插件>-<版本>-<平台>.zip`，`publish` job 重新生成 `registry.json` 并部署 Worker。
 7. 只改插件、不改应用版本时不碰 `config/main.json` 的 `app.version`，也不打 `v*` 标签。
 
-标签打错需重建时先删远端标签再重推：
+输入版本填错需重建时，先在插件仓库删掉对应 Release 与标签（标签由工作流建在插件仓库，主仓库没有可删的标签），再重新触发 `plugin-release.yml`：
 
 ```bash
-git push origin :refs/tags/warthunder-v0.1.0
-git tag -d warthunder-v0.1.0
-git tag warthunder-v0.1.0
-git push origin warthunder-v0.1.0
+gh release delete myplugin-v0.1.0 --repo CrimsonSeraph/DG-LAB-Client-Plugin --yes --cleanup-tag
 ```
 
-插件仓库里已有的同名 Release 与旧资产由重跑覆盖；改版本号时把 `plugin.json` 与标签一起改到新版本。
+插件仓库里已有的同名 Release 与旧资产由重跑覆盖；改版本号时把 `plugin.json` 与输入版本一起改到新版本，再触发工作流。
 
 相关文档：[plugin-development.md](plugin-development.md)（接口、侧车字段与构建示例）、[../deploy/cloudflare/README.md](../deploy/cloudflare/README.md)（Worker 目录结构、token 权限与本地预览）。

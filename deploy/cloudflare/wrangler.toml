@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # DG-LAB-Client 静态资源 Worker：插件清单与应用更新清单
 # 只托管 CI 生成的 public/ 目录，Cloudflare 侧不执行任何构建
 # directory 相对本文件所在目录解析，CI 先写好 public/ 里的两份清单再执行 wrangler deploy
