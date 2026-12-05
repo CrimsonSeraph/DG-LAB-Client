@@ -232,6 +232,7 @@ CoyoteBleController::DeviceProfile CoyoteBleController::identify(const QString& 
     // 非 47L1 前缀（手机、耳机、手环等）：不是 DG-LAB 设备，一律不支持
     profile.label = QStringLiteral("未知设备");
     profile.hint = QStringLiteral("非 DG-LAB 设备");
+    profile.type = QStringLiteral("unknown");
     return profile;
 }
 
