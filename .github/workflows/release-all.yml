@@ -32,7 +32,7 @@ on:
         type: boolean
         default: true
       build_macos:
-        description: "构建 macOS（universal）"
+        description: "构建 macOS（arm64）"
         type: boolean
         default: true
       sign:
@@ -265,7 +265,7 @@ jobs:
           sha_of() { sha256sum "$1" | awk '{print $1}'; }
 
           WIN_FILE=$(pick_one 'DG-LAB-Client-*-win64*.exe'      'Windows 安装包') || exit 1
-          MAC_FILE=$(pick_one 'DG-LAB-Client-*-macos-universal.dmg' 'macOS dmg')  || exit 1
+          MAC_FILE=$(pick_one 'DG-LAB-Client-*-macos-arm64.dmg' 'macOS dmg')  || exit 1
           LINUX_FILE=$(pick_one 'DG-LAB-Client-*-linux-x64.AppImage' 'Linux AppImage') || exit 1
 
           WIN_SHA=$(sha_of "$WIN_FILE")

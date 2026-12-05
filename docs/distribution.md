@@ -74,7 +74,7 @@ warthunder-0.1.0-windows-x64.zip
 
 ### 推荐包选择
 
-`release` job 按固定通配各挑一个文件：Windows 取 `DG-LAB-Client-*-win64*.exe`（NSIS 安装包）、macOS 取 `DG-LAB-Client-*-macos-universal.dmg`、Linux 取 `DG-LAB-Client-*-linux-x64.AppImage`；任一匹配不到，整个 job 失败。
+`release` job 按固定通配各挑一个文件：Windows 取 `DG-LAB-Client-*-win64*.exe`（NSIS 安装包）、macOS 取 `DG-LAB-Client-*-macos-arm64.dmg`、Linux 取 `DG-LAB-Client-*-linux-x64.AppImage`；任一匹配不到，整个 job 失败。
 
 Release 里同时上传的 `zip`、`7z`、`tar.gz`、`tgz`、`deb`、`rpm`、`msi`、`pkg` 供用户手动下载，不参与自更新：客户端只读 `manifest.json` 里那一个 `file` / `url`。换推荐包形态改的是 `release` job 里的挑包规则。
 

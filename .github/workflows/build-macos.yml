@@ -13,8 +13,8 @@
 #   3) 签名顺序：编译 → macdeployqt → 签名 → dmg/zip → 公证 → stapler
 #   4) 产物精简：只产出 dmg 与 zip（不再产出 without-Python / CPack 重复格式），
 #      以降低 upload-artifact 的内存峰值并缩短上传时间
-#   5) 构建门槛：CMake >= 3.28、AppleClang >= 16（C++20 模块扫描）；macos-latest
-#      自带工具链已满足，故本文件不固定编译器与 CMake 版本
+#   5) 构建门槛：CMake >= 3.28、Clang >= 20（C++20 模块扫描）；AppleClang 不被支持，
+#      故本文件用 Homebrew LLVM 并把 CC/CXX 指过去
 name: build-macos
 
 on:
@@ -141,7 +141,7 @@ jobs:
           "$LLVM_PREFIX/bin/clang++" --version
           echo "CC=$LLVM_PREFIX/bin/clang" >> "$GITHUB_ENV"
           echo "CXX=$LLVM_PREFIX/bin/clang++" >> "$GITHUB_ENV"
-      - name: 配置 CMake（Ninja，通用二进制，Release）
+      - name: 配置 CMake（Ninja，arm64，Release）
         shell: bash
         run: |
           set -euo pipefail

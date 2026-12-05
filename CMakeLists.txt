@@ -98,7 +98,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 # 打开 C++20 模块的依赖扫描：每个模块单元先编出 IFC，引用方再拿 IFC 编译。
-# 因此 CMake 需 >= 3.28、编译器需 GCC >= 14 / Clang >= 16 / MSVC >= 19.4。
+# 因此 CMake 需 >= 3.28、编译器需 GCC >= 14 / Clang >= 20 / MSVC >= 19.4。
 # 阶段 0 只打开开关（尚无 .cppm，产物不变），源码迁移见 docs/module-graph.json
 set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 
