@@ -865,7 +865,7 @@ target_link_libraries(dglab_modules
 		nlohmann_json
 )
 
-target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml Qt::Gui)
+target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml Qt::Gui miniz)
 target_include_directories(dglab_modules
 	PUBLIC
 		${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -1072,11 +1072,13 @@ if(DGLAB_BUILD_TESTS)
 	enable_testing()
 	add_executable(event_engine_test
 		tests/event_engine_test.cpp
+		${RULE}
 	)
 	# EventMath / EventConflict 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_engine_test
 		PRIVATE
 			Qt::Core
+			Qt::Qml
 			dglab_modules
 	)
 	target_include_directories(event_engine_test
