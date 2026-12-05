@@ -89,9 +89,6 @@ if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 	)
 endif()
 
-# 引入 Qt 相关设置
-include(qt.cmake)
-
 # 引入 CMake 脚本
 include(cmake/Modules.cmake)
 include(cmake/Plugins.cmake)

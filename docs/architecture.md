@@ -72,7 +72,7 @@ DG-LAB-Client/
 │   └── ui/qml/                 # QML 界面：MainWindow、pages/、home/、dialogs/、components/、style/
 ├── third_party/                # 第三方文件（nlohmann / miniz / qrcodegen）
 ├── CHANGELOG.md                # 更新日志
-├── CMakeLists.txt              # 主构建脚本（配套 CMakePresets.json、qt.cmake、cmake/）
+├── CMakeLists.txt              # 主构建脚本（配套 CMakePresets.json、cmake/）
 ├── CONTRIBUTING.md             # 贡献指南（配套 CodingStyle.md、CODE_OF_CONDUCT.md）
 ├── DGLABClient.qrc             # Qt 资源清单
 ├── LICENSE                     # 许可证（GPL-3.0-only）
