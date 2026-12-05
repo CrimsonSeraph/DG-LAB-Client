@@ -45,8 +45,9 @@ env:
   QT_VERSION: "6.12.1"
   PYTHON_VERSION: "3.10"
   # C++20 模块的扫描由 LLVM Clang 提供；GCC 14 有模块缺陷 (gcc bug 118049)，noble 默认的 GCC 13 也不支持扫描
-  CC: clang-20
-  CXX: clang++-20
+  # 用 llvm-20 的绝对路径：CMake 按编译器所在目录推导 clang-scan-deps（P1689 扫描器），/usr/bin 的符号链接会推导失败
+  CC: /usr/lib/llvm-20/bin/clang
+  CXX: /usr/lib/llvm-20/bin/clang++
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
   SCHEDULE_TMP: ${{ github.workspace }}/.ci-tmp
@@ -96,6 +97,8 @@ jobs:
             libxcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 \
             libdbus-1-3 libfontconfig1 libfreetype6 libsqlite3-0 zlib1g
+          test -x /usr/lib/llvm-20/bin/clang-scan-deps \
+            || { echo "::error title=缺少 clang-scan-deps::apt.llvm.org 的 clang-20 未装完整"; exit 1; }
           # 模块支持在 CMake 4.x 才稳定，固定 4.3.2 与本地一致
           python3 -m pip install --user "cmake==4.3.2"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
