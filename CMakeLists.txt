@@ -4,14 +4,14 @@ cmake_minimum_required(VERSION 3.28)
 project(DG-LAB-Client LANGUAGES CXX)
 
 # C++20 模块的编译器门槛（详见 docs/architecture.md 的「C++20 模块」一节）
-# 模块分区、IFC 与 moc -i 的接线都要求：GCC >= 14 / Clang(含 AppleClang) >= 16 / MSVC >= 19.4。
+# 模块分区、IFC 与 moc -i 的接线都要求：GCC >= 14 / Clang(含 AppleClang) >= 20 / MSVC >= 19.4。
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 	set(_dglab_mod_min 14)
 	set(_dglab_mod_min_desc "GCC 14")
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 	# AppleClang 有自己的版本口径（与上游 LLVM 版本号不同）
-	set(_dglab_mod_min 16)
-	set(_dglab_mod_min_desc "Clang/AppleClang 16")
+	set(_dglab_mod_min 20)
+	set(_dglab_mod_min_desc "Clang/AppleClang 20")
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 	set(_dglab_mod_min 19)
 	set(_dglab_mod_min_desc "MSVC 19.4 (cl 19.40)")

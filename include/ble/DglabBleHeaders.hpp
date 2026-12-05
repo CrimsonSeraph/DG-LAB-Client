@@ -24,6 +24,5 @@
 #include <QtGlobal>
 
 #include <algorithm>
-#include <functional>
 #include <limits>
 #include <memory>

@@ -26,7 +26,6 @@ module;
 #include <QtCore/qxptype_traits.h>
 
 #include <algorithm>
-#include <functional>
 #include <memory>
 
 module Dglab.Ble;
@@ -389,14 +388,14 @@ void CoyoteBleController::startScan() {
     QBluetoothPermission permission;
     permission.setCommunicationModes(QBluetoothPermission::Access);
 
-    qApp->requestPermission(permission, this, std::function<void(QPermission)>([this](QPermission perm) {
+    qApp->requestPermission(permission, this, [this](QPermission perm) {
         if (perm.status() == Qt::PermissionStatus::Granted) {
             do_start_scan();
         }
         else {
             set_status(QStringLiteral("蓝牙权限被拒绝"));
         }
-    }));
+    });
     return;
 #else
     do_start_scan();

@@ -45,8 +45,8 @@ env:
   QT_VERSION: "6.12.1"
   PYTHON_VERSION: "3.10"
   # C++20 模块的扫描由 LLVM Clang 提供；GCC 14 有模块缺陷 (gcc bug 118049)，noble 默认的 GCC 13 也不支持扫描
-  CC: clang-18
-  CXX: clang++-18
+  CC: clang-20
+  CXX: clang++-20
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
   SCHEDULE_TMP: ${{ github.workspace }}/.ci-tmp
@@ -85,9 +85,12 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          # cmake 由下方 pip 装 4.3.2（noble 仓库的 3.28 模块支持不完整）；编译器用 LLVM Clang 18 - GCC 14 有模块缺陷 (gcc bug 118049)，CMake 对 Clang 的模块扫描支持完整
+          # cmake 由下方 pip 装 4.3.2（noble 仓库的 3.28 模块支持不完整）；编译器用 LLVM Clang 20（apt.llvm.org）- GCC 14 有模块缺陷 (gcc bug 118049)
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/llvm.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-20 main" | sudo tee /etc/apt/sources.list.d/llvm20.list > /dev/null
+          sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build ccache patchelf file zsync imagemagick clang-18 lld-18 \
+            ninja-build ccache patchelf file zsync imagemagick clang-20 lld-20 \
             libgl1 libglx-mesa0 libegl1 libopengl0 \
             libxkbcommon0 libxkbcommon-x11-0 \
             libxcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \

@@ -156,7 +156,7 @@ DG-LAB-Client/
 
 ## 构建依赖
 
-- **编译器**：支持 C++20 模块（GCC 14+、Clang 16+、MSVC 19.4+）。门槛由模块扫描与模块单元编译决定。
+- **编译器**：支持 C++20 模块（GCC 14+、Clang 20+、MSVC 19.4+）。门槛由模块扫描与模块单元编译决定。
 - **CMake**：3.28 及以上（`CMAKE_CXX_SCAN_FOR_MODULES` 依赖扫描自 3.28 起覆盖各生成器）。
 - **Qt 6**：Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets（系统托盘菜单）、Concurrent。
 - **Python**（可选）：只用于打包第三方 Python 包（`PYTHON_PACKAGES_DIR`）。插件自带的 Python 脚本由宿主配置 `python.path` 指定的解释器执行，构建时不需要 Python。
@@ -164,13 +164,13 @@ DG-LAB-Client/
 | 平台 | 编译器 | 说明 |
 | --- | --- | --- |
 | Windows | MSVC 19.4+（14.4x 工具集） | VS 与 Ninja 两种生成器都可用 |
-| Linux | LLVM Clang 18+ | GCC 14 有模块缺陷（gcc bug 118049，`conflicting global module declaration`） |
+| Linux | LLVM Clang 20+ | GCC 14 有模块缺陷（gcc bug 118049，`conflicting global module declaration`） |
 | macOS | Homebrew LLVM Clang | AppleClang 不支持：CMake 的模块扫描只认 Clang / GCC / MSVC 三个编译器 ID，`find_package(Qt6)` 时即报「compiler does not provide a way to discover the import graph dependencies」，CMakeLists 对此显式报错 |
 
 macOS 构建单一架构（arm64）：clang 的 `-fmodule-output` 不能与多个 `-arch` 同用，通用二进制无法构建。
 
 
-CI 的 Linux 任务装 `clang-18` 并设 `CC/CXX`，macOS 任务 `brew install llvm` 后把 `CC/CXX` 指向 `$(brew --prefix llvm)/bin/clang(++)`。CI 的 Windows 任务用 VS 生成器，Linux / macOS 任务用 Ninja。
+CI 的 Linux 任务装 `clang-20` 并设 `CC/CXX`，macOS 任务 `brew install llvm` 后把 `CC/CXX` 指向 `$(brew --prefix llvm)/bin/clang(++)`。CI 的 Windows 任务用 VS 生成器，Linux / macOS 任务用 Ninja。
 
 第三方库：
 
