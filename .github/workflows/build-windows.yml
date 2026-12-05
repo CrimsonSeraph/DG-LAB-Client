@@ -79,17 +79,17 @@ jobs:
           else { throw "不支持的 Visual Studio 版本：$ver" }
           "generator=$gen" >> $env:GITHUB_OUTPUT
 
-      - name: 安装 Qt ${{ env.QT_VERSION }}（含 qtwebsockets）
-        uses: jurplel/install-qt-action@v4
+      - name: 缓存 Qt ${{ env.QT_VERSION }}
+        uses: actions/cache@v4
         with:
-          version: ${{ env.QT_VERSION }}
-          host: windows
-          target: desktop
-          arch: win64_msvc2022_64
-          dir: ${{ github.workspace }}/Qt
-          modules: qtwebsockets qtconnectivity
-          cache: true
-          cache-key-prefix: qt-windows-win64_msvc2022_64
+          path: ${{ github.workspace }}/Qt
+          key: qt-windows-${{ env.QT_VERSION }}-win64_msvc2022_64-qtwebsockets-qtconnectivity
+
+      # Qt 6.11 起 Windows 包改为按架构分目录，aqtinstall 不认新布局，install-qt-action 装不上 6.12.x
+      - name: 安装 Qt ${{ env.QT_VERSION }}（含 qtwebsockets / qtconnectivity）
+        shell: pwsh
+        run: |
+          ./scripts/install_qt_windows.ps1 -Version '${{ env.QT_VERSION }}' -TargetDir '${{ github.workspace }}/Qt' -Modules qtwebsockets,qtconnectivity
 
       - name: 设置 Python ${{ env.PYTHON_VERSION }}
         uses: actions/setup-python@v6
