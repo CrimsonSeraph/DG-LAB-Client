@@ -142,15 +142,6 @@ namespace {
 
 } // namespace
 
-void CoyoteBleController::PermissionHandler::operator()(QPermission perm) const {
-    if (perm.status() == Qt::PermissionStatus::Granted) {
-        controller->do_start_scan();
-    }
-    else {
-        controller->set_status(QStringLiteral("蓝牙权限被拒绝"));
-    }
-}
-
 CoyoteBleController::CoyoteBleController(QObject* parent)
     : QObject(parent) {
 }
@@ -397,7 +388,14 @@ void CoyoteBleController::startScan() {
     QBluetoothPermission permission;
     permission.setCommunicationModes(QBluetoothPermission::Access);
 
-    qApp->requestPermission(permission, this, PermissionHandler{.controller = this});
+    qApp->requestPermission(permission, this, [this](QPermission perm) {
+        if (perm.status() == Qt::PermissionStatus::Granted) {
+            do_start_scan();
+        }
+        else {
+            set_status(QStringLiteral("蓝牙权限被拒绝"));
+        }
+    });
     return;
 #else
     do_start_scan();

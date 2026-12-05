@@ -461,12 +461,6 @@ public:
         QString hint;                                   ///< 型号特定的行内提示（空表示按三态生成）
     };
 
-    /// @brief 蓝牙权限请求回调
-    struct PermissionHandler {
-        CoyoteBleController* controller;         ///< 发起请求的控制器
-        void operator()(QPermission perm) const; ///< 权限请求结果回调
-    };
-
     /// @brief 构建设备识别与扫描入口
     /// @param parent 父对象
     explicit CoyoteBleController(QObject* parent = nullptr);
