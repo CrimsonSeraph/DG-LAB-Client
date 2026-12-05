@@ -44,7 +44,7 @@ $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
 if (-not (Test-Path $sevenZip)) { throw "找不到 7z：$sevenZip" }
 
 $folder = "qt6_$compact"
-$baseUrl = "https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/$folder/${folder}_$Arch"
+$baseUrl = "https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/$folder/${folder}_$subArch"
 
 $updates = Join-Path $env:RUNNER_TEMP "qt-$compact-updates.xml"
 Write-Host "下载 Qt 仓库元数据：$baseUrl/Updates.xml"
