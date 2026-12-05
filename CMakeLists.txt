@@ -170,6 +170,16 @@ target_include_directories(miniz
 	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
 )
 
+# 第三方/常规模块：规则表达式求值（QJSEngine 求值不能进模块单元，见 include/rule/RuleExpression.hpp）
+# 单独成库，让 dglab_modules 的消费者（app 与各测试目标）都能拿到该符号
+add_library(rule_expression STATIC
+	src/rule/RuleExpression.cpp
+)
+target_include_directories(rule_expression
+	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+target_link_libraries(rule_expression PRIVATE Qt::Core Qt::Qml)
+
 # 查找 Qt
 # 项目使用的 Qt 模块清单：find_package 与 target_link_libraries 的取值来源。
 set(DGLAB_QT_MODULES
@@ -228,8 +238,7 @@ set(CORE_UPDATE
 # 规则层：Rule / RuleGraph / RuleManager 已迁到模块 Dglab.Rule
 # 只留门面头 RuleGraph.h（include/ui/RuleGraphBridge.h 仍在用）与 GMF 头集合
 set(RULE
-	# 源文件（常规 TU：QJSEngine 求值不能进模块单元，见 include/rule/RuleExpression.hpp）
-	src/rule/RuleExpression.cpp
+	# 源文件：RuleExpression.cpp 由 rule_expression 静态库提供（QJSEngine 求值不能进模块单元）
 	# 头文件
 	include/rule/DglabRuleHeaders.hpp
 	include/rule/RuleExpression.hpp
@@ -865,7 +874,7 @@ target_link_libraries(dglab_modules
 		nlohmann_json
 )
 
-target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml Qt::Gui miniz)
+target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml Qt::Gui miniz rule_expression)
 target_include_directories(dglab_modules
 	PUBLIC
 		${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -1072,13 +1081,11 @@ if(DGLAB_BUILD_TESTS)
 	enable_testing()
 	add_executable(event_engine_test
 		tests/event_engine_test.cpp
-		${RULE}
 	)
 	# EventMath / EventConflict 已迁到模块 Dglab.Event：实现由 dglab_modules 提供
 	target_link_libraries(event_engine_test
 		PRIVATE
 			Qt::Core
-			Qt::Qml
 			dglab_modules
 	)
 	target_include_directories(event_engine_test
