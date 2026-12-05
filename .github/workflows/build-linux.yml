@@ -44,7 +44,7 @@ concurrency:
 env:
   QT_VERSION: "6.12.1"
   PYTHON_VERSION: "3.10"
-  # C++20 模块的扫描由 LLVM Clang 提供；GCC 14 有模块缺陷 (gcc bug 118049)，noble 默认的 GCC 13 也不支持扫描
+  # C++20 模块的扫描由 LLVM Clang 提供；GCC 14 有模块缺陷 (gcc bug 118049)，jammy 默认的 GCC 11 也不支持扫描
   # 用 llvm-20 的绝对路径：CMake 按编译器所在目录推导 clang-scan-deps（P1689 扫描器），/usr/bin 的符号链接会推导失败
   CC: /usr/lib/llvm-20/bin/clang
   CXX: /usr/lib/llvm-20/bin/clang++
@@ -55,7 +55,8 @@ env:
 jobs:
   build:
     name: Linux x64
-    runs-on: ubuntu-24.04
+    # jammy（glibc 2.35）：linuxdeployqt 只接受 glibc <= 2.35 的宿主，24.04 的 2.39 会被直接拒绝
+    runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
       - name: 拉取源码
@@ -86,9 +87,9 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          # cmake 由下方 pip 装 4.3.2（noble 仓库的 3.28 模块支持不完整）；编译器用 LLVM Clang 20（apt.llvm.org）- GCC 14 有模块缺陷 (gcc bug 118049)
+          # cmake 由下方 pip 装 4.3.2（jammy 仓库的 3.22 不支持模块扫描）；编译器用 LLVM Clang 20（apt.llvm.org）- GCC 14 有模块缺陷 (gcc bug 118049)
           wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/llvm.asc > /dev/null
-          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-20 main" | sudo tee /etc/apt/sources.list.d/llvm20.list > /dev/null
+          echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-20 main" | sudo tee /etc/apt/sources.list.d/llvm20.list > /dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ninja-build ccache patchelf file zsync imagemagick clang-20 clang-tools-20 lld-20 \
@@ -110,7 +111,7 @@ jobs:
           python3 -m pip install --user "cmake==4.3.2"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/cmake" --version
-          # Ubuntu 24.04 起 libfuse2 改名 libfuse2t64，这里做兼容处理
+          # Ubuntu 24.04 起 libfuse2 改名 libfuse2t64；jammy 上直接是 libfuse2，这里做兼容处理
           sudo apt-get install -y --no-install-recommends libfuse2t64 \
             || sudo apt-get install -y --no-install-recommends libfuse2 \
             || echo "::warning title=缺少 libfuse2::将使用 APPIMAGE_EXTRACT_AND_RUN=1 运行 AppImage 工具"
