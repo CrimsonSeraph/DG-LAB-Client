@@ -37,7 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  QT_VERSION: "6.9.3"
+  QT_VERSION: "6.12.1"
   PYTHON_VERSION: "3.10"
   PLUGIN_REPO: CrimsonSeraph/DG-LAB-Client-Plugin
   # 封面对外基地址：registry Worker 的自定义域名。registry.json 的 banner 全部指向这里，

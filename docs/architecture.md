@@ -192,7 +192,7 @@ CI 的 Linux 任务装 `clang-18` 并设 `CC/CXX`，macOS 任务 `brew install l
 - **Qt / 第三方 / 系统头写在 `module;` global module fragment 里 `#include`**。
 - **GMF 里不出现 import**，门面头不进 GMF。
 
-**Q_OBJECT 分区**：moc 不认模块，元对象代码由构建期 `Qt6::moc -i <Name>.cppm` 生成 `.inc`，并入同名分区的实现单元（实测 Qt 6.9.3 + MSVC 19.52）：
+**Q_OBJECT 分区**：moc 不认模块，元对象代码由构建期 `Qt6::moc -i <Name>.cppm` 生成 `.inc`，并入同名分区的实现单元（实测 Qt 6.12.1 + MSVC 19.52）：
 
 1. 接口单元 `modules/<layer>/<Name>.cppm`：`module;` → GMF（只 include 本模块的 `include/<layer>/Dglab<Layer>Headers.hpp`）→ `export module Dglab.<Layer>:<Name>;` → `export class <Name> : public QObject { … };`（信号 / 槽 / `Q_PROPERTY` 原样保留）。`.cppm` 里不写 `Q_DECLARE_METATYPE`，也不进 `<QJSEngine>`。
 2. 实现单元 `src/<layer>/<Name>.cpp`：`module;` → GMF（本模块头集合、`core/DglabCoreHeaders.hpp`、用到 `LOG_MODULE` 时加 `core/DebugLog_macros.hpp`、moc 需要的四个 Qt 头与 `<memory>`）→ `module Dglab.<Layer>:<Name>;` → `import :<Name>;` → 成员定义 → 文件末尾 `#include "moc_<Name>.inc"`。

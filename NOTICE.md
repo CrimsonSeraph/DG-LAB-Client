@@ -29,7 +29,7 @@ These modules are licensed under the GNU Lesser General Public License, version 
 - License text: [`licenses/LICENSE.LGPLv3`](licenses/LICENSE.LGPLv3)
 - Upstream: <https://code.qt.io/cgit/qt/>
 
-The official release builds of this product currently use Qt 6.8 LTS (6.8.x). The exact Qt version used for any given build is reported by CMake at configure time (see the `Qt6_DIR` entry in `CMakeCache.txt`, or run `qmake -query QT_VERSION`).
+The official release builds of this product currently use Qt 6.12.1. The exact Qt version used for any given build is reported by CMake at configure time (see the `Qt6_DIR` entry in `CMakeCache.txt`, or run `qmake -query QT_VERSION`).
 
 ---
 

@@ -42,7 +42,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  QT_VERSION: "6.9.3"
+  QT_VERSION: "6.12.1"
   PYTHON_VERSION: "3.10"
   # C++20 模块的扫描由 LLVM Clang 提供；GCC 14 有模块缺陷 (gcc bug 118049)，noble 默认的 GCC 13 也不支持扫描
   CC: clang-18

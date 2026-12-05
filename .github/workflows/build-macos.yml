@@ -60,7 +60,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  QT_VERSION: "6.9.3"
+  QT_VERSION: "6.12.1"
   PYTHON_VERSION: "3.10"
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
