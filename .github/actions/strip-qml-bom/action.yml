@@ -1,0 +1,63 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: strip-qml-bom
+description: 移除 QML 文件的 UTF-8 BOM（跨平台，纯 BOM 文件会被清空而非写坏）
+
+inputs:
+  path:
+    description: 扫描目录（相对仓库根）
+    required: false
+    default: src/ui/qml
+  pattern:
+    description: 文件通配符
+    required: false
+    default: "*.qml"
+
+outputs:
+  count:
+    description: 实际清理的文件数
+    value: ${{ steps.strip.outputs.count }}
+
+runs:
+  using: composite
+  steps:
+    - name: strip BOM
+      id: strip
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        SCAN_DIR: ${{ inputs.path }}
+        SCAN_PATTERN: ${{ inputs.pattern }}
+      run: |
+        set -euo pipefail
+        export LC_ALL=C
+
+        dir="${SCAN_DIR:-src/ui/qml}"
+        pat="${SCAN_PATTERN:-*.qml}"
+
+        if [ ! -d "$dir" ]; then
+          echo "::error title=扫描目录不存在::$dir"
+          exit 1
+        fi
+
+        count=0
+        while IFS= read -r -d '' f; do
+          # 只读前 3 字节判断，避免 grep -P 在非 UTF-8 locale 下报错
+          bom="$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')"
+          [ "$bom" = "efbbbf" ] || continue
+
+          size="$(wc -c < "$f" | tr -d ' ')"
+          if [ "$size" -le 3 ]; then
+            # 纯 BOM 文件：直接清空（原 pwsh 的 3..2 反向切片会写坏）
+            : > "$f"
+          else
+            tail -c +4 "$f" > "$f.bomtmp"
+            mv "$f.bomtmp" "$f"
+          fi
+          echo "Removed BOM: $f"
+          count=$((count + 1))
+        done < <(find "$dir" -type f -name "$pat" -print0)
+
+        echo "清理 QML BOM 完成，共处理 $count 个文件"
+        echo "count=$count" >> "$GITHUB_OUTPUT"
