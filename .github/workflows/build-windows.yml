@@ -56,18 +56,7 @@ jobs:
           lfs: true
 
       - name: 清理 QML 文件 BOM
-        shell: pwsh
-        run: |
-          Get-ChildItem -Recurse -Filter *.qml src/ui/qml | ForEach-Object {
-            $bytes = [IO.File]::ReadAllBytes($_.FullName)
-            if ($bytes.Length -ge 3 -and
-                $bytes[0] -eq 0xEF -and
-                $bytes[1] -eq 0xBB -and
-                $bytes[2] -eq 0xBF) {
-              [IO.File]::WriteAllBytes($_.FullName, $bytes[3..($bytes.Length - 1)])
-              Write-Host "Removed BOM: $($_.FullName)"
-            }
-          }
+        uses: ./.github/actions/strip-qml-bom
 
       - name: 检测可用的 Visual Studio 生成器
         id: vs
@@ -122,6 +111,9 @@ jobs:
           exit 1
           }
 
+      - name: 启用 sccache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
       # C++20 模块的 GMF 头集合约定检查（规则见 docs/architecture.md）；构建时也会作为 dglab_modules 的依赖自动执行
       - name: Check module GMF headers
         run: python scripts/check_module_gmf.py
@@ -136,6 +128,7 @@ jobs:
         run: |
           cmake -S . -B build -G "$env:VS_GENERATOR" -A x64 `
             -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_CXX_COMPILER_LAUNCHER=sccache `
             -DCMAKE_PREFIX_PATH="$env:QTDIR" `
             -DPython_ROOT_DIR="$env:pythonLocation" `
             -DPYTHON_PACKAGES_DIR="${{ github.workspace }}/_packages" `
@@ -158,10 +151,77 @@ jobs:
           ctest -C Release --output-on-failure --test-dir build
           if ($LASTEXITCODE -ne 0) { throw "单元测试未通过" }
 
+      - name: 加载 MSVC 环境
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+            -property installationPath
+          if (-not $vsPath) { throw "未找到带有 C++ 工具的 Visual Studio 安装" }
+
+          $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
+          if (-not (Test-Path $vcvars)) { throw "vcvars64.bat 不存在：$vcvars" }
+
+          # 调用 vcvars64.bat 并捕获它设置的环境变量
+          $envLines = cmd /c "`"$vcvars`" && set"
+          $envMap = @{}
+          foreach ($line in $envLines) {
+            if ($line -match '^([^=]+)=(.*)$') {
+              $envMap[$matches[1]] = $matches[2]
+            }
+          }
+
+          # 持久化 VCINSTALLDIR 等变量，供后续步骤使用
+          foreach ($key in @("VCINSTALLDIR", "VSINSTALLDIR", "VCToolsInstallDir", "VCToolsVersion")) {
+            if ($envMap.ContainsKey($key)) {
+              "$key=$($envMap[$key])" >> $env:GITHUB_ENV
+            }
+          }
+
+          # 只把 vcvars 新增的 PATH 目录追加到 GITHUB_PATH（不覆盖已有 PATH）
+          $oldPathDirs = $env:PATH -split ';'
+          $newPathDirs = ($envMap["Path"] -split ';') | Where-Object {
+            $_ -and ($oldPathDirs -notcontains $_)
+          }
+          foreach ($dir in $newPathDirs) {
+            $dir >> $env:GITHUB_PATH
+          }
+
+          Write-Host "VCINSTALLDIR = $($envMap['VCINSTALLDIR'])"
+
       - name: 安装到 install_root
         shell: pwsh
         run: |
-          cmake --install build --prefix "$PWD/install_root" --config Release
+          # install 阶段的完整输出落盘到 install_root 之外，windeployqt 的 "To be deployed" 只在步骤日志里出现
+          # 管道末尾的 Tee-Object 不会改写 $LASTEXITCODE（它只由原生命令决定），但这里仍立刻取一次值，
+          # 避免后续 cmdlet 干扰；GitHub 给 pwsh 设的 $ErrorActionPreference=stop 会因合并 stderr 而误判，
+          # 所以只在这条命令期间放宽为 Continue，失败仍由退出码检查兜住。
+          $prevErrorAction = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          cmake --install build --prefix "$PWD/install_root" --config Release 2>&1 | Tee-Object -FilePath "$PWD/install_root.deploy.log"
+          $installExitCode = $LASTEXITCODE
+          $ErrorActionPreference = $prevErrorAction
+          if ($installExitCode -ne 0) { throw "cmake --install 失败（退出码 $installExitCode），完整日志见 install_root.deploy.log" }
+
+          # 验证 VC 运行库已部署
+          $vcRuntime = Get-ChildItem install_root/bin -Filter 'vcruntime140*.dll' -ErrorAction SilentlyContinue
+          if (-not $vcRuntime) {
+            Write-Host "::error title=缺少 VC 运行库::install_root/bin 下没有 vcruntime140*.dll"
+            Write-Host "请确认 VCINSTALLDIR 已在 install 前正确设置，或检查 windeployqt 的 --compiler-runtime 选项"
+            exit 1
+          }
+
+          $msvcp = Get-ChildItem install_root/bin -Filter 'msvcp140*.dll' -ErrorAction SilentlyContinue
+          if (-not $msvcp) {
+            Write-Host "::error title=缺少 VC 运行库::install_root/bin 下没有 msvcp140*.dll"
+            exit 1
+          }
+
+          Write-Host "VC 运行库检查通过："
+          $vcRuntime | ForEach-Object { Write-Host "  $($_.Name)" }
+          $msvcp    | ForEach-Object { Write-Host "  $($_.Name)" }
+
           if (-not (Test-Path "install_root/bin/DG-LAB-Client.exe")) {
             Write-Host "::error title=缺少可执行文件::install_root/bin/DG-LAB-Client.exe 不存在"
             Get-ChildItem install_root -Recurse | Select-Object -First 50 FullName
@@ -179,6 +239,73 @@ jobs:
               exit 1
           }
           Write-Host "检查通过：安装目录中没有插件（plugins/ 不存在，也没有 dgl_*_plugin.dll）"
+
+          # 测试产物断言：独立于 prune_test_artifacts.cmake，直接看落地的安装树，不假设剪除已生效
+          $strayTestExe = Get-ChildItem -Path install_root -Recurse -Filter '*_test.exe' -ErrorAction SilentlyContinue
+          if ($strayTestExe) {
+            Write-Host "::error title=安装包含测试可执行文件::install_root 下发现 *_test.exe：$($strayTestExe.FullName -join ', ')"
+            exit 1
+          }
+          $strayQtTest = Get-ChildItem -Path install_root -Recurse -Filter 'Qt6*Test*.dll' -ErrorAction SilentlyContinue
+          if ($strayQtTest) {
+            Write-Host "::error title=安装包含 Qt Test 运行时::install_root 下发现 Qt Test 动态库：$($strayQtTest.FullName -join ', ')"
+            exit 1
+          }
+          Write-Host "检查通过：install_root 下没有 *_test.exe，也没有 Qt6*Test*.dll"
+
+          # 主程序不得依赖 Qt Test：install 阶段跑的是 qt_generate_deploy_qml_app_script 生成的部署脚本（windeployqt），
+          # 只该带运行期需要的 Qt 模块，这里直接看 exe 的导入表
+          if (-not (Get-Command dumpbin -ErrorAction SilentlyContinue)) {
+            Write-Host "::error title=缺少 dumpbin::PATH 中没有 dumpbin，无法校验主程序导入表；请确认「加载 MSVC 环境」步骤把 VC 目录写进了 GITHUB_PATH"
+            exit 1
+          }
+          $mainExe = Join-Path $PWD 'install_root/bin/DG-LAB-Client.exe'
+          $exeDeps = @(& dumpbin /nologo /dependents $mainExe 2>&1 | ForEach-Object { "$_" })
+          $dumpbinExitCode = $LASTEXITCODE
+          if ($dumpbinExitCode -ne 0) {
+            Write-Host "::error title=dumpbin 执行失败::dumpbin /dependents 返回 $dumpbinExitCode，无法校验 $mainExe 的导入表"
+            $exeDeps | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" }
+            exit 1
+          }
+          $qtTestDep = $exeDeps | Where-Object { $_ -match 'Qt6(Quick)?Test' }
+          if ($qtTestDep) {
+            Write-Host "::error title=主程序依赖 Qt Test::$mainExe 的导入表出现 Qt Test：$($qtTestDep -join ' | ')"
+            $exeDeps | Where-Object { $_ -match 'Qt6' } | ForEach-Object { Write-Host "  $_" }
+            exit 1
+          }
+          Write-Host "检查通过：$mainExe 不依赖 Qt6Test / Qt6QuickTest"
+
+          # 插件 SDK 必须随应用分发（与插件本体相反：SDK 给第三方插件编译期用，必须留在安装包里）
+          if (-not (Test-Path "install_root/bin/dglab_plugin_sdk.dll")) {
+            Write-Host "::error title=缺少插件 SDK::install_root/bin/dglab_plugin_sdk.dll 不存在；插件 SDK 必须随应用分发，不得默认关闭其安装"
+            $sdkFiles = Get-ChildItem -Path install_root -Recurse -Filter 'dglab_plugin_sdk*' -ErrorAction SilentlyContinue
+            $sdkFiles | ForEach-Object { Write-Host "  命中：$($_.FullName)" }
+            Get-ChildItem -Path install_root/bin -Filter '*.dll' -ErrorAction SilentlyContinue |
+              Select-Object -First 40 | ForEach-Object { Write-Host "  bin/$($_.Name)" }
+            exit 1
+          }
+          Write-Host "检查通过：install_root/bin/dglab_plugin_sdk.dll 存在（SDK 随应用分发）"
+
+          # 日志侧语义（只告警不失败）：install 阶段的 windeployqt 把候选清单打在步骤日志里，这里复核落盘日志
+          $deployLog = Join-Path $PWD 'install_root.deploy.log'
+          if (Test-Path $deployLog) {
+            $deployLines = Get-Content -Path $deployLog
+            $toBeDeployed = $deployLines | Where-Object { $_ -match 'To be deployed' }
+            $logQtTest = $deployLines | Where-Object { $_ -match 'Qt6(Quick)?Test' }
+            if ($logQtTest) {
+              Write-Host "::warning title=install 阶段仍部署了 Qt Test"
+              if ($toBeDeployed) {
+                Write-Host "To be deployed 原文："
+                $toBeDeployed | ForEach-Object { Write-Host "  $_" }
+              }
+              Write-Host "命中 Qt Test 的原文："
+              $logQtTest | ForEach-Object { Write-Host "  $_" }
+            } else {
+              Write-Host "检查通过：install_root.deploy.log 中没有 Qt6Test / Qt6QuickTest"
+            }
+          } else {
+            Write-Host "::warning title=缺少部署日志::$deployLog 不存在，无法核对 windeployqt 的部署清单"
+          }
 
       - name: 剔除 qmltooling
         shell: pwsh
@@ -346,7 +473,7 @@ jobs:
         if: ${{ steps.signcheck.outputs.ready == 'true' }}
         shell: pwsh
         run: |
-          $setup = Get-ChildItem package -Filter '*setup.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $setup = Get-ChildItem package -Filter '*.exe' | Where-Object { $_.Name -notlike 'DG-LAB-Client.exe' } | Select-Object -First 1
           if (-not $setup) {
             Write-Host "::warning title=未找到安装包::package 下没有 setup.exe，跳过安装包签名"
             exit 0
@@ -421,7 +548,7 @@ jobs:
           {
             echo "### Windows x64 构建结果"
             echo ""
-            echo "- Qt 版本：${QT_VERSION}（win64_msvc2022_64，含 qtwebsockets）"
+            echo "- Qt 版本：${QT_VERSION}（win64_msvc2022_64，含 qtwebsockets / qtconnectivity）"
             echo "- Python：${PYTHON_VERSION}（websockets 打入 PYTHON_PACKAGES_DIR）"
             echo "- 签名：${{ steps.signcheck.outputs.ready == 'true' && '已执行' || '已跳过' }}"
           } >> "$GITHUB_STEP_SUMMARY"
