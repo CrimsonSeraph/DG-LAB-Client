@@ -90,6 +90,10 @@ endfunction()
 
 # 统一安装所有已登记插件；必须在主程序 install(TARGETS ... BUNDLE DESTINATION .) 之后调用
 function(dgl_install_plugins)
+	if(NOT DGLAB_INSTALL_PLUGINS)
+		message(STATUS "dgl_install_plugins: skipped (DGLAB_INSTALL_PLUGINS=OFF)")
+		return()
+	endif()
 	get_property(_plugins GLOBAL PROPERTY DGLAB_PLUGIN_TARGETS)
 	get_property(_meta_plugins GLOBAL PROPERTY DGLAB_PLUGIN_METAS)
 	foreach(_t IN LISTS _plugins)

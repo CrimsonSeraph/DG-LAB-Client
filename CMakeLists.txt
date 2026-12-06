@@ -1,5 +1,12 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # 要求 CMake 最低版本 3.28
 cmake_minimum_required(VERSION 3.28)
+# 兼容 CMP0177 策略
+if(POLICY CMP0177)
+	cmake_policy(SET CMP0177 NEW)
+endif()
 # project() 的 VERSION 只接受字面量；版本号在下方从配置读取后注入
 project(DG-LAB-Client LANGUAGES CXX)
 
@@ -117,6 +124,10 @@ option(DGLAB_BUILD_TESTS "构建单元测试" OFF)
 # 插件默认不构建（OFF）
 # 本地调试插件时显式传 -DDGLAB_BUILD_PLUGINS=ON
 option(DGLAB_BUILD_PLUGINS "构建 plugins/ 下的插件" OFF)
+
+# 插件安装开关：只控制安装阶段是否分发 plugins/，不控制插件是否构建
+# 插件发布线依赖默认安装行为，默认保持 ON
+option(DGLAB_INSTALL_PLUGINS "安装 plugins/ 下已构建的插件" ON)
 
 # 第三方库：nlohmann/json 单头文件（MIT）
 # 单文件 release（v3.12.0），来源与许可见 third_party/nlohmann/README.md
@@ -551,18 +562,28 @@ if(WIN32)
 endif()
 
 # 复制配置文件、Python脚本、资源、样式表（构建后）
+if(APPLE)
+	set(DGLAB_POST_BUILD_RES_DIR
+		"$<TARGET_BUNDLE_DIR:${PROJECT_NAME}>/Contents/Resources"
+	)
+else()
+	set(DGLAB_POST_BUILD_RES_DIR
+		"$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+	)
+endif()
+
 add_custom_command(
 	TARGET ${PROJECT_NAME}
 	POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/config"
-		"$<TARGET_FILE_DIR:${PROJECT_NAME}>/config"
+		"${DGLAB_POST_BUILD_RES_DIR}/config"
 	COMMENT "Copying configuration files to output directory"
 )
 add_custom_command(
 	TARGET ${PROJECT_NAME}
 	POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/python"
-		"$<TARGET_FILE_DIR:${PROJECT_NAME}>/python"
+		"${DGLAB_POST_BUILD_RES_DIR}/python"
 	COMMENT "Copying Python scripts to output directory"
 )
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/")
@@ -570,8 +591,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/")
 		TARGET ${PROJECT_NAME}
 		POST_BUILD
 		COMMAND ${CMAKE_COMMAND} -E copy_directory
-			"${CMAKE_CURRENT_SOURCE_DIR}/assets"
-			"$<TARGET_FILE_DIR:${PROJECT_NAME}>/assets"
+			"${CMAKE_CURRENT_SOURCE_DIR}/assets" "${DGLAB_POST_BUILD_RES_DIR}/assets"
 		COMMENT "Copying assets to output directory"
 	)
 endif()
@@ -766,6 +786,13 @@ target_include_directories(${PROJECT_NAME}
 		${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
 )
 
+# 为 dglab_modules 目标全局禁用该警告
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+	target_compile_options(dglab_modules
+		PRIVATE -Wno-include-angled-in-module-purview
+	)
+endif()
+
 # C++20 模块库：全部模块的单元
 add_library(dglab_modules STATIC)
 target_sources(dglab_modules
@@ -779,6 +806,7 @@ target_sources(dglab_modules
 	modules/core/DebugLogUtils.cppm
 	modules/core/AppConfig.cppm
 	modules/core/AppConfigUtils.cppm
+	modules/core/AppPaths.cppm
 	modules/core/ConfigManager.cppm
 	modules/core/MultiConfigManager.cppm
 	modules/core/ConfigStructs.cppm
@@ -826,6 +854,7 @@ target_sources(dglab_modules
 target_sources(dglab_modules
 	PRIVATE
 		src/core/AppConfig.cpp
+		src/core/AppPaths.cpp
 		src/core/ConfigManager.cpp
 		src/core/ConfigStructs.cpp
 		src/core/Console.cpp
@@ -869,9 +898,15 @@ target_link_libraries(dglab_modules
 		Qt::Bluetooth
 		Qt::WebSockets
 		nlohmann_json
+		miniz
 )
-
-target_link_libraries(dglab_modules PRIVATE Qt::Concurrent Qt::Qml Qt::Gui miniz rule_expression)
+target_link_libraries(dglab_modules
+	PRIVATE
+		Qt::Concurrent
+		Qt::Qml
+		Qt::Gui
+		rule_expression
+)
 target_include_directories(dglab_modules
 	PUBLIC
 		${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -1107,7 +1142,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Network
 			Qt::Qml
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(rule_graph_eval_test PRIVATE dglab_modules)
 	target_link_libraries(rule_graph_eval_test PRIVATE Qt::Concurrent)
@@ -1139,7 +1173,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Network
 			Qt::Qml
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(event_engine_module_test PRIVATE dglab_modules)
 	target_link_libraries(event_engine_module_test PRIVATE Qt::Concurrent)
@@ -1248,7 +1281,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Qml
 			Qt::Bluetooth
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(paw_device_test PRIVATE dglab_modules)
 	target_link_libraries(paw_device_test PRIVATE Qt::Concurrent)
@@ -1285,7 +1317,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Qml
 			Qt::Bluetooth
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(civet_device_test PRIVATE dglab_modules)
 	target_link_libraries(civet_device_test PRIVATE Qt::Concurrent)
@@ -1322,7 +1353,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Qml
 			Qt::Bluetooth
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(input_link_test PRIVATE dglab_modules)
 	target_link_libraries(input_link_test PRIVATE Qt::Concurrent)
@@ -1360,7 +1390,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Bluetooth
 			Qt::Concurrent
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(model_recognition_test PRIVATE dglab_modules)
 	target_include_directories(model_recognition_test
@@ -1395,7 +1424,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Qml
 			Qt::Concurrent
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(wave_library_test PRIVATE dglab_modules)
 	target_include_directories(wave_library_test
@@ -1427,7 +1455,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Network
 			Qt::Qml
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(wave_import_export_test PRIVATE dglab_modules)
 	target_link_libraries(wave_import_export_test PRIVATE Qt::Concurrent)
@@ -1460,7 +1487,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Network
 			Qt::Qml
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(wave_zip_test PRIVATE dglab_modules)
 	target_link_libraries(wave_zip_test PRIVATE Qt::Concurrent)
@@ -1493,7 +1519,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Network
 			Qt::Qml
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(wave_tag_test PRIVATE dglab_modules)
 	target_link_libraries(wave_tag_test PRIVATE Qt::Concurrent)
@@ -1525,7 +1550,6 @@ if(DGLAB_BUILD_TESTS)
 			Qt::Network
 			Qt::Qml
 			nlohmann_json
-			miniz
 	)
 	target_link_libraries(config_reload_test PRIVATE dglab_modules)
 	target_link_libraries(config_reload_test PRIVATE Qt::Concurrent)
@@ -1593,6 +1617,18 @@ else()
 	set(DGLAB_APP_DIR ".")
 endif()
 
+# macOS bundle 内资源目录：Contents/Resources
+if(APPLE)
+	set(DGLAB_RESOURCES_DIR "${PROJECT_NAME}.app/Contents/Resources")
+else()
+	set(DGLAB_RESOURCES_DIR "${DGLAB_APP_DIR}")
+endif()
+
+install(
+	FILES packaging/top.crimsonseraph.dglab-client.metainfo.xml
+	DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/metainfo
+)
+
 install(
 	TARGETS ${PROJECT_NAME}
 	RUNTIME DESTINATION ${DGLAB_APP_DIR}
@@ -1615,16 +1651,16 @@ else()
 endif()
 install(
 	DIRECTORY python/
-	DESTINATION "${DGLAB_APP_DIR}/python"
+	DESTINATION "${DGLAB_RESOURCES_DIR}/python"
 	FILES_MATCHING PATTERN "*.py"
 )
 install(
 	DIRECTORY config/
-	DESTINATION "${DGLAB_APP_DIR}/config"
+	DESTINATION "${DGLAB_RESOURCES_DIR}/config"
 	FILES_MATCHING PATTERN "*.json"
 )
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/")
-	install(DIRECTORY assets/ DESTINATION "${DGLAB_APP_DIR}/assets")
+	install(DIRECTORY assets/ DESTINATION "${DGLAB_RESOURCES_DIR}/assets")
 endif()
 
 # Qt 部署工具
@@ -1760,14 +1796,16 @@ elseif(APPLE)
 	# macOS: 复制 libpython 动态库
 	get_target_property(PYTHON_LIB_PATH Python::Python IMPORTED_LOCATION)
 	if(PYTHON_LIB_PATH AND EXISTS "${PYTHON_LIB_PATH}")
-		install(FILES "${PYTHON_LIB_PATH}" DESTINATION lib)
-	else()
-		message(WARNING "Could not find libpython.dylib, Python subprocess may fail")
+		# dylib 放 Contents/Frameworks，避免 Resources 下出现 Mach-O
+		install(
+			FILES "${PYTHON_LIB_PATH}"
+			DESTINATION "${PROJECT_NAME}.app/Contents/Frameworks"
+		)
 	endif()
 	if(Python_STDLIB)
 		install(
 			DIRECTORY "${Python_STDLIB}/"
-			DESTINATION python/Lib
+			DESTINATION "${DGLAB_RESOURCES_DIR}/python/Lib"
 			FILES_MATCHING
 				PATTERN "*.py"
 				PATTERN "__pycache__"
@@ -1800,7 +1838,7 @@ endif()
 # 复制自定义 Python 脚本
 install(
 	DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/python/
-	DESTINATION "${DGLAB_APP_DIR}/python"
+	DESTINATION "${DGLAB_RESOURCES_DIR}/python"
 	FILES_MATCHING PATTERN "*.py"
 )
 
@@ -1815,7 +1853,7 @@ set(
 if(PYTHON_PACKAGES_DIR AND EXISTS "${PYTHON_PACKAGES_DIR}")
 	install(
 		DIRECTORY "${PYTHON_PACKAGES_DIR}/"
-		DESTINATION "${DGLAB_APP_DIR}/python/Lib/site-packages"
+		DESTINATION "${DGLAB_RESOURCES_DIR}/python/Lib/site-packages"
 		PATTERN "__pycache__"
 		EXCLUDE
 	)
@@ -1836,6 +1874,7 @@ set(CPACK_PACKAGE_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_CONTACT "your-email@example.com")
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+set(CPACK_PACKAGE_FILE_NAME "DG-LAB-Client-${APP_VERSION}-windows-x64-setup")
 
 if(WIN32)
 	set(CPACK_GENERATOR "NSIS;ZIP")
@@ -1905,3 +1944,7 @@ set(CPACK_NSIS_PACKAGE_NAME "DG-LAB Client")
 dgl_install_plugins()
 
 include(CPack)
+
+# 安装阶段收尾：剪除 Qt Test 运行时、断言测试可执行文件未进入安装前缀、断言插件 SDK 已安装
+# 必须排在所有 install 规则之后（Windows 下 windeployqt 的部署脚本也在它之前执行）
+install(SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/prune_test_artifacts.cmake")
