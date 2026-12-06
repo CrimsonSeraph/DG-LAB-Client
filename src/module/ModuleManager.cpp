@@ -1166,7 +1166,7 @@ std::string ModuleManager::resolve_plugin_dir() const {
     QDir dir(QString::fromStdString(configured));
     if (dir.isRelative()) {
         // 相对路径相对于程序目录解析
-        dir = QDir(QCoreApplication::applicationDirPath() + "/" + QString::fromStdString(configured));
+        dir = QDir(AppPaths::resolve_app_relative(QString::fromStdString(configured)));
     }
     return QDir::cleanPath(dir.absolutePath()).toStdString();
 }

@@ -878,8 +878,10 @@ void RuleGraph::from_json(const nlohmann::json& json) {
 }
 
 QString RuleGraph::sidecar_path(const QString& rule_file) {
-    const std::string dir = AppConfig::instance().get_value<std::string>("rule.path", "./config/rules");
-    return QString::fromStdString(dir) + QLatin1Char('/') + rule_file + QStringLiteral(".graph.json");
+    // rule.path 可能配成相对路径，构造文件系统路径前先归一到资源根
+    const std::string path = AppConfig::instance().get_value<std::string>("rule.path", "./config/rules");
+    const QString dir = AppPaths::resolve_resource(QString::fromStdString(path));
+    return dir + QLatin1Char('/') + rule_file + QStringLiteral(".graph.json");
 }
 
 bool RuleGraph::load(const QString& rule_file) {
@@ -1255,7 +1257,8 @@ void RuleManager::init() {
     auto& config = AppConfig::instance();
     std::string rule_path = config.get_value<std::string>("rule.path", "./config/rules");
     std::string rule_key = config.get_value<std::string>("rule.key", "rule");
-    rules_dir_ = rule_path;
+    // rule.path 可能配成相对路径，构造文件系统路径前先归一到资源根
+    rules_dir_ = AppPaths::resolve_resource(QString::fromStdString(rule_path)).toStdString();
     keyword_ = rule_key;
 
     try {

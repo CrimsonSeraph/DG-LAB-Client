@@ -10,6 +10,7 @@ export module Dglab.Core;
 
 export import :AppConfig;
 export import :AppConfigUtils;
+export import :AppPaths;
 export import :ConfigManager;
 export import :ConfigStructs;
 export import :Console;

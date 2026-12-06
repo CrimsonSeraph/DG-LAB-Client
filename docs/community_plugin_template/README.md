@@ -155,7 +155,7 @@ std::string MyPlugin::run_script() {
 }
 ```
 
-`dgl_my_plugin` 换成你自己的插件目标名。超时、输出截断与各错误码的处置见 [插件开发](../plugin-development.md) 的「随插件分发的 Python 脚本」。
+`dgl_my_plugin` 换成你自己的插件目标名。示例里的 `applicationDirPath()` 是宿主可执行文件目录，macOS 上是 `DG-LAB-Client.app/Contents/MacOS`，插件目录因此在 `Contents/MacOS/plugins`；它只用于插件自己的 `python/`、`plugin.json` 这类文件，宿主的 `config/`、`assets/` 由宿主按资源根解析。超时、输出截断与各错误码的处置见 [插件开发](../plugin-development.md) 的「随插件分发的 Python 脚本」。
 
 ## 构建约束
 

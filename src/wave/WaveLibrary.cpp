@@ -269,7 +269,9 @@ void WaveLibrary::initialize() {
 }
 
 void WaveLibrary::reload() {
-    dir_ = AppConfig::instance().get_value<std::string>("wave.path", "./config/waves");
+    // wave.path 可能配成相对路径，构造文件系统路径前先归一到资源根
+    const std::string wave_path = AppConfig::instance().get_value<std::string>("wave.path", "./config/waves");
+    dir_ = AppPaths::resolve_resource(QString::fromStdString(wave_path)).toStdString();
     try {
         QDir().mkpath(QString::fromStdString(dir_));
     }

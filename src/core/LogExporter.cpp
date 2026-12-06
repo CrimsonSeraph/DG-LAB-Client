@@ -10,7 +10,6 @@ module;
 
 #include "core/DebugLog_macros.hpp"
 
-#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QMap>
@@ -24,6 +23,7 @@ module Dglab.Core;
 import :LogExporter;
 import :AppConfig;
 import :AppConfigUtils;
+import :AppPaths;
 import :ConfigStructs;
 import :DebugLog;
 
@@ -242,21 +242,12 @@ void LogExporter::cleanup_old_logs() {
 }
 
 QString LogExporter::auto_dir_absolute() const {
-    QString dir = QString::fromStdString(auto_settings_.dir);
-    QDir d(dir);
-    if (d.isAbsolute()) {
-        return QDir::cleanPath(dir);
-    }
-    return QDir::cleanPath(QCoreApplication::applicationDirPath() + "/" + dir);
+    // 导出目录是可写项，相对路径的基准是程序目录；绝对路径原样归一化透传
+    return AppPaths::resolve_app_relative(QString::fromStdString(auto_settings_.dir));
 }
 
 QString LogExporter::manual_dir_absolute() const {
-    QString dir = QString::fromStdString(manual_settings_.dir);
-    QDir d(dir);
-    if (d.isAbsolute()) {
-        return QDir::cleanPath(dir);
-    }
-    return QDir::cleanPath(QCoreApplication::applicationDirPath() + "/" + dir);
+    return AppPaths::resolve_app_relative(QString::fromStdString(manual_settings_.dir));
 }
 
 // 私有辅助函数实现（private）

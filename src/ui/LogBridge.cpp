@@ -5,7 +5,6 @@
 
 #include "LogBridge.h"
 
-#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QMetaObject>
@@ -167,7 +166,7 @@ bool LogBridge::setExportDir(const QString& dir) {
     // 相对路径按程序目录解析
     QDir target(trimmed);
     if (target.isRelative()) {
-        target.setPath(QDir(QCoreApplication::applicationDirPath()).filePath(trimmed));
+        target.setPath(AppPaths::resolve_app_relative(trimmed));
     }
     if (!target.exists() && !QDir().mkpath(target.absolutePath())) {
         emit statusMessage(QStringLiteral("导出目录创建失败：") + target.absolutePath());

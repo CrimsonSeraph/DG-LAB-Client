@@ -41,7 +41,6 @@
 #include <QQuickImageProvider>
 #include <QQuickStyle>
 #include <QQuickWindow>
-#include <QStandardPaths>
 #include <QTimer>
 
 #include <iostream>
@@ -97,8 +96,14 @@ int main(int argc, char* argv[]) {
     // 配置单例在静态析构期仍会 save_all() 写日志，日志对象那时必须还活着
     (void)DebugLog::instance();
     auto& config = AppConfig::instance();
+    // macOS 包内的 config/ 是只读资源，先把缺失的默认配置播种到用户配置目录；
+    // 播种失败不阻断启动，退化为只使用内存配置与包内资源
+    QString seed_error;
+    if (!AppPaths::seed_config_dir(&seed_error)) {
+        LOG_MODULE("main", "main", LOG_WARN, "配置目录播种失败，继续启动: " << seed_error.toStdString());
+    }
     try {
-        if (!config.initialize("./config")) {
+        if (!config.initialize(AppPaths::config_dir().toStdString())) {
             DebugLog::instance().set_log_level("main", LOG_DEBUG);
             LOG_MODULE("main", "main", LOG_WARN, "配置系统初始化失败，使用内存配置");
         }
@@ -147,9 +152,7 @@ int main(int argc, char* argv[]) {
     if (file_log_enabled) {
         const int file_log_level = config.get_value<int>("app.log.file_level", 0);
         const int file_log_max_mb = config.get_value<int>("app.log.file_max_mb", 5);
-        const std::string file_log_dir = QDir(QCoreApplication::applicationDirPath())
-                                             .filePath(QStringLiteral("log"))
-                                             .toStdString();
+        const std::string file_log_dir = AppPaths::resolve_app_relative(QStringLiteral("log")).toStdString();
         const bool file_log_ok = DebugLog::instance().enable_file_sink(
             file_log_dir, static_cast<LogLevel>(file_log_level), file_log_max_mb);
         if (file_log_ok) {

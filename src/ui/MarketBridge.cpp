@@ -7,7 +7,6 @@
 #include "DebugLog.h"
 #include "MarketBridge.h"
 
-#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -34,8 +33,7 @@ namespace {
     // 清单源地址的配置键与缺省值（config 未配置时用这一份）
     const char* const kRegistryUrlKey = "app.market.registry_url";
     const char* const kDefaultRegistryUrl = "https://dglab-registry.crimsonseraph.top/registry.json";
-    // 清单缓存目录：配置目录
-    const char* const kConfigDirName = "config";
+    // 清单缓存子目录：配置目录下的 market/
     const char* const kMarketCacheDirName = "market";
     const char* const kManifestCacheName = "registry.json";
     // 清单 schema 版本（阶段二按同一份契约生成）
@@ -537,8 +535,8 @@ bool MarketBridge::store_manifest_cache(const QByteArray& payload) {
 }
 
 QString MarketBridge::resolve_cache_dir() {
-    // 配置目录沿用 AppConfig 的初始化约定，再挂 market 子目录
-    const QDir config_dir(QCoreApplication::applicationDirPath() + QStringLiteral("/") + QString::fromUtf8(kConfigDirName));
+    // 配置目录由 AppPaths 统一解析（macOS 落在用户配置目录），再挂 market 子目录
+    const QDir config_dir(AppPaths::config_dir());
     const QString dir = config_dir.filePath(QString::fromUtf8(kMarketCacheDirName));
     return QDir::cleanPath(dir);
 }

@@ -17,7 +17,7 @@ DG-LAB-Client 是单体桌面应用，C++20 + Qt6/QML，按层划分目录、依
 
 | 模块 | 分区 | 说明 |
 | --- | --- | --- |
-| `Dglab.Core` | 12：AppConfig、AppConfigUtils、ConfigManager、ConfigStructs、Console、DebugLog、DebugLogUtils、DefaultConfigs、LogExporter、MultiConfigManager、ProcessChecker、UpdateManager | 配置与日志，2 个 Q_OBJECT 分区 |
+| `Dglab.Core` | 13：AppConfig、AppConfigUtils、AppPaths、ConfigManager、ConfigStructs、Console、DebugLog、DebugLogUtils、DefaultConfigs、LogExporter、MultiConfigManager、ProcessChecker、UpdateManager | 配置与日志，2 个 Q_OBJECT 分区 |
 | `Dglab.EventModel` | 1：EventDefinition | 事件 schema，独立成模块以断开 Event 与 Module 的依赖 |
 | `Dglab.Event` | 4：EventEngine、EventMapping、EventMath、EventRuntime | 事件引擎与事件映射 |
 | `Dglab.Module` | 4：DataListener、Module、ModuleManager、PluginMeta | 数值管理与插件宿主 |
@@ -27,7 +27,7 @@ DG-LAB-Client 是单体桌面应用，C++20 + Qt6/QML，按层划分目录、依
 | `Dglab.Device` | 1：DeviceValueBridge | 设备数值桥 |
 | `Dglab.Net` | 2：DglabRelayServer、IpSelector | 中转服务与网卡地址选择，`Qt::WebSockets` 为 PUBLIC 链接 |
 
-共 39 个分区，其中 14 个是 Q_OBJECT 分区。模块间依赖边与分区名单见 [module-graph.json](module-graph.json)：`modules[]` 给模块名与分区，`edges[]` 给依赖（仅实现级依赖标 `kind: impl`），另有排除项、长期保留项与已知问题三个短块。
+共 40 个分区，其中 14 个是 Q_OBJECT 分区。模块间依赖边与分区名单见 [module-graph.json](module-graph.json)：`modules[]` 给模块名与分区，`edges[]` 给依赖（仅实现级依赖标 `kind: impl`），另有排除项、长期保留项与已知问题三个短块。
 
 文件布局：
 
@@ -206,7 +206,7 @@ cmake --build . --config Release
 ```
 
 - `-DPYTHON_PACKAGES_DIR=path/to/site-packages` 指定要打包的第三方 Python 包目录（可选，供 CI 使用）。
-- 可执行文件在 `build/Release`（Windows）或 `build`（Linux / macOS）。运行时以下内容与可执行文件同级：`config/`（含 main / system / user 与 `rules/`、`waves/`）、`assets/`、`python/`（可选）、`dglab_plugin_sdk` 共享库；Qt 运行时由构建后自动部署。CMake 的 `POST_BUILD` 命令复制这些目录。
+- 可执行文件在 `build/Release`（Windows）或 `build`（Linux / macOS）。`dglab_plugin_sdk` 共享库与可执行文件同级；`config/`（含 main / system / user 与 `rules/`、`waves/`）、`assets/`、`python/`（可选）在 Windows / Linux 上也与可执行文件同级，macOS bundle 里落 `Contents/Resources/`。Qt 运行时由构建后自动部署，`POST_BUILD` 与安装规则负责复制这些目录，运行期按资源根解析（见 [distribution.md](distribution.md#运行期路径解析)）。
 - 安装包：`cpack`，产物在 `build/`（按平台的 .exe / .dmg / .deb 等）。
 
 编译与运行的常见问题见 [faq.md](faq.md#编译与运行)。

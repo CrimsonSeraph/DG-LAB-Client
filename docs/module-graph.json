@@ -23,6 +23,7 @@
             "partitions": [
                 "AppConfig",
                 "AppConfigUtils",
+                "AppPaths",
                 "ConfigManager",
                 "ConfigStructs",
                 "Console",

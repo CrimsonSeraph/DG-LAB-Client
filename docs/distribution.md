@@ -82,11 +82,36 @@ Release 里同时上传的 `zip`、`7z`、`tar.gz`、`tgz`、`deb`、`rpm`、`ms
 
 宿主与插件共用 `dglab_plugin_sdk`（Windows `dglab_plugin_sdk.dll`、Linux `libdglab_plugin_sdk.so`、macOS `libdglab_plugin_sdk.dylib`），它属于应用产物：
 
-- 构建后与可执行文件同级（macOS 落在 `DG-LAB-Client.app/Contents/MacOS/`），安装规则把它装进安装目录。
+- 构建后与可执行文件同级（macOS 落在 `DG-LAB-Client.app/Contents/MacOS/`），安装规则把它装进安装目录。SDK 属代码项，`config/`、`python/`、`assets/` 这类资源在 macOS 上另有落点，见下节。
 - 各平台安装包（NSIS exe / dmg / AppImage）与手动下载的 zip、7z、tar.gz、deb、rpm、msi 都带着它。
 - 插件动态库对它只有一条链接依赖，运行时绑定到宿主进程里那一份；插件 zip 不打包它，插件线也不单独发布 SDK 副本。
 
 插件在自己的 `plugins/<插件>/CMakeLists.txt` 里补一行 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`，其余交给 `dgl_add_plugin`。
+
+### 包内布局
+
+可执行文件与代码项留在 `DG-LAB-Client.app/Contents/MacOS/`，资源类文件由 `DG-LAB-Client.app/Contents/Resources/` 承载：
+
+| 文件 | macOS 落点 | Windows / Linux 落点 |
+| --- | --- | --- |
+| 可执行文件、插件 SDK（`libdglab_plugin_sdk.dylib`）、插件 dylib | `Contents/MacOS/` | 可执行文件同级 |
+| `config/`、`python/`、`assets/` | `Contents/Resources/` | 可执行文件同级 |
+
+app 构建固定 `-DDGLAB_BUILD_PLUGINS=OFF`，产物里的 `Contents/MacOS/` 只允许 Mach-O 与脚本，不放子目录；插件目录是运行时由插件市场装出来的，不在这道断言范围内。macOS 构建工作流对前者有硬断言。
+
+### 运行期路径解析
+
+资源根与可写配置根的分界由 `Dglab.Core:AppPaths`（`modules/core/AppPaths.cppm`）给出：
+
+| 用途 | macOS | Windows / Linux |
+| --- | --- | --- |
+| 资源根 `resource_root()` | `Contents/Resources` | 可执行文件目录 |
+| 可写配置根 `config_dir()` | `QStandardPaths::AppConfigLocation` | 可执行文件目录下的 `config` |
+
+- macOS 首次启动把包内 `Resources/config/*.json` 复制到可写配置目录，已存在的文件不覆盖（`seed_config_dir`）；取不到 `AppConfigLocation` 时回退到资源根下的 `config`。
+- 日志、日志导出目录与插件目录属于可写或代码项，按可执行文件目录解析（`resolve_app_relative`）。macOS 上这个基准是 `Contents/MacOS`，插件目录就是 `Contents/MacOS/plugins`。
+- 取资源文件统一走 `resolve_resource`：空串返回资源根，绝对路径原样返回，相对路径按资源根拼接。
+- 业务代码取资源路径一律走 `AppPaths`，不用 `QCoreApplication::applicationDirPath()` 手拼：它在 macOS 上指向 `Contents/MacOS`，拼出的路径会越过资源根。
 
 ## 两份清单的分工
 
@@ -115,7 +140,7 @@ Release 里同时上传的 `zip`、`7z`、`tar.gz`、`tgz`、`deb`、`rpm`、`ms
 
 ### 常驻缓存
 
-- 插件清单：拉取成功后写入 `<程序目录>/config/market/registry.json`（紧凑 JSON，内容不变则不重写，写入走临时文件加原子改名）。启动时只读这份缓存并显示清单时间，不自动联网；只有「刷新清单」会重新拉取并覆盖缓存，网络失败保留现有列表。
+- 插件清单：拉取成功后写入可写配置目录（`AppPaths::config_dir()`）下的 `market/registry.json`，Windows / Linux 即 `<程序目录>/config/market/registry.json`，macOS 落用户配置目录（紧凑 JSON，内容不变则不重写，写入走临时文件加原子改名）。启动时只读这份缓存并显示清单时间，不自动联网；只有「刷新清单」会重新拉取并覆盖缓存，网络失败保留现有列表。
 - 插件封面：首次显示用清单或侧车里的远程地址，同时异步下载到 `<插件扫描目录>/<动态库主干名>/<文件名>`，此后优先用本地图片。缓存文件名限定 ASCII 字母数字与 `.` `_` `-`。
 - 两类缓存都没有 TTL：清单按内容变化决定是否重写，封面在文件存在且非空时命中，随插件卸载或升级一起替换。
 

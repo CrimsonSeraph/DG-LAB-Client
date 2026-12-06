@@ -89,4 +89,4 @@ PLUGIN_LOG(this, PluginLogLevel::Warn, "运行脚本失败，错误码 " << code
 return std::string();
 ```
 
-`QCoreApplication::applicationDirPath()` 拼的是默认扫描目录 `<程序目录>/plugins/`；改过 `app.module.path` 时按同一配置值定位。
+`QCoreApplication::applicationDirPath()` 拼的是默认扫描目录 `<程序目录>/plugins/`；改过 `app.module.path` 时按同一配置值定位。这个基准是宿主可执行文件目录，macOS 上即 `DG-LAB-Client.app/Contents/MacOS`，插件目录也就是 `Contents/MacOS/plugins`。它只用来定位插件自己的文件，`config/`、`assets/` 这类资源由宿主按资源根解析，插件不要拿它去拼。
