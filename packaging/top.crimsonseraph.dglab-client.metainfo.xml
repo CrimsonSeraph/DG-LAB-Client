@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com) -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<component type="desktop-application">
+  <id>top.crimsonseraph.dglab-web</id>
+
+  <name>DG-LAB Client</name>
+  <summary>DG-LAB 设备的跨平台桌面客户端</summary>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+
+  <description>
+    <p>
+      DG-LAB Client 是 DG-LAB 设备的跨平台桌面客户端，使用 C++20 与 Qt 6/QML 构建。
+      应用可自行托管 V3 / V4 WebSocket 中转服务供 DG-LAB APP 扫码配对，也支持郊狼 V3 蓝牙直连，
+      把外部程序的数据经规则引擎与事件映射换算成强度与波形后下发到设备。
+    </p>
+    <p>主要功能：</p>
+    <ul>
+      <li>中转与配对：应用内托管 V3 / V4 中转服务，按官方终端协议生成配对二维码</li>
+      <li>设备连接：郊狼 V3 蓝牙直连与多设备管理；负鼠、爪印、灵猫为实验性接入</li>
+      <li>数据接入：通过 IPlugin 动态库插件接入游戏遥测、传感器与无线按钮等外部数据</li>
+      <li>规则与事件：插件级规则图与总图、事件映射，按设备每帧合成下发</li>
+      <li>波形库：官方只读波形，V2 / V3 双协议帧，支持 JSON / .pulse / .zip 导入导出</li>
+      <li>界面：首页看板、迷你窗与托盘常驻，内置多套主题预设</li>
+    </ul>
+    <p>
+      插件市场、自动更新与仓库信息展示需要网络连接。
+    </p>
+  </description>
+
+  <launchable type="desktop-id">dg-lab-client.desktop</launchable>
+
+  <url type="homepage">https://github.com/CrimsonSeraph/DG-LAB-Client</url>
+  <url type="bugtracker">https://github.com/CrimsonSeraph/DG-LAB-Client/issues</url>
+
+  <developer_name>CrimsonSeraph</developer_name>
+
+  <release version="2.6.0" date="2026-11-23" type="stable" urgency="medium">
+    <description>
+        <p>新增插件市场与插件 SDK，完善安装包视觉与自动更新体验。</p>
+        <ul>
+          <li>插件市场：在线浏览、安装与更新插件</li>
+          <li>插件 SDK：插件可直接调用宿主能力</li>
+          <li>启动时静默检查更新</li>
+          <li>三平台安装包统一图标与安装向导视觉</li>
+        </ul>
+    </description>
+    <url>https://github.com/CrimsonSeraph/DG-LAB-Client/releases/tag/v2.6.0</url>
+  </release>
+
+  <content_rating type="oars-1.0" />
+</component>

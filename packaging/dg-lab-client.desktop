@@ -2,7 +2,7 @@
 Type=Application
 Name=DG-LAB Client
 GenericName=DG-LAB Client
-Comment=DG-LAB Client
+Comment=DG-LAB 设备的跨平台桌面客户端
 Exec=DG-LAB-Client
 Icon=dg-lab-client
 Terminal=false

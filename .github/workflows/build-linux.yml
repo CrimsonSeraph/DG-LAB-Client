@@ -68,22 +68,9 @@ jobs:
           lfs: true
 
       - name: 清理 QML 文件 BOM
-        shell: bash
-        run: |
-          set -euo pipefail
-          # 用字节字面量匹配 BOM：grep -P 在非 UTF-8 locale 下会直接报错退出，
-          # 而这里必须保证"没有 BOM"和"清理失败"不会被混为一谈
-          export LC_ALL=C
-          files=$(grep -rl $'^\xef\xbb\xbf' --include='*.qml' src/ui/qml || true)
-          count=0
-          if [ -n "$files" ]; then
-            while IFS= read -r f; do
-              sed -i '1s/^\xEF\xBB\xBF//' "$f"
-              echo "Removed BOM: $f"
-              count=$((count + 1))
-            done <<< "$files"
-          fi
-          echo "清理 QML BOM 完成，共处理 $count 个文件"
+        uses: ./.github/actions/strip-qml-bom
+        with:
+          path: src/ui/qml
 
       - name: 安装系统依赖
         shell: bash
@@ -95,6 +82,7 @@ jobs:
           echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-20 main" | sudo tee /etc/apt/sources.list.d/llvm20.list > /dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            appstream \
             ninja-build ccache patchelf file zsync imagemagick clang-20 clang-tools-20 lld-20 \
             libgl1 libglx-mesa0 libegl1 libopengl0 \
             libxkbcommon0 libxkbcommon-x11-0 \
@@ -172,7 +160,6 @@ jobs:
       - name: Check module import cycles
         run: python3 scripts/check_module_cycles.py
 
-
       - name: 配置 CMake（Release，含单元测试）
         shell: bash
         run: |
@@ -205,7 +192,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cmake --install build --prefix install_root
+          # 完整安装日志落盘到 install_root 之外：失败时便于定位，事后可核对部署了哪些库
+          DEPLOY_LOG="$PWD/install_root.deploy.log"
+          # 关掉 errexit 才能读到 PIPESTATUS：tee 让管道整体状态失真，这里显式判断 cmake 的返回值
+          set +e
+          cmake --install build --prefix install_root 2>&1 | tee "$DEPLOY_LOG"
+          INSTALL_STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$INSTALL_STATUS" -ne 0 ]; then
+            echo "::error title=安装失败::cmake --install 返回 $INSTALL_STATUS，完整日志：$DEPLOY_LOG"
+            tail -50 "$DEPLOY_LOG" || true
+            exit 1
+          fi
+          # 日志侧只提示不硬失败：install 阶段若已把 Qt Test 装进来，先在日志里留痕
+          QTTEST_LOG=$(grep -E 'Qt6Test|Qt6QuickTest' "$DEPLOY_LOG" || true)
+          if [ -n "$QTTEST_LOG" ]; then
+            while IFS= read -r hit; do
+              echo "::warning title=install 阶段仍部署了 Qt Test::$hit"
+            done <<< "$QTTEST_LOG"
+          fi
           test -x install_root/DG-LAB-Client \
             || { echo "::error title=缺少可执行文件::install_root/DG-LAB-Client 不存在"; ls -R install_root | head -50; exit 1; }
           file install_root/DG-LAB-Client
@@ -260,6 +265,13 @@ jobs:
           set -euo pipefail
           mkdir -p "$SCHEDULE_TMP" package
 
+          # AppStream 元数据要放到 AppDir 的 usr/share/metainfo/
+          mkdir -p install_root/usr/share/metainfo
+          cp packaging/top.crimsonseraph.dglab-client.metainfo.xml install_root/usr/share/metainfo/
+          # 移除 CMake 安装到非标准 AppDir 路径的那份，避免 AppImage 内重复
+          rm -f install_root/share/metainfo/top.crimsonseraph.dglab-client.metainfo.xml
+          rmdir install_root/share/metainfo 2>/dev/null || true
+
           # linuxdeployqt / appimagetool 要求 AppDir (install_root) 根目录存在与 .desktop 中 Icon= 同名的 PNG
           # 为了统一资源，直接使用 packaging/ 下的 .desktop 和 assets/ 下的 256x256 图标
           cp packaging/dg-lab-client.desktop install_root/
@@ -288,6 +300,37 @@ jobs:
           fi
           echo "已剔除 qmltooling"
 
+          # linuxdeployqt 按 AppDir 目录扫描部署，会把测试程序与 Qt Test 运行时一并带进来的可能，部署后在此复核一次
+          STRAY_TEST=$(find install_root -type f -name '*_test' -print -quit 2>/dev/null || true)
+          if [ -n "$STRAY_TEST" ]; then
+            echo "::error title=安装包不应包含测试可执行文件::install_root 下发现测试程序 $STRAY_TEST"
+            find install_root -type f -name '*_test' | head -20
+            exit 1
+          fi
+          STRAY_QTTEST=$(find install_root -name 'libQt6*Test*.so*' -print -quit 2>/dev/null || true)
+          if [ -n "$STRAY_QTTEST" ]; then
+            echo "::error title=安装包不应包含 Qt Test 运行时::install_root 下发现 $STRAY_QTTEST；测试库只在构建期使用"
+            find install_root -name 'libQt6*Test*.so*' | head -20
+            exit 1
+          fi
+          # 主程序依赖里也不应出现 Qt Test；ldd 因 RPATH 解析不到依赖时报 not found，此时以 readelf -d 的 NEEDED 字段为准
+          TEST_DEPS=""
+          if LDD_OUT=$(ldd install_root/DG-LAB-Client 2>&1) && ! printf '%s\n' "$LDD_OUT" | grep -q 'not found'; then
+            TEST_DEPS=$(printf '%s\n' "$LDD_OUT" | grep -E 'Qt6(Quick)?Test' || true)
+          else
+            echo "::warning title=ldd 未能完整解析依赖::改用 readelf -d 的 NEEDED 字段校验 Qt Test"
+            TEST_DEPS=$(readelf -d install_root/DG-LAB-Client | grep NEEDED | grep -E 'Qt6(Quick)?Test' || true)
+          fi
+          if [ -n "$TEST_DEPS" ]; then
+            echo "::error title=主程序依赖 Qt Test::install_root/DG-LAB-Client 依赖了 Qt Test，测试库不应随应用分发"
+            printf '%s\n' "$TEST_DEPS"
+            exit 1
+          fi
+          # 正向断言：插件 SDK 与插件本体相反，必须随应用分发
+          test -f install_root/libdglab_plugin_sdk.so \
+            || { echo "::error title=缺少插件 SDK::install_root/libdglab_plugin_sdk.so 不存在，插件 SDK 必须随应用分发"; ls -l install_root | head -50; exit 1; }
+          echo "检查通过：部署后没有测试程序与 Qt Test 运行时，插件 SDK 位于 install_root/libdglab_plugin_sdk.so"
+
           # 用 appimagetool 打包
           curl -fsSL -o "$SCHEDULE_TMP/appimagetool" \
             "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
@@ -305,6 +348,10 @@ jobs:
           set -euo pipefail
           cpack --config build/CPackConfig.cmake -B package
           ls -lh package/
+
+      - name: 校验 AppStream 元数据
+        run: |
+          appstreamcli validate --no-net packaging/top.crimsonseraph.dglab-client.metainfo.xml
 
       - name: 打包后包内容检查
         shell: bash
