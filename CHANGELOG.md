@@ -15,6 +15,10 @@
 - **版本注意事项提示**: 新增应用启动时提示窗口，**升级后需要告知的变化**在启动时提示一次，已读记录写入 `user.json` 的 `app.notice_acknowledged`
 - **模块化迁移**: 核心层（Core / Event / EventModel / Module / Rule / Wave / Ble / Device / Net）以 C++20 模块提供，Ui 层保持常规头文件
 - **新增 shields.io 风格徽标组件**: 添加 shields.io 风格徽标组件 `ShieldsBadge.qml` 并与关于页中应用，渲染所需的仓库信息仅在应用启动时获取一次
+- **统一路径解析**: 新增 `Dglab.Core:AppPaths`，全项目统一按程序目录、资源根与可写配置目录解析运行时路径
+- **安装收尾剪除**: 新增 `cmake/prune_test_artifacts.cmake`，从安装前缀剪除 Qt Test 运行时与 `qml/QtTest`，并断言测试可执行文件未随包、插件 SDK 已安装
+- **AppStream 元数据**: 新增 `packaging/top.crimsonseraph.dglab-client.metainfo.xml`，Linux 构建安装 `appstreamcli` 并校验元数据
+- **QML BOM 清理**: 新增 `.github/actions/strip-qml-bom` composite action，三平台统一清理 QML 文件 BOM
 
 ### Changed
 
@@ -24,12 +28,21 @@
 - **注释及文档变更**: 注释与文档改为描述式表述，大幅简化内容
 - **Qt 版本升级**: 构建与发布改用 Qt 6.12.1（CI 工作流、文档与许可证声明同步更新）
 - **Linux 编译器要求**: 构建改用 LLVM Clang 20，C++20 模块的编译器门槛同步提到 Clang 20
+- **macOS 系统要求与包内布局**: 最低系统版本提到 macOS 14.4；`config/`、`python/`、`assets/` 改落 `Contents/Resources/`，`libpython` 移入 `Contents/Frameworks/`，首次启动把包内默认配置播种到用户配置目录，已有配置不覆盖
+- **构建缓存**: macOS 构建启用 ccache、Windows 构建启用 sccache，并接入 CMake 编译启动器
+- **安装包命名与签名**: CPack 产物名带 `setup`，Windows 签名过滤按新文件名匹配
+- **插件安装开关**: 新增 `DGLAB_INSTALL_PLUGINS`（默认 ON），只控制安装阶段是否分发 `plugins/`
+- **CI 部署后断言**: 三平台工作流补 Qt Test 剪除与插件 SDK 的存在性断言，install 与部署日志落盘
 
 ### Fixed
 
 - **修复图标不可见导致无窗口进程**: 某些特殊情况导致托盘图标不可见而应用无法正常关闭，改为托盘图标不可达时关窗即退出，不再留下无窗口进程
 - **修复、完善更新脚本**: 修复各平台更新脚本的安装路径、回滚清理与启动问题并针对可能的受控目录权限问题添加提权
 - **修复更新潜在问题**: 修复更新失败后的残留清理（`.bak`、临时挂载点）
+- **miniz 链接**: miniz 改为 `dglab_modules` 的 PUBLIC 依赖，测试目标去掉重复显式链接
+- **Clang 模块告警**: 对 `dglab_modules` 抑制 `-Wno-include-angled-in-module-purview`
+- **CMP0177 策略**: 显式设置 CMP0177 策略，消除 CMake 兼容性告警
+- **桌面入口描述**: `.desktop` 的 `Comment` 不再与 `Name` 重复
 
 ## [v2.6.0] - 2026-11-23
 
