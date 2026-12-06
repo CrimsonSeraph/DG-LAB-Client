@@ -79,18 +79,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 清理 QML 文件 BOM
-        shell: pwsh
-        run: |
-          Get-ChildItem -Recurse -Filter *.qml src/ui/qml | ForEach-Object {
-            $bytes = [IO.File]::ReadAllBytes($_.FullName)
-            if ($bytes.Length -ge 3 -and
-                $bytes[0] -eq 0xEF -and
-                $bytes[1] -eq 0xBB -and
-                $bytes[2] -eq 0xBF) {
-              [IO.File]::WriteAllBytes($_.FullName, $bytes[3..($bytes.Length - 1)])
-              Write-Host "Removed BOM: $($_.FullName)"
-            }
-          }
+        uses: ./.github/actions/strip-qml-bom
 
       - name: 安装 Qt ${{ env.QT_VERSION }}（含 qtwebsockets）
         uses: jurplel/install-qt-action@v4
@@ -127,6 +116,15 @@ jobs:
           test -f "$QT_ROOT_DIR/lib/cmake/Qt6Bluetooth/Qt6BluetoothConfig.cmake" \
             || { echo "::error title=缺少 qtconnectivity::Qt6BluetoothConfig.cmake 不存在，检查 install-qt-action 的 modules 配置"; exit 1; }
 
+      - name: 缓存 ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-macos-arm64-${{ hashFiles('src/**', 'cmake/**', 'CMakeLists.txt', 'CMakePresets.json') }}
+          restore-keys: |
+            ccache-macos-arm64-
+            ccache-macos-
+
       # C++20 模块的 GMF 头集合约定检查（规则见 docs/architecture.md）；构建时也会作为 dglab_modules 的依赖自动执行
       - name: Check module GMF headers
         run: python3 scripts/check_module_gmf.py
@@ -149,8 +147,9 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S . -B "$BUILD_DIR" -G Ninja \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4 \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_PREFIX_PATH="$QTDIR" \
             -DCMAKE_OSX_ARCHITECTURES="arm64" \
             -DCMAKE_MACOSX_BUNDLE=ON \
@@ -176,7 +175,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cmake --install "$BUILD_DIR" --prefix install_root
+          # 完整安装日志落盘到 install_root 之外：失败时便于定位，事后可核对部署了哪些库
+          DEPLOY_LOG="$PWD/install_root.deploy.log"
+          # 关掉 errexit 才能读到 PIPESTATUS：tee 让管道整体状态失真，这里显式判断 cmake 的返回值
+          set +e
+          cmake --install "$BUILD_DIR" --prefix install_root 2>&1 | tee "$DEPLOY_LOG"
+          INSTALL_STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$INSTALL_STATUS" -ne 0 ]; then
+            echo "::error title=安装失败::cmake --install 返回 $INSTALL_STATUS，完整日志：$DEPLOY_LOG"
+            tail -50 "$DEPLOY_LOG" || true
+            exit 1
+          fi
+          # 日志侧只提示不硬失败：install 阶段若已把 Qt Test 装进来，先在日志里留痕
+          QTTEST_LOG=$(grep -E 'Qt6Test|Qt6QuickTest' "$DEPLOY_LOG" || true)
+          if [ -n "$QTTEST_LOG" ]; then
+            while IFS= read -r hit; do
+              echo "::warning title=install 阶段仍部署了 Qt Test::$hit"
+            done <<< "$QTTEST_LOG"
+          fi
           APP_REL="install_root/DG-LAB-Client.app"
           test -d "$APP_REL" || { echo "::error title=未生成 .app::期望 $APP_REL"; ls -R install_root | head -50; exit 1; }
           echo "APP_REL=$APP_REL" >> "$GITHUB_ENV"
@@ -205,6 +222,69 @@ jobs:
             -verbose=1
           rm -rf "$APP_REL/Contents/PlugIns/qmltooling"
           du -sh "$APP_REL"
+
+          # 若存在 qt.conf 则移到 Resources
+          if [ -f "$APP_REL/Contents/MacOS/qt.conf" ]; then
+            mv "$APP_REL/Contents/MacOS/qt.conf" "$APP_REL/Contents/Resources/qt.conf"
+          fi
+
+          # 断言 Contents/MacOS 下只允许 Mach-O 可执行文件/动态库与脚本，
+          # 不允许 .md/.json/.py/.txt/.png/.qml/.js 等资源文件
+          NON_CODE=$(find "$APP_REL/Contents/MacOS" -type f \
+            \( -name '*.md' -o -name '*.json' -o -name '*.py' \
+              -o -name '*.txt' -o -name '*.png' -o -name '*.qml' -o -name '*.js' \) \
+            -print)
+          if [ -n "$NON_CODE" ]; then
+            echo "::error title=Contents/MacOS 混入非代码文件::以下资源文件不应出现在 Contents/MacOS："
+            printf '%s\n' "$NON_CODE"
+            exit 1
+          fi
+
+          # 更严格：逐个用 file 判断，非 Mach-O / 脚本一律报错
+          while IFS= read -r -d '' f; do
+            desc=$(file -b "$f")
+            case "$desc" in
+              Mach-O*|*script*|*executable*) ;;
+              *)
+                echo "::error title=Contents/MacOS 混入非代码文件::$f ($desc)"
+                exit 1
+                ;;
+            esac
+          done < <(find "$APP_REL/Contents/MacOS" -type f -print0)
+
+          # Contents/MacOS 下不应出现子目录（资源目录应位于 Contents/Resources）
+          BAD_DIR=$(find "$APP_REL/Contents/MacOS" -mindepth 1 -type d -print)
+          if [ -n "$BAD_DIR" ]; then
+            echo "::error title=Contents/MacOS 存在子目录::以下目录不应出现在 Contents/MacOS："
+            printf '%s\n' "$BAD_DIR"
+            exit 1
+          fi
+          echo "检查通过：Contents/MacOS 下只有 Mach-O/脚本，无资源文件与子目录"
+
+          # macdeployqt 按 bundle 目录扫描部署，会把测试程序与 Qt Test 框架一并带进来的可能，部署后在此复核一次
+          STRAY_TEST=$(find "$APP_REL" -type f -name '*_test' -print -quit 2>/dev/null || true)
+          if [ -n "$STRAY_TEST" ]; then
+            echo "::error title=安装包不应包含测试可执行文件::.app 内发现测试程序 $STRAY_TEST"
+            find "$APP_REL" -type f -name '*_test' | head -20
+            exit 1
+          fi
+          STRAY_QTTEST=$(find "$APP_REL" \( -name 'Qt*Test*.framework' -o -name 'libQt6*Test*.dylib' \) -print -quit 2>/dev/null || true)
+          if [ -n "$STRAY_QTTEST" ]; then
+            echo "::error title=安装包不应包含 Qt Test 运行时::.app 内发现 $STRAY_QTTEST；测试框架只在构建期使用"
+            find "$APP_REL" \( -name 'Qt*Test*.framework' -o -name 'libQt6*Test*.dylib' \) | head -20
+            exit 1
+          fi
+          # 主程序链接的框架里也不应出现 Qt Test
+          OTOOL_OUT=$(otool -L "$APP_REL/Contents/MacOS/DG-LAB-Client")
+          if printf '%s\n' "$OTOOL_OUT" | grep -Eq 'Qt(Quick)?Test'; then
+            echo "::error title=主程序依赖 Qt Test::DG-LAB-Client 链接了 Qt Test，测试框架不应随应用分发"
+            printf '%s\n' "$OTOOL_OUT" | grep -E 'Qt(Quick)?Test'
+            exit 1
+          fi
+          # 正向断言：插件 SDK 与插件本体相反，必须随应用分发
+          test -f "$APP_REL/Contents/MacOS/libdglab_plugin_sdk.dylib" \
+            || { echo "::error title=缺少插件 SDK::$APP_REL/Contents/MacOS/libdglab_plugin_sdk.dylib 不存在，插件 SDK 必须随应用分发"; ls -l "$APP_REL/Contents/MacOS" | head -50; exit 1; }
+          echo "检查通过：部署后没有测试程序与 Qt Test 运行时，插件 SDK 位于 $APP_REL/Contents/MacOS/libdglab_plugin_sdk.dylib"
 
       - name: 解析版本号
         id: ver
@@ -288,8 +368,16 @@ jobs:
           fi
           echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
 
-          codesign --deep --force --options runtime --timestamp \
-            --sign "$IDENTITY" "$APP_REL"
+          # 先签嵌套的 dylib
+          find "$APP_REL/Contents" -type f \( -name '*.dylib' -o -name '*.so' \) -print0 \
+            | xargs -0 -I{} codesign --force --options runtime --timestamp --sign "$IDENTITY" {}
+          # 再签 framework
+          if [ -d "$APP_REL/Contents/Frameworks" ]; then
+            find "$APP_REL/Contents/Frameworks" -type d -name '*.framework' -print0 \
+              | xargs -0 -I{} codesign --force --options runtime --timestamp --sign "$IDENTITY" {}
+          fi
+          # 最后签主 app
+          codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP_REL"
           codesign --verify --deep --strict --verbose=2 "$APP_REL"
           echo "签名校验通过"
           spctl -a -vvv -t exec "$APP_REL" || echo "::notice title=spctl::未通过 assist 评估（公证前属正常）"
@@ -412,7 +500,7 @@ jobs:
           {
             echo "### macOS universal 构建结果"
             echo ""
-            echo "- Qt 版本：${QT_VERSION}（clang_64，arm64 + x86_64，含 qtwebsockets / qtconnectivity）"
+            echo "- Qt 版本：${QT_VERSION}（clang_64，arm64，含 qtwebsockets / qtconnectivity）"
             echo "- Python：${PYTHON_VERSION}（websockets 打入 PYTHON_PACKAGES_DIR）"
             echo "- 签名：${{ steps.apple.outputs.cert_ready == 'true' && '已执行' || '已跳过' }}"
             echo "- 公证：${{ steps.apple.outputs.notary_ready == 'true' && '已执行' || '已跳过' }}"
