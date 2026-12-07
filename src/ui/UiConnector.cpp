@@ -264,6 +264,7 @@ UiConnector::UiConnector(AppBridge* app, HomeBridge* home, ThemeManager* theme,
                 app_->showToast(message, AppBridge::StatusDanger);
             }
         });
+        QObject::connect(wave_, &WaveBridge::tagsChanged, this, &UiConnector::on_tracked_children_changed);
     }
     if (module_ != nullptr) {
         // 插件启用成功时卡片徽标会变（就地反馈），只有失败才补 Toast
@@ -499,6 +500,13 @@ void UiConnector::attach(QObject* root_object) {
     connect_clicked(root_object, "waveCreateButton", SLOT(on_wave_create_clicked()));
     connect_clicked(root_object, "waveSelectCreateButton", SLOT(on_wave_create_clicked()));
     connect_clicked(root_object, "waveSelectCloseButton", SLOT(on_wave_select_close_clicked()));
+    // 波形选择页面筛选
+    watch_items(root_object, "waveSelectFilterTagList", QStringLiteral("waveSelectFilterTag"),
+        SLOT(on_wave_filter_tag_clicked()));
+    connect_clicked(root_object, "waveSelectFilterModeOrButton", SLOT(on_wave_filter_mode_clicked()));
+    connect_clicked(root_object, "waveSelectFilterModeAndButton", SLOT(on_wave_filter_mode_clicked()));
+    connect_clicked(root_object, "waveSelectFilterClearButton", SLOT(on_wave_filter_clear_clicked()));
+
     connect_clicked(root_object, "waveAddSectionButton", SLOT(on_wave_add_section_clicked()));
     connect_clicked(root_object, "waveRemoveSectionButton", SLOT(on_wave_remove_section_clicked()));
     connect_clicked(root_object, "waveApplySectionButton", SLOT(on_wave_apply_section_clicked()));
@@ -550,6 +558,13 @@ void UiConnector::attach(QObject* root_object) {
     watch_items(root_object, "waveTagCategoryList", QStringLiteral("waveTagCategoryRemoveClick"),
         SLOT(on_wave_tag_category_remove_clicked()));
     connect_clicked(root_object, "waveTagNewCategoryButton", SLOT(on_wave_tag_new_category_clicked()));
+
+    // 波形页面筛选
+    watch_items(root_object, "waveTagCategoryList", QStringLiteral("waveTagFilterTag"),
+        SLOT(on_wave_filter_tag_clicked()));
+    connect_clicked(root_object, "waveTagFilterModeOrButton", SLOT(on_wave_filter_mode_clicked()));
+    connect_clicked(root_object, "waveTagFilterModeAndButton", SLOT(on_wave_filter_mode_clicked()));
+    connect_clicked(root_object, "waveTagFilterClearButton", SLOT(on_wave_filter_clear_clicked()));
     // 系统文件对话框：只用它挑选路径，读写全部落在 WaveLibrary
     if (auto* export_file = root_object->findChild<QObject*>(QStringLiteral("waveExportFileDialog"))) {
         QObject::connect(export_file, SIGNAL(accepted()), this, SLOT(on_wave_export_file_accepted()));
@@ -1599,8 +1614,31 @@ void UiConnector::on_wave_tag_new_category_clicked() {
 }
 
 void UiConnector::on_wave_tag_wave_header_clicked() {
-    // 波形行的展开状态同样只在页面侧维护
     toggle_view_expansion("expandedWaves", "waveName");
+}
+
+void UiConnector::on_wave_filter_tag_clicked() {
+    auto* item = sender();
+    if (item == nullptr || wave_ == nullptr) {
+        return;
+    }
+    wave_->toggle_filter_tag(item->property("tagName").toString());
+}
+
+void UiConnector::on_wave_filter_mode_clicked() {
+    auto* button = sender();
+    if (button == nullptr || wave_ == nullptr) {
+        return;
+    }
+    wave_->set_filter_mode(button->objectName().endsWith(QStringLiteral("AndButton"))
+                               ? QStringLiteral("and")
+                               : QStringLiteral("or"));
+}
+
+void UiConnector::on_wave_filter_clear_clicked() {
+    if (wave_ != nullptr) {
+        wave_->clear_filter_tags();
+    }
 }
 
 void UiConnector::on_ble_scan_clicked() {

@@ -341,6 +341,7 @@ Item {
                     spacing: ComponentStyle.groupSpacing
                     width: parent.width
 
+                    // 标题行：标签分类 + 筛选控制（清除筛选 / 任一 / 全部）+ 新建分类
                     RowLayout {
                         spacing: Metrics.spacingMd
                         width: parent.width
@@ -352,6 +353,21 @@ Item {
                         }
                         Item {
                             Layout.fillWidth: true
+                        }
+                        AppButton {
+                            objectName: "waveTagFilterClearButton"
+                            text: qsTr("清除筛选")
+                            visible: waveBridge.filterTags.length > 0
+                        }
+                        AppButton {
+                            objectName: "waveTagFilterModeOrButton"
+                            primary: waveBridge.filterMode !== "and"
+                            text: qsTr("任一")
+                        }
+                        AppButton {
+                            objectName: "waveTagFilterModeAndButton"
+                            primary: waveBridge.filterMode === "and"
+                            text: qsTr("全部")
                         }
                         AppTextField {
                             Layout.preferredWidth: ComponentStyle.inputMinWidth * 2
@@ -487,31 +503,47 @@ Item {
                                         model: modelData.tags
 
                                         delegate: Rectangle {
-                                            border.color: Theme.divider
+                                            // 是否已被选入筛选条件
+                                            readonly property bool tagSelected: waveBridge.filterTags.indexOf(modelData.name) >= 0
+
+                                            border.color: tagSelected ? Theme.textSecondary : Theme.divider
                                             border.width: Metrics.borderWidth
                                             color: Theme.surface
                                             height: Metrics.buttonHeight + Metrics.spacingMd
                                             radius: Metrics.radiusSm
                                             width: categoryBlock.width
 
+                                            // 整行点击切换该标签的筛选选中态
+                                            MouseArea {
+                                                property string tagName: modelData.name
+
+                                                anchors.fill: parent
+                                                objectName: "waveTagFilterTag"
+                                            }
                                             RowLayout {
                                                 anchors.fill: parent
                                                 anchors.leftMargin: Metrics.spacingMd
                                                 anchors.margins: Metrics.spacingXs
                                                 spacing: Metrics.spacingMd
 
-                                                AppIcon {
-                                                    color: Theme.textMuted
-                                                    icon: "f023"
-                                                    size: Typography.fontBody
-                                                    visible: modelData.builtin
-                                                }
                                                 Text {
                                                     Layout.fillWidth: true
                                                     color: Theme.textPrimary
                                                     elide: Text.ElideRight
                                                     font.pixelSize: Typography.fontBody
                                                     text: modelData.name
+                                                }
+                                                AppIcon {
+                                                    color: tagSelected ? Theme.textPrimary : Theme.textMuted
+                                                    icon: "f00c"
+                                                    size: Typography.fontBody
+                                                    visible: tagSelected
+                                                }
+                                                AppIcon {
+                                                    color: tagSelected ? Theme.textPrimary : Theme.textMuted
+                                                    icon: "f023"
+                                                    size: Typography.fontBody
+                                                    visible: modelData.builtin
                                                 }
                                                 Text {
                                                     color: Theme.textMuted
@@ -576,6 +608,8 @@ Item {
                             }
                         }
                     }
+
+                    // 波形列表：model 与选择波形对话框一致，跟随筛选条件实时更新
                     Text {
                         color: Theme.textSecondary
                         font.pixelSize: Typography.fontBody
@@ -589,7 +623,7 @@ Item {
                         width: parent.width
 
                         Repeater {
-                            model: waveBridge.waves
+                            model: waveBridge.filteredWaves
 
                             delegate: Rectangle {
                                 border.color: Theme.divider
@@ -668,6 +702,14 @@ Item {
                                 }
                             }
                         }
+                    }
+                    // 筛选后空态：无匹配波形时给出提示，避免列表区看上去是空白
+                    Text {
+                        color: Theme.textMuted
+                        font.pixelSize: Typography.fontBody
+                        text: waveBridge.filterTags.length > 0 ? qsTr("没有符合筛选条件的波形") : qsTr("波形库为空")
+                        visible: waveBridge.filteredWaves.length === 0
+                        width: parent.width
                     }
                 }
             }

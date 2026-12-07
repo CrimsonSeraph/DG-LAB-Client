@@ -22,6 +22,12 @@ export enum class WaveConflictPolicy {
     Skip       ///< 跳过该条
 };
 
+/// @brief 标签筛选波形规则：或 / 与
+export enum class WaveTagMatchMode {
+    OR,
+    AND
+};
+
 /// @brief 导入解析结果：待写入条目、逐条跳过原因与名称冲突列表
 export struct WaveImportPlan {
     std::vector<Wave> waves; ///< 解析成功的波形（来源一律按用户波形）
@@ -69,10 +75,12 @@ public:
     /// @brief 库中全部波形名
     /// @return 名称列表
     std::vector<std::string> names() const;
+
     /// @brief 按名称取波形
     /// @param name 波形名
     /// @return 波形指针；不存在时为 nullptr
     const Wave* get(const std::string& name) const;
+
     /// @brief 是否已有该波形
     /// @param name 波形名
     /// @return 存在返回 true
@@ -91,6 +99,7 @@ public:
     /// @param wave 待保存波形
     /// @return 成功返回 true
     bool save(const Wave& wave);
+
     /// @brief 删除波形
     /// @param name 波形名
     /// @return 删除成功返回 true
@@ -129,6 +138,7 @@ public:
     /// @param name 波形名
     /// @return 帧数
     int frame_count(const std::string& name) const;
+
     /// @brief 指定波形的总时长
     /// @param name 波形名
     /// @return 总时长（毫秒）
@@ -268,6 +278,13 @@ public:
     /// @param tags 标签列表
     void add_builtin_wave_tags_for_test(const std::string& wave_name, const QStringList& tags);
 
+    /// @brief 按模式命中标签的波形名（保持库内顺序）
+    /// @param tags 标签列表
+    /// @param mode 模式（OR 或 AND）
+    /// @return 波形名列表
+    std::vector<std::string> filtered_wave_names(
+        const QStringList& tags, WaveTagMatchMode mode) const;
+
     /// @brief 解析导入文件（按扩展名分派 .json / .pulse），只解析不写入
     /// @param path 导入文件路径
     /// @return 导入计划
@@ -307,8 +324,10 @@ public:
 signals:
     /// @brief 波形库变化时发出
     void library_changed();
+
     /// @brief 通道当前波形变化时发出
     void current_changed();
+
     /// @brief 标签库变化时发出
     void tags_changed();
 
@@ -321,6 +340,7 @@ private:
 
     /// @brief 载入波形库与标签库
     void load();
+
     /// @brief 载入官方内置波形
     void load_official();
 
@@ -336,6 +356,7 @@ private:
 
     /// @brief 写回波形库与标签库
     void persist() const;
+
     /// @brief 波形库文件路径
     /// @return 文件路径
     std::string file_path() const;

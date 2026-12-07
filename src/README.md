@@ -80,7 +80,7 @@
 | `TagCatalog.cpp` | 内置标签分类与自定义分类的目录管理 |
 | `TagRule.cpp` | 按波形内容推导自动标签 |
 | `WaveImportExport.cpp` | JSON / `.pulse` / zip 导入导出（`miniz` 解压），逐条跳过与错误回传 |
-| `WaveLibrary.cpp` | 波形库（`config/waves/waves.json`）列表/保存/删除、A/B 当前波形、官方只读波形加载、导入冲突策略 |
+| `WaveLibrary.cpp` | 波形库（`config/waves/waves.json`）列表/保存/删除、A/B 当前波形、官方只读波形加载、导入冲突策略、按模式通过标签筛选波形 |
 
 ## 六、ble/ —— 5 个实现单元
 

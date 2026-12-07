@@ -10,7 +10,7 @@ AppDialog {
     id: dialog
 
     objectName: "waveSelectDialog"
-    preferredHeight: ComponentStyle.dialogWaveSelectHeight
+    preferredHeight: Math.max(ComponentStyle.dialogWaveSelectHeight, 650)
     // 令牌值是理想尺寸，由 AppDialog 钳制到视口内，避免最小窗口下对话框被裁掉底部按钮
     preferredWidth: ComponentStyle.dialogWaveSelectWidth
     title: qsTr("选择波形")
@@ -49,79 +49,160 @@ AppDialog {
         anchors.fill: parent
         spacing: Metrics.spacingMd
 
-        Text {
-            color: Theme.textSecondary
-            font.pixelSize: Typography.fontBody
-            text: qsTr("目标通道：%1").arg(waveBridge.targetChannel)
-        }
-        ListView {
-            id: waveList
-
-            Layout.fillHeight: true
+        // 模式切换
+        RowLayout {
             Layout.fillWidth: true
+            Layout.preferredHeight: ComponentStyle.statusBadgeHeight
+            spacing: Metrics.spacingSm
+
+            Text {
+                Layout.fillWidth: true
+                color: Theme.textSecondary
+                font.pixelSize: Typography.fontBody
+                text: qsTr("目标通道：%1").arg(waveBridge.targetChannel)
+            }
+            AppButton {
+                objectName: "waveSelectFilterClearButton"
+                text: "清除筛选"
+                visible: waveBridge.filterTags.length > 0
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            AppButton {
+                objectName: "waveSelectFilterModeOrButton"
+                primary: waveBridge.filterMode !== "and"
+                text: "任一"
+            }
+            AppButton {
+                objectName: "waveSelectFilterModeAndButton"
+                primary: waveBridge.filterMode === "and"
+                text: "全部"
+            }
+        }
+        // 筛选区
+        Flickable {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(220, filterColumn.implicitHeight)
             clip: true
-            model: waveBridge.waves
-            objectName: "waveLibraryList"
-            spacing: Metrics.spacingXs
+            contentHeight: filterColumn.implicitHeight
 
-            delegate: Rectangle {
-                border.color: Theme.divider
-                border.width: Metrics.borderWidth
-                color: Theme.surfaceAlt
-                height: 52
-                radius: Metrics.radiusSm
-                width: waveList.width
+            ColumnLayout {
+                id: filterColumn
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: Metrics.spacingMd
-                    spacing: Metrics.spacingMd
+                objectName: "waveSelectFilterTagList"
+                spacing: Metrics.spacingSm
+                width: parent.width
 
-                    Text {
+                // 分类列表
+                Repeater {
+                    model: waveBridge.tagCategories
+
+                    delegate: ColumnLayout {
+                        id: categoryBlock
+
+                        property string categoryName: modelData.name
+                        property var tagList: modelData.tags
+
                         Layout.fillWidth: true
-                        color: Theme.textPrimary
-                        elide: Text.ElideRight
-                        font.pixelSize: Typography.fontBody
-                        text: modelData.name
-                    }
-                    Text {
-                        color: Theme.textMuted
-                        font.pixelSize: Typography.fontBody
-                        text: qsTr("%1 帧 · %2ms").arg(modelData.frameCount).arg(modelData.durationMs)
-                    }
+                        spacing: Metrics.spacingXs
 
-                    // 已指派到通道的行就地标出，省得用户回首页确认
-                    StatusBadge {
-                        level: 0
-                        objectName: "waveCurrentABadge"
-                        text: qsTr("当前 A")
-                        visible: waveBridge.currentA === modelData.name
-                    }
-                    StatusBadge {
-                        level: 0
-                        objectName: "waveCurrentBBadge"
-                        text: qsTr("当前 B")
-                        visible: waveBridge.currentB === modelData.name
-                    }
-                    AppButton {
-                        property string waveName: modelData.name
+                        Text {
+                            Layout.fillWidth: true
+                            color: Theme.textMuted
+                            font.pixelSize: Typography.fontBody
+                            text: categoryBlock.categoryName
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Metrics.spacingXs
 
-                        danger: true
-                        objectName: "waveDeleteClick"
-                        text: qsTr("删除")
+                            Repeater {
+                                model: categoryBlock.tagList
+
+                                delegate: AppChip {
+                                    property string tagName: (typeof modelData === "string") ? modelData : (modelData.name || "")
+
+                                    checked: waveBridge.filterTags.indexOf(tagName) >= 0
+                                    objectName: "waveSelectFilterTag"
+                                    text: tagName
+                                }
+                            }
+                        }
                     }
                 }
-                MouseArea {
-                    property string waveName: modelData.name
+            }
+        }
+        // 波形列表区
+        Item {
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            Layout.minimumHeight: 150
 
-                    anchors.fill: parent
-                    objectName: "waveSelectClick"
-                    // 让行热区位于删除按钮下层
-                    z: -1
+            ListView {
+                id: waveList
+
+                anchors.fill: parent
+                clip: true
+                model: waveBridge.filteredWaves
+                objectName: "waveLibraryList"
+                spacing: Metrics.spacingXs
+
+                delegate: Rectangle {
+                    border.color: Theme.divider
+                    border.width: Metrics.borderWidth
+                    color: Theme.surfaceAlt
+                    height: 52
+                    radius: Metrics.radiusSm
+                    width: ListView.view ? ListView.view.width : waveList.width
+
+                    MouseArea {
+                        property string waveName: modelData.name
+
+                        anchors.fill: parent
+                        objectName: "waveSelectClick"
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: Metrics.spacingMd
+                        spacing: Metrics.spacingMd
+
+                        Text {
+                            Layout.fillWidth: true
+                            color: Theme.textPrimary
+                            elide: Text.ElideRight
+                            font.pixelSize: Typography.fontBody
+                            text: modelData.name
+                        }
+                        Text {
+                            color: Theme.textMuted
+                            font.pixelSize: Typography.fontBody
+                            text: qsTr("%1 帧 · %2ms").arg(modelData.frameCount).arg(modelData.durationMs)
+                        }
+                        StatusBadge {
+                            level: 0
+                            objectName: "waveCurrentABadge"
+                            text: qsTr("当前 A")
+                            visible: waveBridge.currentA === modelData.name
+                        }
+                        StatusBadge {
+                            level: 0
+                            objectName: "waveCurrentBBadge"
+                            text: qsTr("当前 B")
+                            visible: waveBridge.currentB === modelData.name
+                        }
+                        AppButton {
+                            property string waveName: modelData.name
+
+                            danger: true
+                            objectName: "waveDeleteClick"
+                            text: qsTr("删除")
+                        }
+                    }
                 }
             }
 
-            // 空态：库为空时给出下一步指引
+            // 空态提示
             Text {
                 anchors.centerIn: parent
                 color: Theme.textMuted

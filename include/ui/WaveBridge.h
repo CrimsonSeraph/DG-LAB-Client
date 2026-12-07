@@ -15,7 +15,7 @@
 
 class DeviceController;
 
-// WaveBridge - 波形库与波形编辑器桥接（QML 上下文属性 waveBridge）
+/// @brief WaveBridge - 波形库与波形编辑器桥接（QML 上下文属性 waveBridge）
 class WaveBridge : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList waves READ waves NOTIFY dataChanged)
@@ -56,6 +56,9 @@ class WaveBridge : public QObject {
     Q_PROPERTY(QStringList customTags READ custom_tags NOTIFY tagsChanged)
     Q_PROPERTY(QString tagTargetName READ tag_target_name NOTIFY tagsChanged)
     Q_PROPERTY(int tagMaxLength READ tag_max_length NOTIFY tagsChanged)
+    Q_PROPERTY(QStringList filterTags READ filter_tags NOTIFY filterChanged)
+    Q_PROPERTY(QString filterMode READ filter_mode WRITE set_filter_mode NOTIFY filterChanged)
+    Q_PROPERTY(QVariantList filteredWaves READ filtered_waves NOTIFY filterChanged)
 
 public:
     /// @brief 构造波形桥接
@@ -69,15 +72,19 @@ public:
     /// @brief 波形库条目（含来源、标签与时长）
     /// @return 每个波形一项的变体列表
     QVariantList waves() const;
+
     /// @brief A 通道当前绑定的波形名
     /// @return 波形名，未绑定为空串
     QString current_a() const;
+
     /// @brief B 通道当前绑定的波形名
     /// @return 波形名，未绑定为空串
     QString current_b() const;
+
     /// @brief A 通道当前绑定波形的预览点
     /// @return 点集（t / freq / strength）
     QVariantList points_a() const;
+
     /// @brief B 通道当前绑定波形的预览点
     /// @return 点集（t / freq / strength）
     QVariantList points_b() const;
@@ -93,39 +100,51 @@ public:
     /// @brief 选择与指派的目标通道
     /// @return 通道（"A"/"B"）
     QString target_channel() const { return target_channel_; }
+
     /// @brief 草稿的段落列表
     /// @return 每个段落一项（时长、频率与强度起止）
     QVariantList draft_sections() const;
+
     /// @brief 当前选中的段落下标
     /// @return 下标，未选中时为 -1
     int selected_section_index() const { return selected_section_; }
+
     /// @brief 选中段落的时长
     /// @return 时长（毫秒，100 的整数倍）；未选中时为默认值
     int section_duration() const;
+
     /// @brief 选中段落的起始频率
     /// @return 频率（10~240）
     int section_freq_start() const;
+
     /// @brief 选中段落的结束频率
     /// @return 频率（10~240）
     int section_freq_end() const;
+
     /// @brief 选中段落的起始强度
     /// @return 强度（0~100）
     int section_strength_start() const;
+
     /// @brief 选中段落的结束强度
     /// @return 强度（0~100）
     int section_strength_end() const;
+
     /// @brief 草稿名称
     /// @return 名称文本
     QString draft_name() const { return draft_name_; }
+
     /// @brief 草稿的预览点集
     /// @return 点集（t / freq / strength）
     QVariantList draft_points() const;
+
     /// @brief 草稿的 V3 帧文本
     /// @return 帧文本，每行一个 8 字节 HEX
     QString draft_frames_text() const;
+
     /// @brief 草稿帧数
     /// @return 帧数
     int draft_frame_count() const { return static_cast<int>(draft_frames_v3_.size()); }
+
     /// @brief 草稿时长
     /// @return 时长（毫秒）
     int draft_duration_ms() const { return static_cast<int>(draft_frames_v3_.size()) * 100; }
@@ -202,6 +221,22 @@ public:
     /// @return 字符数上限
     int tag_max_length() const;
 
+    /// @brief 获取筛选标签
+    /// @return 筛选标签
+    QStringList filter_tags() const;
+
+    /// @brief 获取筛选模式
+    /// @return 筛选模式
+    QString filter_mode() const;
+
+    /// @brief 修改筛选模式
+    /// @param mode 目标模式
+    void set_filter_mode(const QString& mode);
+
+    /// @brief 按一定模式基于标签筛选后的波形组
+    /// @return 波形组结果
+    QVariantList filtered_waves() const;
+
     /// @brief 写入发送协议（只接受 v2 / v3）
     /// @param protocol 协议标识（"v2" / "v3"）
     Q_INVOKABLE void setProtocol(const QString& protocol);
@@ -235,10 +270,13 @@ public:
     // 编辑器草稿
     /// @brief 以空白草稿进入新建状态
     Q_INVOKABLE void beginCreate();
+
     /// @brief 在草稿末尾追加一个段落
     Q_INVOKABLE void addSection();
+
     /// @brief 删除选中的段落
     Q_INVOKABLE void removeSelectedSection();
+
     /// @brief 选中段落
     /// @param index 段落下标（-1 取消选中）
     Q_INVOKABLE void selectSection(int index);
@@ -347,9 +385,17 @@ public:
     /// @return 成功返回 true
     Q_INVOKABLE bool removeTagCategory(const QString& name);
 
+    /// @brief 切换一个筛选标签（不存在则加入，存在则移除）
+    /// @param tag 标签名
+    Q_INVOKABLE void toggle_filter_tag(const QString& tag);
+
+    /// @brief 清空全部筛选标签
+    Q_INVOKABLE void clear_filter_tags();
+
 signals:
     /// @brief 波形库、通道指派或发送协议变化
     void dataChanged();
+
     /// @brief 草稿内容、选中段落或错误信息变化
     void draftChanged();
 
@@ -384,11 +430,15 @@ signals:
     /// @brief 标签库 / 标签选择器状态变化
     void tagsChanged();
 
+    /// @brief 筛选标签、模式、波形变化时
+    void filterChanged();
+
 private:
     /// @brief 由 V3 帧生成预览点集
     /// @param frames V3 帧列表
     /// @return 点集（t / freq / strength）
     QVariantList points_from_frames(const QStringList& frames) const;
+
     /// @brief 由 V3 帧生成逐帧强度均值
     /// @param frames V3 帧列表
     /// @return 逐帧均值列表（0~100）
@@ -433,9 +483,22 @@ private:
     /// @param section 段落
     /// @return 摘要文本
     QString section_summary(const WaveSection& section) const;
+
     /// @brief 当前选中段落
     /// @return 段落指针，未选中或下标越界返回空
     WaveSection* selected_section();
+
+    /// @brief 构造单个波形在 QML 条目里的 QVariantMap（与 waves() 完全一致）
+    /// @param name 波形名（来自 WaveLibrary::names()）
+    /// @param wave 波形
+    /// @param active_protocol 当前协议，用于判断 sendable
+    /// @return 条目变体
+    static QVariantMap wave_entry(const QString& name,
+        const Wave& wave,
+        const QString& active_protocol);
+
+    /// @brief 重建筛选
+    void rebuild_filter();
 
     DeviceController* device_ = nullptr;
     QString target_channel_ = QStringLiteral("A");
@@ -454,4 +517,7 @@ private:
     QStringList conflict_names_;                       ///< 待导入条目里与库重名的名称
     QString pending_rename_;                           ///< 重命名冲突时的建议名称
     QString tag_target_name_;                          ///< 当前离线标签选择器对应的波形名
+    QStringList filter_tags_;                          ///< 当前选中的筛选标签（已规范化）
+    QString filter_mode_ = QStringLiteral("or");       ///< 筛选模式：or / and（持久化到 app.wave.tagFilterMode）
+    QVariantList filtered_cache_;                      ///< 筛选结果缓存
 };

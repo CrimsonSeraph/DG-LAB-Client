@@ -19,6 +19,11 @@ import Dglab.Wave;
 WaveBridge::WaveBridge(DeviceController* device, QObject* parent)
     : QObject(parent)
     , device_(device) {
+    const std::string stored = AppConfig::instance().get_value<std::string>("app.wave.tagFilterMode", "or");
+    filter_mode_ = (QString::fromStdString(stored).trimmed().toLower() == QStringLiteral("and"))
+                       ? QStringLiteral("and")
+                       : QStringLiteral("or");
+    rebuild_filter();
 }
 
 void WaveBridge::initialize() {
@@ -32,6 +37,14 @@ void WaveBridge::initialize() {
     connect(&library, &WaveLibrary::tags_changed, this, &WaveBridge::tagsChanged);
     connect(&library, &WaveLibrary::library_changed, this, &WaveBridge::tagsChanged);
     beginCreate();
+    connect(&WaveLibrary::instance(), &WaveLibrary::library_changed, this, [this]() {
+        rebuild_filter();
+        emit filterChanged();
+    });
+    connect(&WaveLibrary::instance(), &WaveLibrary::tags_changed, this, [this]() {
+        rebuild_filter();
+        emit filterChanged();
+    });
     LOG_MODULE("WaveBridge", "initialize", LOG_INFO, "波形桥接初始化完成");
 }
 
@@ -44,18 +57,7 @@ QVariantList WaveBridge::waves() const {
         if (wave == nullptr) {
             continue;
         }
-        QVariantMap item;
-        item.insert(QStringLiteral("name"), QString::fromStdString(name));
-        item.insert(QStringLiteral("source"), QString::fromLatin1(Wave::source_name(wave->source)));
-        item.insert(QStringLiteral("official"), wave->is_official());
-        item.insert(QStringLiteral("frameCount"), wave->frame_count());
-        item.insert(QStringLiteral("frameCountV2"), static_cast<int>(wave->frames_v2.size()));
-        item.insert(QStringLiteral("frameCountV3"), static_cast<int>(wave->frames_v3.size()));
-        item.insert(QStringLiteral("durationMs"), wave->duration_ms());
-        // 当前协议缺帧时列表项不可发送
-        item.insert(QStringLiteral("sendable"), !wave->frames_of(active_protocol).isEmpty());
-        item.insert(QStringLiteral("tags"), wave->tags);
-        list.append(item);
+        list.append(wave_entry(QString::fromStdString(name), *wave, active_protocol));
     }
     return list;
 }
@@ -280,6 +282,32 @@ QStringList WaveBridge::custom_tags() const {
 
 int WaveBridge::tag_max_length() const {
     return Wave::TAG_MAX_LENGTH;
+}
+
+QStringList WaveBridge::filter_tags() const {
+    return filter_tags_;
+}
+
+QString WaveBridge::filter_mode() const {
+    return filter_mode_;
+}
+
+void WaveBridge::set_filter_mode(const QString& mode) {
+    const QString normalized = mode.trimmed().toLower();
+    if (normalized != QStringLiteral("or") && normalized != QStringLiteral("and")) {
+        return;
+    }
+    if (normalized == filter_mode_) {
+        return;
+    }
+    filter_mode_ = normalized;
+    AppConfig::instance().set_value("app.wave.tagFilterMode", filter_mode_.toStdString());
+    rebuild_filter();
+    emit filterChanged();
+}
+
+QVariantList WaveBridge::filtered_waves() const {
+    return filtered_cache_;
 }
 
 void WaveBridge::setProtocol(const QString& protocol) {
@@ -814,6 +842,31 @@ bool WaveBridge::removeTagCategory(const QString& name) {
     return true;
 }
 
+void WaveBridge::toggle_filter_tag(const QString& tag) {
+    const QString canonical = WaveLibrary::instance().canonical_tag(tag);
+    if (canonical.isEmpty()) {
+        return;
+    }
+    const int index = filter_tags_.indexOf(canonical, 0, Qt::CaseInsensitive);
+    if (index >= 0) {
+        filter_tags_.removeAt(index);
+    }
+    else {
+        filter_tags_.append(canonical);
+    }
+    rebuild_filter();
+    emit filterChanged();
+}
+
+void WaveBridge::clear_filter_tags() {
+    if (filter_tags_.isEmpty()) {
+        return;
+    }
+    filter_tags_.clear();
+    rebuild_filter();
+    emit filterChanged();
+}
+
 QVariantList WaveBridge::points_from_frames(const QStringList& frames) const {
     QVariantList points;
     for (int frame_index = 0; frame_index < frames.size(); ++frame_index) {
@@ -964,6 +1017,55 @@ WaveSection* WaveBridge::selected_section() {
         return nullptr;
     }
     return &draft_sections_[static_cast<size_t>(selected_section_)];
+}
+
+QVariantMap WaveBridge::wave_entry(const QString& name,
+    const Wave& wave,
+    const QString& active_protocol) {
+    QVariantMap item;
+    item.insert(QStringLiteral("name"), name);
+    item.insert(QStringLiteral("source"), QString::fromLatin1(Wave::source_name(wave.source)));
+    item.insert(QStringLiteral("official"), wave.is_official());
+    item.insert(QStringLiteral("frameCount"), wave.frame_count());
+    item.insert(QStringLiteral("frameCountV2"), static_cast<int>(wave.frames_v2.size()));
+    item.insert(QStringLiteral("frameCountV3"), static_cast<int>(wave.frames_v3.size()));
+    item.insert(QStringLiteral("durationMs"), wave.duration_ms());
+    // 当前协议缺帧时列表项不可发送
+    item.insert(QStringLiteral("sendable"), !wave.frames_of(active_protocol).isEmpty());
+    item.insert(QStringLiteral("tags"), wave.tags);
+    return item;
+}
+
+void WaveBridge::rebuild_filter() {
+    WaveLibrary& library = WaveLibrary::instance();
+
+    // 剔除库里已不存在的标签
+    const QStringList known = library.all_tags();
+    QStringList kept;
+    for (const QString& tag : filter_tags_) {
+        const QString canonical = library.canonical_tag(tag);
+        if (canonical.isEmpty() || !known.contains(canonical, Qt::CaseInsensitive)) {
+            continue;
+        }
+        if (!kept.contains(canonical, Qt::CaseInsensitive)) {
+            kept.append(canonical);
+        }
+    }
+    filter_tags_ = kept;
+
+    const auto names = library.filtered_wave_names(filter_tags_,
+        filter_mode_ == QStringLiteral("and") ? WaveTagMatchMode::AND : WaveTagMatchMode::OR);
+
+    const QString active_protocol = library.protocol();
+    QVariantList result;
+    result.reserve(static_cast<int>(names.size()));
+    for (const std::string& name : names) {
+        const Wave* wave = library.get(name);
+        if (wave != nullptr) {
+            result.append(wave_entry(QString::fromStdString(name), *wave, active_protocol));
+        }
+    }
+    filtered_cache_ = result;
 }
 
 // moc -i 的原始输出：元对象定义

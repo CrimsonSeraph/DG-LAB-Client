@@ -19,6 +19,7 @@
 - **安装收尾剪除**: 新增 `cmake/prune_test_artifacts.cmake`，从安装前缀剪除 Qt Test 运行时与 `qml/QtTest`，并断言测试可执行文件未随包、插件 SDK 已安装
 - **AppStream 元数据**: 新增 `packaging/top.crimsonseraph.dglab-client.metainfo.xml`，Linux 构建安装 `appstreamcli` 并校验元数据
 - **QML BOM 清理**: 新增 `.github/actions/strip-qml-bom` composite action，三平台统一清理 QML 文件 BOM
+- **依据标签筛选波形**: 于 `WavePage.qml` 与 `WaveSelectDialog.qml` 中新增波形筛选功能，选择筛选模式（OR / AND）并选择标签将自动刷新波形列表，同时在 `WaveLibrary.cppm/.cpp` 中实现筛选相关功能
 
 ### Changed
 

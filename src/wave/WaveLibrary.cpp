@@ -940,6 +940,43 @@ void WaveLibrary::add_builtin_wave_tags_for_test(const std::string& wave_name, c
     emit tags_changed();
 }
 
+std::vector<std::string> WaveLibrary::filtered_wave_names(
+    const QStringList& tags, WaveTagMatchMode mode) const {
+    std::vector<std::string> result;
+    // 查询标签按库内同一套规则规范化；空选视为不过滤，返回全部
+    const QStringList wanted = Wave::normalize_tags(tags);
+    if (wanted.isEmpty()) {
+        result.reserve(waves_.size());
+        for (const auto& [name, _] : waves_) {
+            result.push_back(name);
+        }
+        return result;
+    }
+
+    const bool match_all = (mode == WaveTagMatchMode::AND);
+    for (const auto& [name, wave] : waves_) {
+        // AND 从 true 起，OR 从 false 起
+        bool matched = match_all;
+        for (const QString& tag : wanted) {
+            const bool hit = wave.has_tag(tag);
+            if (match_all) {
+                if (!hit) {
+                    matched = false;
+                    break;
+                }
+            }
+            else if (hit) {
+                matched = true;
+                break;
+            }
+        }
+        if (matched) {
+            result.push_back(name);
+        }
+    }
+    return result;
+}
+
 WaveImportPlan WaveLibrary::plan_import(const QString& path) const {
     WaveImportPlan plan;
     QFile file(path);

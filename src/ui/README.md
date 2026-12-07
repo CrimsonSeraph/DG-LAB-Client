@@ -291,6 +291,9 @@ C++ 侧配套：`ModuleManager::download_plugin(url, sha256)` 只收 http(s) 与
 | `waveImportButton` | 导入 → `on_wave_import_clicked()`：打开 `waveImportFileDialog`（`.json` / `.pulse` / `.zip` 按扩展名判格式，zip 内逐个 `.pulse` 复用冲突三选） |
 | `waveExportButton` | 导出波形 → `on_wave_export_clicked()`：打开 `waveExportDialog` 先选格式与范围 |
 | `waveTagCard` | 标签卡根节点（`GlassCard`）：分类展开栏（按 `waveBridge.tagCategories`，顺序即展示顺序）与波形列表 |
+| `waveTagFilterClearButton` | 清空筛选标签按键 |
+| `waveTagFilterModeOrButton` / `waveTagFilterModeAndButton` | 筛选模式选择按键 |
+| `waveTagFilterTag` | 用于整行点击，切换该标签的筛选选中态 |
 | `waveTagCategoryList` | 分类展开栏容器（`Repeater` 按 `waveBridge.tagCategories` 生成）：每类一行标题，默认收起；`watch_items` 扫标题与分类内按钮；内置七类固定在最前 |
 | `waveTagCategoryHeader` | 标题行热区（`MouseArea`，`categoryName` 属性）：点击由 `watch_items` 连到 `on_wave_tag_category_header_clicked()`，调 `toggleExpanded()` 翻转 `expandedCategories`；双击自建分类就地改名（见「信号处理器例外」） |
 | `waveTagCategoryRenameField` | 自建分类就地改名输入框：双击后出现取焦，结束调 `WaveBridge::renameTagCategory()`；重名由桥接拒绝并经 `operationFailed` 提示 |
@@ -408,6 +411,10 @@ C++ 侧配套：`ModuleManager::download_plugin(url, sha256)` 只收 http(s) 与
 | `waveCurrentABadge` / `waveCurrentBBadge` | 「当前 A / 当前 B」徽标（`StatusBadge` level 0），按 `waveBridge.currentA/currentB` 显示 |
 | `waveLibraryEmptyText` | 波形库空态文案，`waveBridge.waves` 为空时可见 |
 | `waveSelectCreateButton` | 关闭波形库并新建波形（打开编辑器） |
+| `waveSelectFilterClearButton` | 清除筛选标签按键 |
+| `waveSelectFilterModeOrButton` / `waveSelectFilterModeAndButton` | 筛选模式选择按键 |
+| `waveSelectFilterTagList` | 提供筛选标签选择 |
+| `waveSelectFilterTag` | 筛选标签，选择切换标签的筛选选中状态 |
 | `waveExportDialog` | 导出对话框（`dialogs/WaveExportDialog.qml`）：先选格式（JSON / .pulse / zip）与范围，确认后由 C++ 开系统保存框；`waveExportFormatSegment` / `waveExportScopeSegment` 的 `selected(index)` 由 `UiConnector` 接 `WaveBridge::setExportFormat` / `setExportScope`，`currentIndex` 反向绑 `exportFormatIndex` / `exportScopeIndex` |
 | `waveExportHintText` / `waveExportConfirmButton` / `waveExportCancelButton` | 说明行（绑 `waveBridge.exportHint`，可导出 `textMuted` / 否则 `warning`）、导出（`enabled: waveBridge.exportAllowed`，`.pulse` + 全部、zip + 当前等组合置灰并给改选提示）/ 取消 |
 | `waveConflictDialog` | 冲突对话框（`dialogs/WaveConflictDialog.qml`，`closePolicy: Popup.NoAutoClose`）：列出重名；`on_wave_conflict_requested()` 打开前把建议名写进输入框 |
