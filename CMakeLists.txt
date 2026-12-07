@@ -129,83 +129,65 @@ option(DGLAB_BUILD_PLUGINS "构建 plugins/ 下的插件" OFF)
 # 插件发布线依赖默认安装行为，默认保持 ON
 option(DGLAB_INSTALL_PLUGINS "安装 plugins/ 下已构建的插件" ON)
 
-# 第三方库：nlohmann/json 单头文件（MIT）
-# 单文件 release（v3.12.0），来源与许可见 third_party/nlohmann/README.md
+# 第三方库导入
+# 约定：只采用两种形态
+#   - 单头文件       → INTERFACE 库（无编译单元，仅传播 include 与使用要求）
+#   - 需要编译的源码 → STATIC target（独立编译单元，隔离编译选项与语言）
+# 每个库均在配置期做文件存在性检查，缺失即终止，不带下载提示
+
+# nlohmann/json（单头文件，MIT）
 set(NLOHMANN_JSON_INCLUDE_DIR
 	"${CMAKE_CURRENT_SOURCE_DIR}/third_party/nlohmann/include"
 )
 set(NLOHMANN_JSON_HEADER "${NLOHMANN_JSON_INCLUDE_DIR}/nlohmann/json.hpp")
-
-# 头文件缺失或版本漂移都在配置期直接报错，不留运行期隐患
 if(NOT EXISTS "${NLOHMANN_JSON_HEADER}")
-	message(FATAL_ERROR
-		"nlohmann/json 单头文件缺失: ${NLOHMANN_JSON_HEADER}\n"
-		"请从 https://github.com/nlohmann/json/releases/download/v3.12.0/json.hpp 下载后放入该路径"
-	)
+	message(FATAL_ERROR "第三方库文件缺失: ${NLOHMANN_JSON_HEADER}")
 endif()
-file(READ "${NLOHMANN_JSON_HEADER}" _nlohmann_json_head LIMIT 8192)
-if(NOT _nlohmann_json_head MATCHES "#define NLOHMANN_JSON_VERSION_MAJOR +3")
-	message(FATAL_ERROR
-		"nlohmann/json 版本断言失败：期望 NLOHMANN_JSON_VERSION_MAJOR 3（见 ${NLOHMANN_JSON_HEADER}）"
-	)
-endif()
-if(NOT _nlohmann_json_head MATCHES "#define NLOHMANN_JSON_VERSION_MINOR +12")
-	message(FATAL_ERROR
-		"nlohmann/json 版本断言失败：期望 NLOHMANN_JSON_VERSION_MINOR 12（见 ${NLOHMANN_JSON_HEADER}）"
-	)
-endif()
-if(NOT _nlohmann_json_head MATCHES "#define NLOHMANN_JSON_VERSION_PATCH +0")
-	message(FATAL_ERROR
-		"nlohmann/json 版本断言失败：期望 NLOHMANN_JSON_VERSION_PATCH 0（见 ${NLOHMANN_JSON_HEADER}）"
-	)
-endif()
-
 add_library(nlohmann_json INTERFACE)
 target_include_directories(nlohmann_json
 	INTERFACE "${NLOHMANN_JSON_INCLUDE_DIR}"
 )
-message(STATUS
-	"nlohmann/json = 3.12.0 (来源: third_party/nlohmann/include/nlohmann/json.hpp)"
-)
 
-# 第三方库：UnityResolve.hpp 单头文件（MIT）
-# 单文件，来源与许可见 third_party/UnityResolve/README.md
+# UnityResolve（单头文件，MIT）
 set(UNITY_RESOLVE_INCLUDE_DIR
 	"${CMAKE_CURRENT_SOURCE_DIR}/third_party/UnityResolve"
 )
 set(UNITY_RESOLVE_HEADER "${UNITY_RESOLVE_INCLUDE_DIR}/UnityResolve.hpp")
-
-# 存在性检查：把缺文件的失败提前到配置期
 if(NOT EXISTS "${UNITY_RESOLVE_HEADER}")
-	message(FATAL_ERROR
-		"UnityResolve.hpp 缺失: ${UNITY_RESOLVE_HEADER}\n"
-		"请从 third_party/UnityResolve/README.md 指向的发布页下载后放入该路径"
-	)
+	message(FATAL_ERROR "第三方库文件缺失: ${UNITY_RESOLVE_HEADER}")
 endif()
-
 add_library(UnityResolve INTERFACE)
 target_include_directories(UnityResolve
 	INTERFACE "${UNITY_RESOLVE_INCLUDE_DIR}"
 )
-# 头文件对 C++ 标准的要求
 target_compile_features(UnityResolve INTERFACE cxx_std_17)
-# 头文件内部若调用 dlopen/dlsym，必须把 dl 传播给消费方（glibc < 2.34 尤其需要）
 if(NOT WIN32)
 	target_link_libraries(UnityResolve INTERFACE ${CMAKE_DL_LIBS})
 endif()
 
-message(STATUS
-	"UnityResolve = third_party/UnityResolve/UnityResolve.hpp（来源与许可见 third_party/UnityResolve/README.md）"
-)
+# miniz（需编译，C89，MIT）
+set(MINIZ_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz")
+set(MINIZ_SRC "${MINIZ_DIR}/miniz.c")
+set(MINIZ_HDR "${MINIZ_DIR}/miniz.h")
+if(NOT EXISTS "${MINIZ_SRC}" OR NOT EXISTS "${MINIZ_HDR}")
+	message(FATAL_ERROR "第三方库文件缺失: ${MINIZ_SRC} 或 ${MINIZ_HDR}")
+endif()
+add_library(miniz STATIC ${MINIZ_SRC} ${MINIZ_HDR})
+target_include_directories(miniz PUBLIC "${MINIZ_DIR}")
 
-# 第三方库：miniz（zip 归档读写，MIT）
-# 单文件 amalgamation（3.0.2），来源与生成方式见 third_party/miniz/README.md
-add_library(miniz STATIC
-	third_party/miniz/miniz.c
-	third_party/miniz/miniz.h
-)
-target_include_directories(miniz
-	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz
+# qrcodegen（需编译，C++11，MIT）
+set(QRCODEGEN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen")
+set(QRCODEGEN_SRC "${QRCODEGEN_DIR}/qrcodegen.cpp")
+set(QRCODEGEN_HDR "${QRCODEGEN_DIR}/qrcodegen.hpp")
+if(NOT EXISTS "${QRCODEGEN_SRC}" OR NOT EXISTS "${QRCODEGEN_HDR}")
+	message(FATAL_ERROR "第三方库文件缺失: ${QRCODEGEN_SRC} 或 ${QRCODEGEN_HDR}")
+endif()
+add_library(qrcodegen STATIC ${QRCODEGEN_SRC} ${QRCODEGEN_HDR})
+target_include_directories(qrcodegen PUBLIC "${QRCODEGEN_DIR}")
+target_compile_features(qrcodegen PUBLIC cxx_std_11)
+
+message(STATUS
+	"第三方库已就绪：nlohmann_json / UnityResolve（INTERFACE），miniz / qrcodegen（STATIC）"
 )
 
 # 第三方/常规模块：规则表达式求值（QJSEngine 求值不能进模块单元，见 include/rule/RuleExpression.hpp）
@@ -349,16 +331,6 @@ set(PLUGIN_HEADERS
 	include/plugin/PluginExport.h
 )
 
-# 标记
-
-# 第三方库（QR 码生成，MIT）
-set(THIRD_PARTY_QRCODE
-	# 源文件
-	third_party/qrcodegen/qrcodegen.cpp
-	# 头文件
-	third_party/qrcodegen/qrcodegen.hpp
-)
-
 # 界面层（ui）
 
 # QML 桥接
@@ -417,8 +389,6 @@ set(CONFIGS
 	config/rules/rules.json
 )
 
-# 标记
-
 # 汇总
 set(PROJECT_SOURCES
 	${ENTRY_SOURCES}
@@ -432,7 +402,6 @@ set(PROJECT_SOURCES
 	${NET}
 	${WAVE}
 	${PLUGIN_HEADERS}
-	${THIRD_PARTY_QRCODE}
 	${UI_QML}
 	${UI_UPDATE}
 	${RESOURCES}
@@ -802,9 +771,8 @@ target_link_libraries(${PROJECT_NAME}
 		nlohmann_json
 		UnityResolve
 		miniz
+		qrcodegen
 )
-
-# 标记
 
 target_include_directories(${PROJECT_NAME}
 	PRIVATE
@@ -820,8 +788,6 @@ target_include_directories(${PROJECT_NAME}
 		${CMAKE_CURRENT_SOURCE_DIR}/include/wave
 		${CMAKE_CURRENT_SOURCE_DIR}/include/ble
 		${CMAKE_CURRENT_SOURCE_DIR}/include/ui
-		# 第三方库（QR 码生成）
-		${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen
 )
 
 # 为 dglab_modules 目标全局禁用该警告
