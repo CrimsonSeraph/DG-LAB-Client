@@ -63,7 +63,7 @@ DG-LAB-Client/
 ├── docs/                       # 开发文档
 ├── include/                    # C++ 公共头文件，按 core / event / module / rule / wave / ble / device / net / plugin / ui 分层（见 include/README.md）
 ├── licenses/                   # 第三方许可证文本（LGPLv3）
-├── modules/                    # C++20 模块接口单元（.cppm）
+├── modules/                    # C++20 模块接口单元（.cppm，见 modules/README.md）
 ├── packaging/                  # Linux / macOS 桌面快捷方式
 ├── plugins/                    # 动态库插件源码
 ├── python/                     # 可选 Python 资源目录（插件脚本随插件分发，宿主不内置脚本）
