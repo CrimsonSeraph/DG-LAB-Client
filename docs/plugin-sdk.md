@@ -90,3 +90,134 @@ return std::string();
 ```
 
 `QCoreApplication::applicationDirPath()` 拼的是默认扫描目录 `<程序目录>/plugins/`；改过 `app.module.path` 时按同一配置值定位。这个基准是宿主可执行文件目录，macOS 上即 `DG-LAB-Client.app/Contents/MacOS`，插件目录也就是 `Contents/MacOS/plugins`。它只用来定位插件自己的文件，`config/`、`assets/` 这类资源由宿主按资源根解析，插件不要拿它去拼。
+
+## SDK：Unity 运行时访问
+
+```cpp
+int  unity_sdk_version(void);
+int  unity_sdk_init(void* engine_module, USdkBackend backend, int auto_attach);
+void unity_sdk_shutdown(void);
+int  unity_sdk_attach(void);
+void unity_sdk_detach(void);
+int  unity_sdk_find_class(const char* assembly, const char* cls, USdkClass* out);
+int  unity_sdk_read(USdkClass cls, void* obj, const char* field,
+                    USdkType type, USdkValue* out);
+int  unity_sdk_invoke(USdkClass cls, void* obj, const char* method,
+                      USdkType ret, const USdkValue* args, int argc, USdkValue* out);
+int  unity_sdk_find_objects(USdkClass cls, USdkObjects* out);
+void unity_sdk_free_objects(USdkObjects* list);
+```
+
+这套 SDK 提供与具体游戏无关的原语：**解析类 → 定位实例 → 读写字段 / 调用方法**。具体读哪个类、哪个字段由插件决定，SDK 本身不含任何游戏字符串。适用前提是目标进程使用 Unity 运行时（Mono 或 IL2CPP 均可）。
+
+### 初始化与后端选择
+
+`unity_sdk_init` 必须最先调用，`engine_module` 传目标进程的引擎模块句柄：
+
+| 后端   | `backend`     | `engine_module`                                 |
+| ------ | ------------- | ----------------------------------------------- |
+| Mono   | `USDK_MONO`   | `mono.dll`（或 `mono-2.0-bdwgc.dll`）的 HMODULE |
+| IL2CPP | `USDK_IL2CPP` | `GameAssembly.dll` 的 HMODULE                   |
+
+判断方式：游戏目录下存在 `GameAssembly.dll` 与 `global-metadata.dat` 就是 IL2CPP；存在 `MonoBleedingEdge/` 目录或 `mono*.dll` 就是 Mono。后端选错会导致后续所有 `find_class` 返回 `USDK_EMPTY`。
+
+`auto_attach` 控制线程附加策略：
+
+| 值 | 行为 | 适用场景 |
+| --- | --- | --- |
+| `1` | 每次 `read` / `invoke` 内部自动 `ThreadAttach` / `ThreadDetach` | 调用方不确定当前线程状态，安全优先 |
+| `0` | 由调用方显式调用 `unity_sdk_attach` / `unity_sdk_detach` 管理 | 调用方已在游戏主线程钩子中，可省去重复 attach 开销 |
+
+无论 `auto_attach` 取何值，**字段读取与对象查找都必须在游戏主线程调用**。后台线程直接访问托管对象可能崩溃。
+
+### 值容器与类型
+
+`USdkValue` 是定长 POD，`read` / `invoke` 通过 `USdkType` 决定使用哪个成员：
+
+| `USdkType`   | 使用的成员 | 用途                                     |
+| ------------ | ---------- | ---------------------------------------- |
+| `USDK_INT`   | `int i`    | int32 字段、返回 int 的方法              |
+| `USDK_FLOAT` | `float f`  | float 字段、返回 float 的方法            |
+| `USDK_BOOL`  | `int b`    | bool 字段，读回 0 或 1                   |
+| `USDK_PTR`   | `void* p`  | 对象引用，原样传给后续 `read` / `invoke` |
+| `USDK_VOID`  | 无         | 仅用于 `invoke` 的返回值，表示无返回值   |
+
+`USdkClass` 是**不透明句柄**，由 `unity_sdk_find_class` 产出，调用方保存后重复使用。SDK 不管理其生命周期；若游戏发生 domain reload 或场景重建导致底层类型失效，`read` / `invoke` 会返回 `USDK_EMPTY`，此时需要重新 `find_class`。
+
+### 返回码
+
+| 返回码             | 值  | 含义                                                    |
+| ------------------ | --- | ------------------------------------------------------- |
+| `USDK_OK`          | 1   | 操作成功                                                |
+| `USDK_EMPTY`       | 0   | 未找到（程序集 / 类 / 字段 / 方法 / 对象不存在）        |
+| `USDK_ERR_ARG`     | -1  | 参数无效（空指针、类型枚举非法、`argc` 超出现支持范围） |
+| `USDK_ERR_INIT`    | -2  | SDK 尚未初始化                                          |
+| `USDK_ERR_BACKEND` | -3  | 后端类型非法（非 `USDK_MONO` / `USDK_IL2CPP`）          |
+
+`unity_sdk_find_objects` 的 `items` 由 SDK 分配，必须用配套的 `unity_sdk_free_objects` 释放。
+
+### `unity_sdk_invoke` 的参数支持
+
+当前实现覆盖两种最常见重载：
+
+- `argc = 0`：无参方法（如 `getOrgasmedTotal()`）；
+- `argc = 1` 且参数类型为 `int`：单 int 参数方法。
+
+其它签名在后续版本扩展，调用方不要依赖未覆盖的组合。
+
+### 最小用法
+
+以下示例演示“定位场景中的组件实例，逐级下钻读取字段并调用方法”的完整链路。类名与字段名仅为示例，实际取值以目标游戏的程序集为准：
+
+```cpp
+#include "UnitySDK.h"
+
+// 初始化：只做一次。后端判断依据见上文
+HMODULE engine = GetModuleHandleW(L"GameAssembly.dll");
+if (!engine) return;
+unity_sdk_init(engine, USDK_IL2CPP, /*auto_attach=*/1);
+
+// 解析类：一次解析，句柄重复使用
+USdkClass clsRoot = nullptr, clsSub = nullptr;
+if (unity_sdk_find_class("Assembly-CSharp.dll", "GameRoot", &clsRoot) != USDK_OK ||
+    unity_sdk_find_class("Assembly-CSharp.dll", "SubComponent", &clsSub) != USDK_OK) {
+    PLUGIN_LOG(this, PluginLogLevel::Warn, "解析类失败");
+    return;
+}
+
+// 定位场景实例：遍历全场景，只应在初始化阶段做一次
+USdkObjects roots{};
+if (unity_sdk_find_objects(clsRoot, &roots) != USDK_OK || roots.count == 0) {
+    PLUGIN_LOG(this, PluginLogLevel::Warn, "场景中未找到 GameRoot 实例");
+    return;
+}
+void* root = roots.items[0];
+unity_sdk_free_objects(&roots);
+
+// 逐级下钻：读对象引用字段
+USdkValue subRef{};
+if (unity_sdk_read(clsRoot, root, "sub", USDK_PTR, &subRef) != USDK_OK || !subRef.p) {
+    PLUGIN_LOG(this, PluginLogLevel::Warn, "读取 sub 字段失败");
+    return;
+}
+void* sub = subRef.p;
+
+// 主线程每帧读取基本字段
+USdkValue hp{}, maxHp{};
+unity_sdk_read(clsSub, sub, "hp",    USDK_INT, &hp);
+unity_sdk_read(clsSub, sub, "maxhp", USDK_INT, &maxHp);
+
+// 调用方法：无参、返回 int
+USdkValue count{};
+if (unity_sdk_invoke(clsSub, sub, "getTotal", USDK_INT, nullptr, 0, &count) != USDK_OK) {
+    PLUGIN_LOG(this, PluginLogLevel::Warn, "调用 getTotal 失败");
+    return;
+}
+```
+
+### 使用注意事项
+
+- **初始化顺序**：`unity_sdk_init` → `find_class` → `find_objects` → 逐帧 `read` / `invoke`。`find_class` 与 `find_objects` 在初始化阶段各做一次，把句柄和实例指针缓存下来，不要每帧重复调用。
+- **线程约束**：`find_objects` 与所有 `read` / `invoke` 都必须在 Unity 主线程执行，建议挂在游戏自身的 `Update` / `LateUpdate` 等价时机上。
+- **实例缓存失效**：读档、切场景或对象被销毁后，缓存的 `void*` 会失效。若出现连续读取异常，重新执行 `find_objects` 并刷新实例指针。
+- **句柄复用**：`USdkClass` 在同一个后端会话内稳定，无需每次读取前重新 `find_class`。

@@ -168,6 +168,36 @@ message(STATUS
 	"nlohmann/json = 3.12.0 (来源: third_party/nlohmann/include/nlohmann/json.hpp)"
 )
 
+# 第三方库：UnityResolve.hpp 单头文件（MIT）
+# 单文件，来源与许可见 third_party/UnityResolve/README.md
+set(UNITY_RESOLVE_INCLUDE_DIR
+	"${CMAKE_CURRENT_SOURCE_DIR}/third_party/UnityResolve"
+)
+set(UNITY_RESOLVE_HEADER "${UNITY_RESOLVE_INCLUDE_DIR}/UnityResolve.hpp")
+
+# 存在性检查：把缺文件的失败提前到配置期
+if(NOT EXISTS "${UNITY_RESOLVE_HEADER}")
+	message(FATAL_ERROR
+		"UnityResolve.hpp 缺失: ${UNITY_RESOLVE_HEADER}\n"
+		"请从 third_party/UnityResolve/README.md 指向的发布页下载后放入该路径"
+	)
+endif()
+
+add_library(UnityResolve INTERFACE)
+target_include_directories(UnityResolve
+	INTERFACE "${UNITY_RESOLVE_INCLUDE_DIR}"
+)
+# 头文件对 C++ 标准的要求
+target_compile_features(UnityResolve INTERFACE cxx_std_17)
+# 头文件内部若调用 dlopen/dlsym，必须把 dl 传播给消费方（glibc < 2.34 尤其需要）
+if(NOT WIN32)
+	target_link_libraries(UnityResolve INTERFACE ${CMAKE_DL_LIBS})
+endif()
+
+message(STATUS
+	"UnityResolve = third_party/UnityResolve/UnityResolve.hpp（来源与许可见 third_party/UnityResolve/README.md）"
+)
+
 # 第三方库：miniz（zip 归档读写，MIT）
 # 单文件 amalgamation（3.0.2），来源与生成方式见 third_party/miniz/README.md
 add_library(miniz STATIC
@@ -319,6 +349,8 @@ set(PLUGIN_HEADERS
 	include/plugin/PluginExport.h
 )
 
+# 标记
+
 # 第三方库（QR 码生成，MIT）
 set(THIRD_PARTY_QRCODE
 	# 源文件
@@ -384,6 +416,8 @@ set(CONFIGS
 	config/user.json
 	config/rules/rules.json
 )
+
+# 标记
 
 # 汇总
 set(PROJECT_SOURCES
@@ -766,8 +800,12 @@ target_link_libraries(${PROJECT_NAME}
 		Qt::Concurrent
 	PRIVATE
 		nlohmann_json
+		UnityResolve
 		miniz
 )
+
+# 标记
+
 target_include_directories(${PROJECT_NAME}
 	PRIVATE
 		# 生成目录：AppVersion.h（版本号由 config/main.json 注入）
@@ -898,6 +936,7 @@ target_link_libraries(dglab_modules
 		Qt::Bluetooth
 		Qt::WebSockets
 		nlohmann_json
+		UnityResolve
 		miniz
 )
 target_link_libraries(dglab_modules
@@ -1055,13 +1094,14 @@ endforeach()
 add_library(dglab_plugin_sdk SHARED
 	src/plugin/PathFinder.cpp
 	src/plugin/PythonRunner.cpp
+	src/plugin/UnitySDK.cpp
 )
 target_compile_definitions(dglab_plugin_sdk PRIVATE DGLAB_SDK_BUILD)
 target_include_directories(dglab_plugin_sdk
 	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 )
 
-target_link_libraries(dglab_plugin_sdk PRIVATE Qt::Core)
+target_link_libraries(dglab_plugin_sdk PRIVATE Qt::Core UnityResolve)
 if(WIN32)
 	target_link_libraries(dglab_plugin_sdk PRIVATE advapi32)
 endif()

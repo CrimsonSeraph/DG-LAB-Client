@@ -71,6 +71,19 @@ This product bundles the C++ implementation of the QR Code generator library, us
 
 ---
 
+## 5. UnityResolve.hpp — MIT
+
+Copyright (c) 2023 遂沫
+
+This product bundles UnityResolve.hpp. It is licensed under the MIT License.
+
+- Source: [`third_party/UnityResolve/UnityResolve.hpp`](third_party/UnityResolve/UnityResolve.hpp)
+- License: [`third_party/UnityResolve/LICENSE.MIT`](third_party/UnityResolve/LICENSE)
+
+The MIT license text is shipped alongside the component in `third_party/UnityResolve/LICENSE`.
+
+---
+
 ## License file map
 
 | Component           | License      | Text location                                         |
@@ -80,6 +93,7 @@ This product bundles the C++ implementation of the QR Code generator library, us
 | nlohmann/json       | MIT          | `third_party/nlohmann/LICENSE.MIT`                    |
 | miniz               | MIT          | `third_party/miniz/LICENSE`                           |
 | qrcodegen           | MIT          | embedded in `qrcodegen.hpp` / `qrcodegen.cpp` headers |
+| UnityResolve.hpp    | MIT          | `third_party/UnityResolve/LICENSE`                    |
 
 ---
 
@@ -89,7 +103,7 @@ Each third-party component listed above is governed solely by its own license. T
 
 - The project's own code is licensed under GPL-3.0-only.
 - The Qt framework is governed by LGPLv3.
-- nlohmann/json, miniz, and qrcodegen are governed by the MIT License.
+- nlohmann/json, miniz, qrcodegen, and UnityResolve.hpp are governed by the MIT License.
 
 You must comply with the terms of each license when distributing this software. For details, refer to the full license texts listed above.
 
