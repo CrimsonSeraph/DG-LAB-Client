@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "plugin_export.h"
+#include "PluginExport.h"
 
 #include <cstdint>
 #include <functional>

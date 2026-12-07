@@ -316,7 +316,7 @@ set(WAVE
 set(PLUGIN_HEADERS
 	include/plugin/IPlugin.h
 	include/plugin/PluginHost.h
-	include/plugin/plugin_export.h
+	include/plugin/PluginExport.h
 )
 
 # 第三方库（QR 码生成，MIT）
