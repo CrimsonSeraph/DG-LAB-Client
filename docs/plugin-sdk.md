@@ -125,7 +125,7 @@ void unity_sdk_free_objects(USdkObjects* list);
 
 | 值 | 行为 | 适用场景 |
 | --- | --- | --- |
-| `1` | 每次 `read` / `invoke` 内部自动 `ThreadAttach` / `ThreadDetach` | 调用方不确定当前线程状态，安全优先 |
+| `1` | `read` / `invoke` 内部按线程自动 `ThreadAttach`：线程首次进入时附加，退出所有读写后才 `ThreadDetach` | 调用方不确定当前线程状态，安全优先 |
 | `0` | 由调用方显式调用 `unity_sdk_attach` / `unity_sdk_detach` 管理 | 调用方已在游戏主线程钩子中，可省去重复 attach 开销 |
 
 无论 `auto_attach` 取何值，**字段读取与对象查找都必须在游戏主线程调用**。后台线程直接访问托管对象可能崩溃。

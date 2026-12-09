@@ -11,6 +11,9 @@
 - **规则图指定 MAC 的直发分支**：两台输出设备同时在线，默认设备设为其一，通道节点的目标设备设为另一台。完成判据：强度与波形落到指定设备而非默认设备；设备离线时不下发且只出现一条限流 WARN。
 - **扫描行按钮的 UIA 可达性**：任意一台可被扫到的 DG-LAB 设备，开 UIA 客户端跑一次扫描。完成判据：行尾 `deviceScanActionButton` 出现在 UIA 树里且 `Invoke` 能触发连接。
 - **规则编辑器的拖拽行为**：任意桌面环境实际拖边缘、双击标题栏、尝试系统吸附。完成判据：确认弹层不响应系统窗口管理器，并据此决定是否加一句界面提示。
+- **UnitySDK · Mono `mono_thread_detach` 无参调用**：Mono 后端游戏内初始化后反复 attach / detach。完成判据：无参 `mono_thread_detach()` 不崩溃且不摘掉 `update()` 保留的那次附加；否则改为传当前线程句柄。
+- **UnitySDK · `field_static_get` 的 Mono 静态字段语义**：读已知值的 int / float / bool / 引用静态字段各一次。完成判据：`mono_field_get_value(nullptr, field, out)` 得到的值与游戏内一致；否则改用 `mono_field_static_get_value`。
+- **UnitySDK · IL2CPP `method_address` 为 0**：在 IL2CPP 游戏上列出某类全部方法，对照被跳过的那些。完成判据：被跳过的方法确属不可调用，且没有丢掉可用方法；否则调整跳过条件。
 
 ## 功能完善
 

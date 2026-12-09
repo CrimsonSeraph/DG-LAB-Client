@@ -178,7 +178,12 @@ CI 的 Linux 任务装 `clang-20` 并设 `CC/CXX`，macOS 任务 `brew install l
 - **[miniz](https://github.com/richgel999/miniz)** 3.0.2：zip 归档读写，单文件 amalgamation 在 `third_party/miniz/`，以 `add_library(miniz STATIC ...)` 单独编译（见 [third_party/miniz/README.md](../third_party/miniz/README.md)）。
 - **[qrcodegen](https://github.com/nayuki/QR-Code-generator)**（master）：应用内生成配对二维码，C++ 实现在 `third_party/qrcodegen/`，许可声明内嵌于源文件头部。
 - **[glm](https://github.com/g-truc/glm)** 1.0.1：UnityResolve-V3 的数学类型依赖，以 **git 子模块** 放在 `third_party/glm`，固定到 commit `0af55ccecd98d4e5a8d1fad7de25ba429d60e863`；新克隆或未初始化的检出需先 `git submodule update --init third_party/glm`，否则配置期报缺 glm 并 `FATAL_ERROR`。
-- **UnityResolve-V3 的本地修改**：`third_party/UnityResolve/UnityResolve.hpp` 含一处为 MSVC 兼容所做的本地修改，上游 master（`5b3cba74`）无对应修复；
+- **UnityResolve-V3 的本地修改**：`third_party/UnityResolve/UnityResolve.hpp` 在 commit `5b3cba74` 之上有本地改动：
+    - 删除 `explicit(false) operator const T()` 重载：MSVC 视其与 `operator T()` 同签名，报 C2373 / C2333。
+    - `invoke_dyn_library` 的指针缓存加 `std::mutex`，key 由 `std::string_view` 改为 `std::string`。
+    - 类型、类、字段、方法加载路径在解引用 `std::optional` 前判空；IL2CPP 方法地址为 0 时跳过该方法。
+    - 静态字段读取统一走 `unity::field_static_get`（`src/plugin/UnitySDK.cpp` 的 `read_field`）。
+    - 线程附加 / 分离改为 IL2CPP 侧 `il2cpp_thread_current` + `il2cpp_thread_detach`；`unload()` 一并清理类表。
 
 四个组件均为 MIT，许可文本分别在其源码目录（`third_party/nlohmann/LICENSE.MIT`、`third_party/miniz/LICENSE`，qrcodegen 内嵌，glm 随子模块上游仓库自带）；Qt 的 LGPLv3 文本在 `licenses/LICENSE.LGPLv3`。完整清单见 [NOTICE.md](../NOTICE.md)。
 

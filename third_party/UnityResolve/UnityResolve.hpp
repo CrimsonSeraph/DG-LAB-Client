@@ -1,26 +1,27 @@
-﻿#pragma once
-// ======== 本地修改，非上游代码 ========
-// 基线：upstream commit 5b3cba740799aaff4acfffc569cc2a0f467efadb（V3，本文件即该版本的本地副本）
-// 修改：删除原 184-188 行的 explicit(false) operator const T() requires std::is_void_v<C> { return get(); }
-// 原因：T 为指针类型时，返回类型上的顶层 const 会被丢弃，该转换函数与 178 行的 operator T()
-//       成为同一签名，MSVC 视其为重定义（C2373 / C2333）并连带 C2059 / C2238 / C2144 / C1903，
-//       只 include 本头文件就会编译失败（C++20 / C++23 下均如此，clang 与 gcc 不报）。
-// 影响：该转换已由 operator T() 完全覆盖，删除后语义不变。
-// 上游暂无修复版本；升级 vendored 副本时请先确认上游是否已修正此重载，再决定是否保留本修改。
-// =====================================
+#pragma once
 #include <algorithm>
+#include <array>
 #include <bitset>
 #include <chrono>
 #include <codecvt>
 #include <cstdint>
+#include <cstring>
 #include <functional>
+#include <list>
+#include <locale>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <ranges>
 #include <shared_mutex>
 #include <span>
+#include <stdexcept>
 #include <string>
+#include <tuple>
 #include <type_traits>
+#include <unordered_map>
+#include <vector>
 
 #if defined(GLM_VERSION) || __has_include(<glm/glm.hpp>)
 #include <glm/glm.hpp>
@@ -38,7 +39,6 @@
 #define WINDOWS_MODE
 #elif defined(__ANDROID__) || defined(__APPLE__) || defined(__MACH__) || defined(__linux__) || defined(__harmony__)
 #include <dlfcn.h>
-#include <locale>
 #define UNITY_CALLING_CONVENTION
 #define OTHERS_MODE
 #endif
@@ -116,6 +116,10 @@ namespace unity {
             }
 
             auto operator[](const std::uintptr_t address) -> void {
+                if (address == 0) {
+                    func = nullptr;
+                    return;
+                }
                 this->func = std::bit_cast<Ret(UNITY_CALLING_CONVENTION*)(Args...)>(address);
             }
 
@@ -146,6 +150,11 @@ namespace unity {
                 , set_{std::move(set)} {}
 
             auto operator[](const std::uintptr_t get_addr, const std::uintptr_t set_addr) -> void {
+                if (get_addr == 0 || set_addr == 0) {
+                    get_ = nullptr;
+                    set_ = nullptr;
+                    return;
+                }
                 if constexpr (std::is_void_v<C>) {
                     get_ = std::bit_cast<T(UNITY_CALLING_CONVENTION*)()>(get_addr);
                     set_ = std::bit_cast<void(UNITY_CALLING_CONVENTION*)(T)>(set_addr);
@@ -159,26 +168,35 @@ namespace unity {
             auto get() -> T
                 requires std::is_void_v<C>
             {
+                if (!get_) throw std::runtime_error("Property<T>::getter not resolved");
                 return get_();
             }
 
             auto set(const T& value) -> void
                 requires std::is_void_v<C>
             {
+                if (!set_) throw std::runtime_error("Property<T>::setter not resolved");
                 set_(std::move(value));
             }
 
             auto get(C* instance) -> T
                 requires(!std::is_void_v<C>)
             {
+                if (!get_) throw std::runtime_error("Property<T,C>::getter not resolved");
                 return get_(instance);
             }
 
             auto set(C* instance, const T& value) -> void
                 requires(!std::is_void_v<C>)
             {
+                if (!set_) throw std::runtime_error("Property<T,C>::setter not resolved");
                 set_(instance, std::move(value));
             }
+
+            [[nodiscard]] auto valid() const noexcept -> bool {
+                return static_cast<bool>(get_) && static_cast<bool>(set_);
+            }
+
 
             [[nodiscard]] auto function() const -> std::pair<const GetterFunc&, const SetterFunc&> {
                 return {get_, set_};
@@ -284,6 +302,10 @@ namespace unity {
             return str | std::views::split(delim) | std::views::transform([](auto r) -> auto {
                 return std::string_view(r.begin(), r.end());
             }) | std::ranges::to<std::vector>();
+        }
+
+        inline auto has_flag(const std::bitset<32>& bits, std::uint32_t mask) noexcept -> bool {
+            return (bits.to_ullong() & mask) != 0ULL;
         }
     } // namespace util
 
@@ -650,7 +672,7 @@ namespace unity {
     }
 
     inline auto UnityClass::flags(attributes::TypeAttributes attributes) const noexcept -> bool {
-        return native_flags.test(static_cast<uint32_t>(attributes));
+        return util::has_flag(native_flags, static_cast<std::uint32_t>(attributes));
     }
 
     inline auto UnityClass::name_space() const noexcept -> std::string_view {
@@ -758,7 +780,7 @@ namespace unity {
     }
 
     inline auto UnityField::flags(attributes::FieldAttributes attributes) const noexcept -> bool {
-        return native_flags.test(static_cast<uint32_t>(attributes));
+        return util::has_flag(native_flags, static_cast<std::uint32_t>(attributes));
     }
 
     inline auto UnityField::is_static() const noexcept -> bool {
@@ -845,7 +867,7 @@ namespace unity {
     }
 
     inline auto UnityMethod::flags(attributes::MethodAttributes attributes) const noexcept -> bool {
-        return native_flags.test(static_cast<uint32_t>(attributes));
+        return util::has_flag(native_flags, static_cast<std::uint32_t>(attributes));
     }
 
     inline auto UnityMethod::is_static() const noexcept -> bool {
@@ -882,30 +904,37 @@ namespace unity {
         auto invoke_dyn_library(const std::string_view& func_name, Args&&... args) -> std::optional<std::conditional_t<std::is_void_v<Return>, std::monostate, Return>> {
             using OptionalResult = std::optional<std::conditional_t<std::is_void_v<Return>, std::monostate, Return>>;
             using FuncPtr = Return(UNITY_CALLING_CONVENTION*)(std::decay_t<Args>...);
-            static std::unordered_map<std::string_view, std::uintptr_t> func_address;
+            static std::mutex address_mutex;
+            static std::unordered_map<std::string, std::uintptr_t> func_address;
 
             if (module_handle == nullptr) {
                 return std::nullopt;
             }
 
-            auto iterator = func_address.find(func_name);
-            if (iterator == func_address.end()) {
-                std::uintptr_t address = 0;
+            std::uintptr_t address = 0;
+            {
+                const std::lock_guard lock(address_mutex);
+                const auto iterator = func_address.find(std::string{func_name});
+                if (iterator != func_address.end()) {
+                    address = iterator->second;
+                }
+                else {
 #ifdef WINDOWS_MODE
-                address = std::bit_cast<std::uintptr_t>(GetProcAddress(static_cast<HMODULE>(module_handle), func_name.data()));
+                    address = std::bit_cast<std::uintptr_t>(GetProcAddress(static_cast<HMODULE>(module_handle), func_name.data()));
 #else
-                address = std::bit_cast<std::uintptr_t>(dlsym(module_handle, func_name.data()));
+                    address = std::bit_cast<std::uintptr_t>(dlsym(module_handle, func_name.data()));
 #endif
 
-                if (address == 0) {
-                    return std::nullopt;
-                }
+                    if (address == 0) {
+                        return std::nullopt;
+                    }
 
-                iterator = func_address.emplace(func_name, address).first;
+                    func_address.emplace(func_name, address);
+                }
             }
 
             // TODO: use 'std::start_lifetime_as' in c++23 if compiler support
-            auto func = std::bit_cast<FuncPtr>(iterator->second);
+            auto func = std::bit_cast<FuncPtr>(address);
             try {
                 if constexpr (std::is_void_v<Return>) {
                     func(std::forward<Args>(args)...);
@@ -920,6 +949,14 @@ namespace unity {
             }
         }
 
+        template<typename T, typename... Args>
+        auto invoke_or_throw(const char* name, Args&&... args) -> T* {
+            auto result = invoke_dyn_library<T*>(name, std::forward<Args>(args)...);
+            if (!result || *result == nullptr)
+                throw std::runtime_error(std::string(name) + " not resolved or returned null");
+            return *result;
+        }
+
         inline auto auto_select(const std::string_view il2cpp, const std::string_view mono) -> std::string_view {
             if (mode == UnityMode::IL2CPP) {
                 return il2cpp;
@@ -927,24 +964,20 @@ namespace unity {
             return mono;
         }
 
-        inline auto do_thread_attach_detach(const std::string_view il2cpp_name, const std::string_view mono_name, const std::string_view jit_name) -> bool {
-            const std::string_view call_name = auto_select(il2cpp_name, mono_name);
-            if (mode == UnityMode::IL2CPP) {
-                using namespace std::chrono_literals;
-                while (!*invoke_dyn_library<bool>("il2cpp_is_vm_thread", nullptr)) {
-                    std::this_thread::sleep_for(100ms);
-                }
-                return invoke_dyn_library<void*>(call_name).has_value();
-            }
-            return invoke_dyn_library<void*>(call_name).has_value() && invoke_dyn_library<void*>(jit_name).has_value();
-        }
-
         inline auto thread_attach() -> bool {
-            return do_thread_attach_detach("il2cpp_thread_attach", "mono_thread_attach", "mono_jit_thread_attach");
+            if (mode == UnityMode::IL2CPP) {
+                return invoke_dyn_library<void*>("il2cpp_thread_attach", unity_domain).has_value();
+            }
+            return invoke_dyn_library<void*>("mono_thread_attach", unity_domain).has_value() && invoke_dyn_library<void*>("mono_jit_thread_attach", unity_domain).has_value();
         }
 
         inline auto thread_detach() -> bool {
-            return do_thread_attach_detach("il2cpp_thread_detach", "mono_thread_detach", "mono_jit_thread_detach");
+            if (mode == UnityMode::IL2CPP) {
+                auto current = invoke_dyn_library<void*>("il2cpp_thread_current");
+                if (!current.has_value()) return false;
+                return invoke_dyn_library<void>("il2cpp_thread_detach", *current).has_value();
+            }
+            return invoke_dyn_library<void>("mono_thread_detach").has_value();
         }
 
         inline auto update_domain() -> bool {
@@ -975,14 +1008,10 @@ namespace unity {
         template<typename Ret, typename... Args>
         auto try_find_method(const std::string_view assembly_name, const std::string_view class_name, const std::string_view method_name, const std::vector<std::string_view> args = {}) -> access::Method<Ret, Args...> {
             const auto class_result = try_find_class(assembly_name, class_name);
-            if (!class_result.has_value()) {
-                return {0x0};
-            }
+            if (!class_result.has_value()) return {};
             const auto& class_ = *class_result->lock();
             const auto method_result = class_[method, method_name, args];
-            if (!method_result.has_value()) {
-                return {0x0};
-            }
+            if (!method_result.has_value()) return {};
             return {method_result->lock()->call()};
         }
 
@@ -1007,10 +1036,27 @@ namespace unity {
         }
     } // namespace details
 
+    inline auto field_static_get(UnityField& f, void* out) -> bool {
+        if (details::mode == UnityMode::IL2CPP) {
+            return details::invoke_dyn_library<void>(
+                "il2cpp_field_static_get_value",
+                reinterpret_cast<void*>(f.ptr()), out)
+                .has_value();
+        }
+        return details::invoke_dyn_library<void>(
+            "mono_field_get_value", nullptr,
+            reinterpret_cast<void*>(f.ptr()), out)
+            .has_value();
+    }
+
     namespace process {
         namespace impl {
-            inline auto try_find_type(void* type_ptr) -> std::shared_ptr<UnityType>& {
-                auto ptr = std::bit_cast<std::uintptr_t>(type_ptr);
+            inline auto try_find_type(void* type_ptr) -> std::shared_ptr<UnityType> {
+                if (type_ptr == nullptr) {
+                    return nullptr;
+                }
+
+                const auto ptr = std::bit_cast<std::uintptr_t>(type_ptr);
                 const auto iterator = details::unity_types.find(ptr);
                 if (iterator != details::unity_types.end()) {
                     return iterator->second;
@@ -1018,11 +1064,19 @@ namespace unity {
 
                 const auto type_name = details::invoke_dyn_library<char*>(details::mode == UnityMode::IL2CPP ? "il2cpp_type_get_name" : "mono_type_get_name", type_ptr);
                 const auto type_object = details::invoke_dyn_library<char*>(details::mode == UnityMode::IL2CPP ? "il2cpp_type_get_object" : "mono_type_get_object", type_ptr);
+                if (!type_name.has_value() || !type_object.has_value() || *type_name == nullptr || *type_object == nullptr) {
+                    if (details::mode == UnityMode::IL2CPP && type_name.has_value() && *type_name != nullptr) {
+                        details::invoke_dyn_library<void>("il2cpp_free", *type_name);
+                    }
+                    return nullptr;
+                }
+
                 const auto type = std::make_shared<UnityType>(ptr, reinterpret_cast<std::uintptr_t>(*type_object), *type_name, 0);
                 if (details::mode == UnityMode::IL2CPP) {
                     details::invoke_dyn_library<void>("il2cpp_free", *type_name);
                 }
-                return details::unity_types[ptr] = type;
+                details::unity_types[ptr] = type;
+                return type;
             }
 
             inline auto try_load_args_il2cpp(void* method_ptr) -> UnityMethodArgs {
@@ -1039,7 +1093,10 @@ namespace unity {
                     if (!arg_name.has_value() || !arg_type.has_value()) {
                         continue;
                     }
-                    auto& type = try_find_type(*arg_type);
+                    auto type = try_find_type(*arg_type);
+                    if (!type) {
+                        continue;
+                    }
                     args[*arg_name] = type;
                     params.emplace_back(type, *arg_name);
                 }
@@ -1073,7 +1130,11 @@ namespace unity {
                         continue;
                     }
                     type_ptr = *type_ptr_result;
-                    auto& type = try_find_type(type_ptr);
+                    auto type = try_find_type(type_ptr);
+                    if (!type) {
+                        name_index++;
+                        continue;
+                    }
                     args[names[name_index]] = type;
                     params.emplace_back(type, names[name_index]);
                     name_index++;
@@ -1088,11 +1149,22 @@ namespace unity {
                 int flags,
                 const std::string_view name,
                 std::multimap<std::string_view, std::shared_ptr<UnityMethod>>& container) -> void {
+                if (details::mode == UnityMode::IL2CPP && method_address == nullptr) {
+                    return;
+                }
+
                 auto type = try_find_type(method_type_ptr);
+                if (!type) {
+                    return;
+                }
+
                 auto callback = std::bind(details::mode == UnityMode::IL2CPP ? try_load_args_il2cpp : try_load_args_mono, method_ptr);
-                auto compile = [method_ptr] -> std::optional<void*> {
-                    return details::invoke_dyn_library<void*>("mono_compile_method", method_ptr);
-                };
+                std::function<std::optional<void*>()> compile;
+                if (details::mode == UnityMode::MONO) {
+                    compile = [method_ptr] -> std::optional<void*> {
+                        return details::invoke_dyn_library<void*>("mono_compile_method", method_ptr);
+                    };
+                }
                 const auto method = std::make_shared<UnityMethod>(std::bit_cast<std::uintptr_t>(method_ptr),
                     std::bit_cast<std::uintptr_t>(method_address),
                     std::bit_cast<std::uintptr_t>(class_ptr),
@@ -1194,6 +1266,9 @@ namespace unity {
                     }
 
                     auto type = try_find_type(*field_type);
+                    if (!type) {
+                        continue;
+                    }
                     const auto field = std::make_shared<UnityField>(std::bit_cast<std::uintptr_t>(field_ptr), std::bit_cast<std::uintptr_t>(class_ptr), type, *field_name, *field_offset, *field_flags);
                     container[*field_name] = field;
                 } while (field_ptr != nullptr);
@@ -1217,19 +1292,33 @@ namespace unity {
                 void* class_ptr,
                 std::map<std::string_view, std::shared_ptr<UnityClass>>& container) -> void {
                 const auto name_opt = details::invoke_dyn_library<const char*>(class_get_name, class_ptr);
-                if (!name_opt.has_value()) {
+                if (!name_opt.has_value() || *name_opt == nullptr) {
+                    return;
+                }
+
+                const auto class_type = details::invoke_dyn_library<void*>(class_get_type, class_ptr);
+                if (!class_type.has_value() || *class_type == nullptr) {
+                    return;
+                }
+
+                const auto class_flags = details::invoke_dyn_library<int>(class_get_flags, class_ptr);
+                if (!class_flags.has_value()) {
+                    return;
+                }
+
+                auto type = try_find_type(*class_type);
+                if (!type) {
                     return;
                 }
 
                 const auto parent_class = details::invoke_dyn_library<void*>(class_get_parent, class_ptr);
                 const auto name_space_opt = details::invoke_dyn_library<const char*>(class_get_namespace, class_ptr);
+                const std::string_view name_space = name_space_opt.has_value() && *name_space_opt != nullptr
+                    ? std::string_view(*name_space_opt)
+                    : std::string_view{};
 
                 auto field_callback = std::bind(try_load_field, class_ptr, std::placeholders::_1);
                 auto method_callback = std::bind(try_load_method, class_ptr, std::placeholders::_1);
-
-                const auto class_type = details::invoke_dyn_library<void*>(class_get_type, class_ptr);
-                const auto class_flags = details::invoke_dyn_library<int>(class_get_flags, class_ptr);
-                auto type = try_find_type(*class_type);
 
                 auto ptr = std::bit_cast<std::uintptr_t>(class_ptr);
                 const auto unity_class = std::make_shared<UnityClass>(ptr,
@@ -1237,7 +1326,7 @@ namespace unity {
                     type,
                     *name_opt,
                     parent_class ? std::bit_cast<std::uintptr_t>(*parent_class) : 0,
-                    *name_space_opt,
+                    name_space,
                     *class_flags,
                     field_callback,
                     method_callback);
@@ -1373,6 +1462,7 @@ namespace unity {
     inline auto unload() -> void {
         details::unity_assembly.clear();
         details::unity_types.clear();
+        details::unity_classes.clear();
 
         details::thread_detach();
     }
@@ -1503,9 +1593,13 @@ namespace unity {
 
                 static auto new_str(const std::string& str) -> std::shared_ptr<String> {
                     if (details::mode == UnityMode::IL2CPP) {
-                        return details::new_gc_handle<String>(*details::invoke_dyn_library<String*>("il2cpp_string_new", str.data()));
+                        return details::new_gc_handle<String>(
+                            details::invoke_or_throw<String>("il2cpp_string_new", str.data()));
                     }
-                    return details::new_gc_handle<String>(*details::invoke_dyn_library<String*>("mono_string_new", details::unity_domain, str.data()));
+                    else {
+                        return details::new_gc_handle<String>(
+                            details::invoke_or_throw<String>("mono_string_new", details::unity_domain, str.data()));
+                    }
                 }
             };
 
@@ -1562,15 +1656,25 @@ namespace unity {
                 }
 
                 auto resize(std::int32_t size) -> void {
-                    static auto func = details::try_find_method<void, Array*, std::int32_t>("mscorlib.dll", "Array", "Resize");
-                    return func(this, size);
+                    static auto func = details::try_find_method<void, Array*, std::int32_t>(
+                        "mscorlib.dll", "Array", "Resize");
+                    auto f = func.function();
+                    if (!f) throw std::runtime_error("Array::Resize not resolved");
+                    func(this, size);
                 }
 
                 static auto new_arr(const std::shared_ptr<UnityClass>& class_, std::size_t size) -> std::shared_ptr<Array> {
+                    if (!class_)
+                        throw std::runtime_error("Array::new_arr: null UnityClass");
+
                     if (details::mode == UnityMode::IL2CPP) {
-                        return details::new_gc_handle<Array>(*details::invoke_dyn_library<Array*>("il2cpp_array_new", class_->ptr(), size));
+                        return details::new_gc_handle<Array>(
+                            details::invoke_or_throw<Array>("il2cpp_array_new", class_->ptr(), size));
                     }
-                    return details::new_gc_handle<Array>(*details::invoke_dyn_library<Array*>("mono_array_new", details::unity_domain, class_->ptr(), size));
+                    else {
+                        return details::new_gc_handle<Array>(
+                            details::invoke_or_throw<Array>("mono_array_new", details::unity_domain, class_->ptr(), size));
+                    }
                 }
             };
 
@@ -1692,7 +1796,9 @@ namespace unity {
                 template<std::derived_from<Object> T>
                 static auto find_objects_of_type(csharp::Type* type) -> std::span<T*> {
                     static auto func = details::try_find_method<csharp::Array<Object*>*, csharp::Type*>("UnityEngine.CoreModule.dll", "Object", "FindObjectsOfType", {"System.Type"});
-                    return func(type)->span();
+                    auto* arr = func(type);
+                    if (arr == nullptr) return {};
+                    return arr->span();
                 }
             };
 
@@ -1747,49 +1853,61 @@ namespace unity {
                 template<typename T>
                 auto get_component_in_children(csharp::Type* type) -> T* {
                     static auto func = details::try_find_method<T*, Component*, csharp::Type*>("UnityEngine.CoreModule.dll", "Component", "GetComponentInChildren", {"System.Type"});
-                    return func(this, type)->span();
+                    return func(this, type);
                 }
 
                 template<typename T>
                 auto get_component_in_parent(csharp::Type* type) -> T* {
                     static auto func = details::try_find_method<T*, Component*, csharp::Type*>("UnityEngine.CoreModule.dll", "Component", "GetComponentInParent", {"System.Type"});
-                    return func(this, type)->span();
+                    return func(this, type);
                 }
 
                 template<typename T>
                 auto get_components() -> std::span<T*> {
                     static auto func = details::try_find_method<csharp::Array<T*>*, Component*>("UnityEngine.CoreModule.dll", "Component", "GetComponents");
-                    return func(this)->span();
+                    auto* arr = func(this);
+                    if (arr == nullptr) return {};
+                    return arr->span();
                 }
 
                 template<typename T>
                 auto get_components(csharp::Type* type) -> std::span<T*> {
                     static auto func = details::try_find_method<csharp::Array<T*>*, Component*, csharp::Type*>("UnityEngine.CoreModule.dll", "Component", "GetComponents", {"System.Type"});
-                    return func(this, type)->span();
+                    auto* arr = func(this, type);
+                    if (arr == nullptr) return {};
+                    return arr->span();
                 }
 
                 template<typename T>
                 auto get_components_in_children() -> std::span<T*> {
                     static auto func = details::try_find_method<csharp::Array<T*>*, Component*>("UnityEngine.CoreModule.dll", "Component", "GetComponentsInChildren");
-                    return func(this)->span();
+                    auto* arr = func(this);
+                    if (arr == nullptr) return {};
+                    return arr->span();
                 }
 
                 template<typename T>
                 auto get_components_in_children(csharp::Type* type) -> std::span<T*> {
                     static auto func = details::try_find_method<csharp::Array<T*>*, Component*, csharp::Type*>("UnityEngine.CoreModule.dll", "Component", "GetComponentsInChildren", {"System.Type"});
-                    return func(this, type)->span();
+                    auto* arr = func(this, type);
+                    if (arr == nullptr) return {};
+                    return arr->span();
                 }
 
                 template<typename T>
                 auto get_components_in_parent() -> std::span<T*> {
                     static auto func = details::try_find_method<csharp::Array<T*>*, Component*>("UnityEngine.CoreModule.dll", "Component", "GetComponentsInParent");
-                    return func(this)->span();
+                    auto* arr = func(this);
+                    if (arr == nullptr) return {};
+                    return arr->span();
                 }
 
                 template<typename T>
                 auto get_components_in_parent(csharp::Type* type) -> std::span<T*> {
                     static auto func = details::try_find_method<csharp::Array<T*>*, Component*, csharp::Type*>("UnityEngine.CoreModule.dll", "Component", "GetComponentsInParent", {"System.Type"});
-                    return func(this, type)->span();
+                    auto* arr = func(this, type);
+                    if (arr == nullptr) return {};
+                    return arr->span();
                 }
             };
 
@@ -1907,7 +2025,9 @@ namespace unity {
 
                 static auto all() -> std::span<Camera*> {
                     static auto func = details::try_find_method<csharp::Array<Camera*>*>("UnityEngine.CoreModule.dll", "Camera", "get_allCameras");
-                    return func()->span();
+                    auto* arr = func();
+                    if (arr == nullptr) return {};
+                    return arr->span();
                 }
 
                 auto pixel_width() -> int {

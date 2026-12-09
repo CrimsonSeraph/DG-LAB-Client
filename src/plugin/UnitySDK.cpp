@@ -76,21 +76,36 @@ namespace {
 
     /// @brief 自动线程附加作用域。
     /// @note 依赖 UnityResolve details 接口，升级库时需复核。
+    /// @note 按线程计数：本线程首次进入时 attach，退到 0 才 detach，只配对自身发起的附加。
+    ///       unity::update() 自行保留一次附加，由 unload() 释放，作用域不触碰它。
     class AutoAttachScope {
     public:
         AutoAttachScope()
             : active_{g_auto_attach.load()} {
-            if (active_) unity::details::thread_attach();
+            if (!active_) return;
+            if (depth() == 0 && !unity::details::thread_attach()) {
+                active_ = false;
+                return;
+            }
+            ++depth();
         }
 
         ~AutoAttachScope() {
-            if (active_) unity::details::thread_detach();
+            if (!active_) return;
+            if (--depth() == 0) unity::details::thread_detach();
         }
 
         AutoAttachScope(const AutoAttachScope&) = delete;
         AutoAttachScope& operator=(const AutoAttachScope&) = delete;
 
     private:
+        /// @brief 当前线程的作用域深度。
+        /// @return 深度引用
+        static auto depth() -> int& {
+            static thread_local int value = 0;
+            return value;
+        }
+
         bool active_; //> 是否启用自动附加
     };
 
@@ -101,7 +116,7 @@ namespace {
     /// @param type 值类型
     /// @param out 输出值
     /// @return USDK_OK 或错误码
-    /// @note 非静态字段以 obj 为锚点，静态字段以类指针为锚点。
+    /// @note 非静态字段按 obj + offset 读取，静态字段走 unity::field_static_get。
     int read_field(const std::shared_ptr<unity::UnityClass>& klass, void* obj,
         const char* name, USdkType type, USdkValue* out) {
         switch (type) {
@@ -118,7 +133,38 @@ namespace {
         if (!found.has_value() || found->expired()) return USDK_EMPTY;
 
         const auto field = found->lock();
-        const auto anchor = field->is_static() ? klass->ptr() : reinterpret_cast<std::uintptr_t>(obj);
+        if (!field) return USDK_EMPTY;
+
+        if (field->is_static()) {
+            switch (type) {
+            case USDK_INT: {
+                int value{};
+                if (!unity::field_static_get(*field, &value)) return USDK_EMPTY;
+                out->i = value;
+                return USDK_OK;
+            }
+            case USDK_FLOAT: {
+                float value{};
+                if (!unity::field_static_get(*field, &value)) return USDK_EMPTY;
+                out->f = value;
+                return USDK_OK;
+            }
+            case USDK_BOOL: {
+                std::uint8_t value{};
+                if (!unity::field_static_get(*field, &value)) return USDK_EMPTY;
+                out->b = value != 0 ? 1 : 0;
+                return USDK_OK;
+            }
+            default: {
+                void* value{};
+                if (!unity::field_static_get(*field, &value)) return USDK_EMPTY;
+                out->p = value;
+                return USDK_OK;
+            }
+            }
+        }
+
+        const auto anchor = reinterpret_cast<std::uintptr_t>(obj);
         if (anchor == 0) return USDK_ERR_ARG;
         const auto address = anchor + field->offset();
 

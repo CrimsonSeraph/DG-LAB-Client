@@ -78,7 +78,7 @@ This product bundles `UnityResolve.hpp`, the single-header Unity runtime access 
 - Source: [`third_party/UnityResolve/UnityResolve.hpp`](third_party/UnityResolve/UnityResolve.hpp), taken from commit `5b3cba740799aaff4acfffc569cc2a0f467efadb` (master)
 - License: [`third_party/UnityResolve/LICENSE`](third_party/UnityResolve/LICENSE)
 - Upstream: <https://github.com/1992724048/UnityResolve-V3>
-- Local modification: the redundant `explicit(false) operator const T()` overload was removed for MSVC compatibility (C2373/C2333); see the note at the top of the file.
+- Local modifications: applied on top of commit `5b3cba740799aaff4acfffc569cc2a0f467efadb`; the list is recorded in [`docs/architecture.md`](docs/architecture.md).
 
 The license text is shipped alongside the component in `third_party/UnityResolve/LICENSE`, keeping the upstream file name. Upstream ships that file as an unfilled MIT template with the copyright line left blank, so no copyright holder is asserted here.
 

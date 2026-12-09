@@ -60,7 +60,7 @@ USDK_EXPORT int unity_sdk_version(void);
 /// @brief 初始化 SDK，绑定目标进程的引擎模块与后端类型
 /// @param engine_module 引擎模块句柄（IL2CPP 传 GameAssembly.dll 的 HMODULE，Mono 传 mono.dll 的 HMODULE）
 /// @param backend 后端类型，USDK_MONO 或 USDK_IL2CPP
-/// @param auto_attach 1 = 每次 read/invoke 内部自动附加/分离 GC 线程（安全，略慢）；0 = 由调用方显式调用 unity_sdk_attach/detach 管理
+/// @param auto_attach 1 = read/invoke 内部按线程自动附加 GC 线程，线程首次进入时附加、退出所有读写后才分离；0 = 由调用方显式调用 unity_sdk_attach/detach 管理
 /// @return USDK_OK 成功，USDK_ERR_ARG 参数无效，USDK_ERR_BACKEND 后端类型非法
 USDK_EXPORT int unity_sdk_init(void* engine_module, USdkBackend backend, int auto_attach);
 
