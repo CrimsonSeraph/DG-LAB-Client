@@ -88,7 +88,7 @@ C++23 + Qt6/QML 的 DG-LAB 桌面客户端。插件把外部数据（游戏遥�
 
 ## 许可与致谢
 
-源代码采用 GPL-3.0-only，详见 [LICENSE](LICENSE)。第三方组件各自适用不同许可证：Qt（LGPLv3）、nlohmann/json（MIT）、Nayuki qrcodegen（MIT）、miniz 3.0.2（MIT）、Font Awesome Free 7.3.1（图标字体，FONT LICENSE / CC BY 4.0 / MIT）。完整声明见 [NOTICE.md](NOTICE.md) 与 `licenses/` 目录。
+源代码采用 GPL-3.0-only，详见 [LICENSE](LICENSE)。第三方组件各自适用不同许可证：Qt（LGPLv3）、nlohmann/json（MIT）、Nayuki qrcodegen（MIT）、miniz 3.0.2（MIT）、UnityResolve-V3（MIT）、GLM（MIT）、Font Awesome Free 7.3.1（图标字体，FONT LICENSE / CC BY 4.0 / MIT）。完整声明见 [NOTICE.md](NOTICE.md) 与 `licenses/` 目录。
 
 - 作者：CrimsonSeraph
 - X：[@CrimSeraph_QwQ](https://x.com/CrimSeraph_QwQ)
