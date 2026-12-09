@@ -2,7 +2,7 @@
 
 ## 构建
 
-依赖：Qt 6.12.1（Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets、Concurrent）与支持 C++20 模块的编译器（GCC 14+ / Clang 20+ / MSVC 19.4+）。各平台安装方式与打包细节见 [docs/architecture.md](docs/architecture.md)。
+依赖：Qt 6.12.1（Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets、Concurrent）与支持 C++20 模块的编译器（GCC 14+ / Clang 20+ / MSVC 19.4+）；项目以 C++23 编译。各平台安装方式与打包细节见 [docs/architecture.md](docs/architecture.md)。
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/qt

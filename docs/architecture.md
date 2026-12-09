@@ -1,6 +1,6 @@
 # 架构
 
-DG-LAB-Client 是单体桌面应用，C++20 + Qt6/QML，按层划分目录、依赖单向向下。功能与操作见 [features.md](features.md)，数据格式与规则见 [reference.md](reference.md)，插件接口见 [plugin-development.md](plugin-development.md)。
+DG-LAB-Client 是单体桌面应用，C++23 + Qt6/QML，按层划分目录、依赖单向向下。功能与操作见 [features.md](features.md)，数据格式与规则见 [reference.md](reference.md)，插件接口见 [plugin-development.md](plugin-development.md)。
 
 ## 项目定位
 
@@ -70,7 +70,7 @@ DG-LAB-Client/
 ├── screenshot/                 # 文档用截图
 ├── src/                        # C++ 源文件，与 include/ 一一对应（见 src/README.md）
 │   └── ui/qml/                 # QML 界面：MainWindow、pages/、home/、dialogs/、components/、style/
-├── third_party/                # 第三方文件（nlohmann / miniz / qrcodegen）
+├── third_party/                # 第三方文件
 ├── CHANGELOG.md                # 更新日志
 ├── CMakeLists.txt              # 主构建脚本（配套 CMakePresets.json、cmake/）
 ├── CONTRIBUTING.md             # 贡献指南（配套 CodingStyle.md、CODE_OF_CONDUCT.md）
@@ -156,7 +156,8 @@ DG-LAB-Client/
 
 ## 构建依赖
 
-- **编译器**：支持 C++20 模块（GCC 14+、Clang 20+、MSVC 19.4+）。门槛由模块扫描与模块单元编译决定。
+- **编译器**：按 C++23 编译，并要求支持 C++20 模块（GCC 14+、Clang 20+、MSVC 19.4+）。模块门槛由模块扫描与模块单元编译决定，不随语言标准变化，缘由见下文「C++20 模块」。
+- **编码选项**：源码是 UTF-8 无 BOM，由于 cl 默认按 CP936 解码，因此 CMakeLists 对 MSVC 全局加 `/utf-8`。
 - **CMake**：3.28 及以上（`CMAKE_CXX_SCAN_FOR_MODULES` 依赖扫描自 3.28 起覆盖各生成器）。
 - **Qt 6**：**推荐使用 Qt 6.12.1**，Windows 平台仍然可以使用 Qt 6.9.3，但 **Linux 无法使用**，需切换至更高版本。Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets（系统托盘菜单）、Concurrent。
 - **Python**（可选）：只用于打包第三方 Python 包（`PYTHON_PACKAGES_DIR`）。插件自带的 Python 脚本由宿主配置 `python.path` 指定的解释器执行，构建时不需要 Python。
@@ -176,10 +177,14 @@ CI 的 Linux 任务装 `clang-20` 并设 `CC/CXX`，macOS 任务 `brew install l
 - **[nlohmann/json](https://github.com/nlohmann/json)** 3.12.0：JSON 解析，单头文件在 `third_party/nlohmann/include/nlohmann/json.hpp`；CMake 配置期断言版本为 3.12.0，版本漂移在配置时报错（见 [third_party/nlohmann/README.md](../third_party/nlohmann/README.md)）。
 - **[miniz](https://github.com/richgel999/miniz)** 3.0.2：zip 归档读写，单文件 amalgamation 在 `third_party/miniz/`，以 `add_library(miniz STATIC ...)` 单独编译（见 [third_party/miniz/README.md](../third_party/miniz/README.md)）。
 - **[qrcodegen](https://github.com/nayuki/QR-Code-generator)**（master）：应用内生成配对二维码，C++ 实现在 `third_party/qrcodegen/`，许可声明内嵌于源文件头部。
+- **[glm](https://github.com/g-truc/glm)** 1.0.1：UnityResolve-V3 的数学类型依赖，以 **git 子模块** 放在 `third_party/glm`，固定到 commit `0af55ccecd98d4e5a8d1fad7de25ba429d60e863`；新克隆或未初始化的检出需先 `git submodule update --init third_party/glm`，否则配置期报缺 glm 并 `FATAL_ERROR`。
+- **UnityResolve-V3 的本地修改**：`third_party/UnityResolve/UnityResolve.hpp` 含一处为 MSVC 兼容所做的本地修改，上游 master（`5b3cba74`）无对应修复；
 
-三者均为 MIT，许可文本分别在其源码目录（`third_party/nlohmann/LICENSE.MIT`、`third_party/miniz/LICENSE`，qrcodegen 内嵌）；Qt 的 LGPLv3 文本在 `licenses/LICENSE.LGPLv3`。完整清单见 [NOTICE.md](../NOTICE.md)。
+四个组件均为 MIT，许可文本分别在其源码目录（`third_party/nlohmann/LICENSE.MIT`、`third_party/miniz/LICENSE`，qrcodegen 内嵌，glm 随子模块上游仓库自带）；Qt 的 LGPLv3 文本在 `licenses/LICENSE.LGPLv3`。完整清单见 [NOTICE.md](../NOTICE.md)。
 
 ## C++20 模块
+
+项目以 C++23 编译，最低使用 GCC 14 / Clang 20 / MSVC 19.4。
 
 构建开关：`CMakeLists.txt` 里 `set(CMAKE_CXX_SCAN_FOR_MODULES ON)`。打开后构建系统为每个模块单元先编出 IFC（二进制接口单元），引用方拿 IFC 编译。
 
@@ -198,7 +203,7 @@ CI 的 Linux 任务装 `clang-20` 并设 `CC/CXX`，macOS 任务 `brew install l
 ## 构建与运行
 
 ```bash
-git clone https://github.com/CrimsonSeraph/DG-LAB-Client.git
+git clone --recurse-submodules https://github.com/CrimsonSeraph/DG-LAB-Client.git
 cd DG-LAB-Client
 mkdir build && cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/qt

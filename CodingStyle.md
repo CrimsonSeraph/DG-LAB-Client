@@ -244,7 +244,7 @@ public: → protected: → private: → signals: → private slots:
 ## 开发环境
 
 - **Qt 版本**: 6.12.x
-- **编译器**: MSVC / MinGW（支持 C++20 及以上）
+- **编译器**: MSVC / MinGW（支持 C++23 及以上）
 - **Python 版本**: 3.9+
 - **构建工具**: CMake
 
