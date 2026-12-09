@@ -30,6 +30,8 @@ import Dglab.Wave;
     check_string((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_FRAMES(case_name, expected, actual) \
     check_frames((case_name), (expected), (actual), #actual, __LINE__)
+#define CHECK_STRING_LIST(case_name, expected, actual) \
+    check_string_list((case_name), (expected), (actual), #actual, __LINE__)
 #define CHECK_INT_AT_LEAST(case_name, minimum, actual) \
     check_int_at_least((case_name), (minimum), (actual), #actual, __LINE__)
 #define FRAME_COUNT(array) (static_cast<int>(sizeof(array) / sizeof((array)[0])))
@@ -389,6 +391,30 @@ namespace {
         }
     }
 
+    // QStringList 逐项比较（顺序敏感）
+    void check_string_list(const char* case_name, const QStringList& expected,
+        const QStringList& actual, const char* expr, int line) {
+        if (expected == actual) {
+            return;
+        }
+        fail(case_name,
+            QStringLiteral("%1 expected [%2] actual [%3]")
+                .arg(expr, expected.join(QStringLiteral(", ")), actual.join(QStringLiteral(", ")))
+                .toStdString()
+                .c_str(),
+            line);
+    }
+
+    // std::vector<std::string> 转 QStringList
+    QStringList to_qstring_list(const std::vector<std::string>& names) {
+        QStringList list;
+        list.reserve(static_cast<int>(names.size()));
+        for (const std::string& name : names) {
+            list.append(QString::fromStdString(name));
+        }
+        return list;
+    }
+
     /// @brief 样例帧数组转帧序列
     /// @param frames 帧文本数组
     /// @param count 帧数
@@ -636,6 +662,91 @@ namespace {
         std::printf("[INFO] 协议切换：v2 / v3 各自取对应帧，缺帧返回空（不回落另一版本）\n");
     }
 
+    /// @brief 按标签筛选：OR / AND / 空选 / 不存在的标签 / 大小写不敏感
+    /// @param library 波形库
+    void test_filtered_wave_names(WaveLibrary& library) {
+        const char* name = "filter/tags";
+
+        Wave alpha;
+        alpha.name = "筛选甲";
+        alpha.frames_v3 = {QStringLiteral("0A0A0A0A00000000")};
+        alpha.tags = {QStringLiteral("筛选用甲"), QStringLiteral("筛选用乙")};
+        CHECK_TRUE(name, library.save(alpha));
+
+        Wave beta;
+        beta.name = "筛选乙";
+        beta.frames_v3 = {QStringLiteral("0A0A0A0A11111111")};
+        beta.tags = {QStringLiteral("筛选用乙"), QStringLiteral("筛选用丙")};
+        CHECK_TRUE(name, library.save(beta));
+
+        Wave gamma;
+        gamma.name = "筛选丙";
+        gamma.frames_v3 = {QStringLiteral("0A0A0A0A22222222")};
+        gamma.tags = {QStringLiteral("筛选用甲")};
+        CHECK_TRUE(name, library.save(gamma));
+
+        Wave delta;
+        delta.name = "筛选丁";
+        delta.frames_v3 = {QStringLiteral("0A0A0A0A33333333")};
+        delta.tags = {QStringLiteral("BDSM")};
+        CHECK_TRUE(name, library.save(delta));
+
+        // 空选视为不过滤：返回全部（含官方内置波形）
+        const auto all = to_qstring_list(
+            library.filtered_wave_names(QStringList(), WaveTagMatchMode::OR));
+        CHECK_TRUE(name, all.contains(QStringLiteral("筛选甲")));
+        CHECK_TRUE(name, all.contains(QStringLiteral("筛选乙")));
+        CHECK_TRUE(name, all.contains(QStringLiteral("筛选丙")));
+        CHECK_TRUE(name, all.contains(QStringLiteral("筛选丁")));
+        CHECK_INT_AT_LEAST(name, OFFICIAL_NAMES_COUNT, static_cast<long long>(all.size()));
+
+        // OR：命中任一标签 → 甲(有甲) / 乙(有丙) / 丙(有甲)
+        const auto or_result = to_qstring_list(library.filtered_wave_names(
+            QStringList{QStringLiteral("筛选用甲"), QStringLiteral("筛选用丙")},
+            WaveTagMatchMode::OR));
+        const QStringList expect_or{
+            QStringLiteral("筛选丙"), QStringLiteral("筛选乙"), QStringLiteral("筛选甲")};
+        CHECK_STRING_LIST(name, expect_or, or_result);
+
+        // AND：同时命中 → 只有 甲(甲+乙)
+        const auto and_result = to_qstring_list(library.filtered_wave_names(
+            QStringList{QStringLiteral("筛选用甲"), QStringLiteral("筛选用乙")},
+            WaveTagMatchMode::AND));
+        const QStringList expect_and{QStringLiteral("筛选甲")};
+        CHECK_STRING_LIST(name, expect_and, and_result);
+
+        // 单标签（AND 下等价于单标签 OR）→ 丙、甲
+        const auto single = to_qstring_list(library.filtered_wave_names(
+            QStringList{QStringLiteral("筛选用甲")}, WaveTagMatchMode::AND));
+        const QStringList expect_single{QStringLiteral("筛选丙"), QStringLiteral("筛选甲")};
+        CHECK_STRING_LIST(name, expect_single, single);
+
+        // 不存在的标签 → 空
+        CHECK_TRUE(name, library.filtered_wave_names(
+                                    QStringList{QStringLiteral("不存在标签")}, WaveTagMatchMode::OR)
+                             .empty());
+
+        // 大小写不敏感：库内写作 BDSM，查询小写
+        const auto lower = to_qstring_list(library.filtered_wave_names(
+            QStringList{QStringLiteral("bdsm")}, WaveTagMatchMode::OR));
+        const QStringList expect_lower{QStringLiteral("筛选丁")};
+        CHECK_STRING_LIST(name, expect_lower, lower);
+
+        // 混合大小写 + AND
+        const auto mixed = to_qstring_list(library.filtered_wave_names(
+            QStringList{QStringLiteral("Bdsm"), QStringLiteral("bdSm")},
+            WaveTagMatchMode::AND));
+        const QStringList expect_mixed{QStringLiteral("筛选丁")};
+        CHECK_STRING_LIST(name, expect_mixed, mixed);
+
+        // 清理，避免污染后续用例
+        library.remove("筛选甲");
+        library.remove("筛选乙");
+        library.remove("筛选丙");
+        library.remove("筛选丁");
+        std::printf("[INFO] 标签筛选：OR / AND / 空选 / 不存在标签 / 大小写不敏感均符合预期\n");
+    }
+
 } // namespace
 
 /// @brief 测试程序入口
@@ -673,6 +784,7 @@ int main(int argc, char** argv) {
     test_invalid_frames(library, waves_dir);
     test_placeholder_removed(library, waves_dir);
     test_protocol(library);
+    test_filtered_wave_names(library);
 
     if (failures != 0) {
         std::printf("wave_library_test: %d assertion(s) failed\n", failures);
