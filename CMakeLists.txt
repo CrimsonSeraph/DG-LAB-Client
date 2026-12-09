@@ -148,6 +148,20 @@ target_include_directories(nlohmann_json
 	INTERFACE "${NLOHMANN_JSON_INCLUDE_DIR}"
 )
 
+# glm（单头文件集合，MIT，以 git 子模块引入）
+set(GLM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/glm")
+set(GLM_HEADER "${GLM_DIR}/glm/glm.hpp")
+if(NOT EXISTS "${GLM_HEADER}")
+	message(FATAL_ERROR
+		"第三方库文件缺失: ${GLM_HEADER}\n"
+		"glm 以 git 子模块形式引入，请先执行 git submodule update --init third_party/glm"
+	)
+endif()
+add_library(glm INTERFACE)
+target_include_directories(glm
+	INTERFACE "${GLM_DIR}"
+)
+
 # UnityResolve（单头文件，MIT）
 set(UNITY_RESOLVE_INCLUDE_DIR
 	"${CMAKE_CURRENT_SOURCE_DIR}/third_party/UnityResolve"
@@ -187,7 +201,7 @@ target_include_directories(qrcodegen PUBLIC "${QRCODEGEN_DIR}")
 target_compile_features(qrcodegen PUBLIC cxx_std_11)
 
 message(STATUS
-	"第三方库已就绪：nlohmann_json / UnityResolve（INTERFACE），miniz / qrcodegen（STATIC）"
+	"第三方库已就绪：nlohmann_json / glm（git 子模块）/ UnityResolve（INTERFACE），miniz / qrcodegen（STATIC）"
 )
 
 # 第三方/常规模块：规则表达式求值（QJSEngine 求值不能进模块单元，见 include/rule/RuleExpression.hpp）

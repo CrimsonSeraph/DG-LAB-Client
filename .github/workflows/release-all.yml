@@ -109,6 +109,8 @@ jobs:
       # release job 需要读 CHANGELOG.md
       - name: 拉取源码（读取 release-notes.md / CHANGELOG.md）
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: 下载全部构建产物
         uses: actions/download-artifact@v4
@@ -389,6 +391,8 @@ jobs:
     steps:
       - name: 拉取源码
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: 设置 Python
         uses: actions/setup-python@v6

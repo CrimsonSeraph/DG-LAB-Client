@@ -59,6 +59,8 @@ jobs:
     steps:
       - name: 拉取源码
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: 校验版本格式、plugin.json 与 CMake 目标
         id: verify
@@ -136,6 +138,8 @@ jobs:
     steps:
       - name: 拉取源码
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: 检测可用的 Visual Studio 生成器
         if: runner.os == 'Windows'
@@ -362,6 +366,8 @@ jobs:
     steps:
       - name: 拉取源码
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: 设置 Python ${{ env.PYTHON_VERSION }}
         uses: actions/setup-python@v6

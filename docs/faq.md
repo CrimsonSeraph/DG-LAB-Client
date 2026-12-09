@@ -17,10 +17,11 @@
 
 ### 1.2 第三方库缺失
 
-`nlohmann/json`、`miniz`、`qrcodegen` 全部已入库到 `third_party/`，**构建不需要联网**。
+`nlohmann/json`、`miniz`、`qrcodegen` 随仓库提供，不需要另行下载；`glm` 以 git 子模块方式引入，拉取发生在克隆或初始化阶段，不在构建期。
 
 - `nlohmann/json`（v3.12.0 单头文件）缺失时，配置期直接 `FATAL_ERROR` 并打印目标路径：把它放回 `third_party/nlohmann/include/nlohmann/json.hpp`。
 - `miniz` 由 `third_party/miniz/miniz.c` 现场编译成静态库，`qrcodegen` 在 `third_party/qrcodegen/`，两者都不需要下载。
+- `glm`（1.0.1）在 `third_party/glm`，是 UnityResolve-V3 的硬依赖。子模块未初始化时该目录是空的，配置期报缺 glm 并 `FATAL_ERROR`；在仓库根执行 `git submodule update --init third_party/glm` 即可补齐。用 `git clone --recurse-submodules` 克隆的检出无需这一步。
 
 ### 1.3 编译报 C++20 模块相关错误
 

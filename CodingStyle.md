@@ -15,7 +15,7 @@
 ├── docs/         # 开发文档（主题令牌等）
 ├── licenses/     # 第三方许可证文本
 ├── python/       # 插件附带的 Python 脚本（宿主提供调用能力）
-└── third_party/  # 内嵌第三方源码（qrcodegen）
+└── third_party/  # 第三方源码
 ```
 
 ## 编码规范
