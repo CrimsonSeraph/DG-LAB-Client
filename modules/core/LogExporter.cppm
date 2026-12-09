@@ -92,16 +92,6 @@ public:
     QString manual_dir_absolute() const;
 
 private:
-    AutoSettings auto_settings_;         ///< 自动日志设置
-    ManualSettings manual_settings_;     ///< 手动日志设置
-    mutable std::recursive_mutex mutex_; ///< 保护自动日志文件写入（持锁内 LOG_MODULE 递归进入 sink 需可重入）
-
-    QFile auto_log_file_;          ///< 自动日志当前文件
-    QString auto_log_timestamp_;   ///< 自动日志时间戳（文件命名）
-    int auto_log_part_ = 1;        ///< 自动日志分片序号
-    qint64 auto_log_size_ = 0;     ///< 自动日志当前文件大小
-    bool auto_log_active_ = false; ///< 自动日志运行标志
-
     /// @brief 判断日志级别是否满足过滤条件
     /// @param level 日志级别
     /// @param filter_level 过滤级别
@@ -110,7 +100,16 @@ private:
     /// @return 满足条件返回 true
     static bool should_log_level(LogLevel level, int filter_level, bool only_level,
         bool level_above);
-
+    /// @brief 确保目录存在，不存在则创建
+    /// @param dir 目录绝对路径
+    /// @return 成功返回 true
+    static bool ensure_dir(const QString& dir);
+    /// @brief 生成目录下唯一的时间戳文件名
+    /// @param dir 目录绝对路径
+    /// @param timestamp 时间戳
+    /// @param part_index 分片序号（1 起始）
+    /// @return 完整文件路径
+    static QString log_file_path(const QString& dir, const QString& timestamp, int part_index);
     /// @brief 追加一条日志到自动日志文件（按自动设置过滤，超限轮转分片）
     /// @param module 模块名
     /// @param method 函数名
@@ -118,19 +117,14 @@ private:
     /// @param message 日志内容
     void append_auto_log(const std::string& module, const std::string& method, LogLevel level,
         const std::string& message);
-
     /// @brief 轮转自动日志文件（当前文件超限时开启下一个分片文件）
     void rotate_auto_log_file();
-
-    /// @brief 确保目录存在，不存在则创建
-    /// @param dir 目录绝对路径
-    /// @return 成功返回 true
-    static bool ensure_dir(const QString& dir);
-
-    /// @brief 生成目录下唯一的时间戳文件名
-    /// @param dir 目录绝对路径
-    /// @param timestamp 时间戳
-    /// @param part_index 分片序号（1 起始）
-    /// @return 完整文件路径
-    static QString log_file_path(const QString& dir, const QString& timestamp, int part_index);
+    AutoSettings auto_settings_;         ///< 自动日志设置
+    ManualSettings manual_settings_;     ///< 手动日志设置
+    mutable std::recursive_mutex mutex_; ///< 保护自动日志文件写入（持锁内 LOG_MODULE 递归进入 sink 需可重入）
+    QFile auto_log_file_;                ///< 自动日志当前文件
+    QString auto_log_timestamp_;         ///< 自动日志时间戳（文件命名）
+    int auto_log_part_ = 1;              ///< 自动日志分片序号
+    qint64 auto_log_size_ = 0;           ///< 自动日志当前文件大小
+    bool auto_log_active_ = false;       ///< 自动日志运行标志
 };

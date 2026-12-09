@@ -21,8 +21,8 @@ module Dglab.Event;
 
 // 主模块实现单元对分区没有隐式可见性：自己的分区也要显式 import
 import Dglab.Core;
-import :EventMapping;
 import Dglab.EventModel;
+import :EventMapping;
 
 namespace {
 

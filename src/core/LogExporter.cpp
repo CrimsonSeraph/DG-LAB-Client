@@ -261,6 +261,18 @@ bool LogExporter::should_log_level(LogLevel level, int filter_level, bool only_l
     return level_above ? (value >= filter_level) : (value <= filter_level);
 }
 
+bool LogExporter::ensure_dir(const QString& dir) {
+    QDir d(dir);
+    return d.exists() || d.mkpath(".");
+}
+
+QString LogExporter::log_file_path(const QString& dir, const QString& timestamp, int part_index) {
+    QString filename = (part_index <= 1)
+                           ? QString("log_%1.txt").arg(timestamp)
+                           : QString("log_%1_%2.txt").arg(timestamp).arg(part_index);
+    return QDir(dir).filePath(filename);
+}
+
 void LogExporter::append_auto_log(const std::string& module, const std::string& method,
     LogLevel level, const std::string& message) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -302,16 +314,4 @@ void LogExporter::rotate_auto_log_file() {
         LOG_MODULE("LogExporter", "rotate_auto_log_file", LOG_ERROR,
             "自动日志分片文件打开失败: " << auto_log_file_.fileName().toStdString());
     }
-}
-
-bool LogExporter::ensure_dir(const QString& dir) {
-    QDir d(dir);
-    return d.exists() || d.mkpath(".");
-}
-
-QString LogExporter::log_file_path(const QString& dir, const QString& timestamp, int part_index) {
-    QString filename = (part_index <= 1)
-                           ? QString("log_%1.txt").arg(timestamp)
-                           : QString("log_%1_%2.txt").arg(timestamp).arg(part_index);
-    return QDir(dir).filePath(filename);
 }

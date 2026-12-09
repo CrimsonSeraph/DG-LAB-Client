@@ -25,8 +25,8 @@ module;
 module Dglab.Net;
 
 // 主模块实现单元对分区与其它模块没有隐式可见性
-import :IpSelector;
 import Dglab.Core;
+import :IpSelector;
 
 namespace {
 
@@ -80,6 +80,15 @@ IpSelector::IpSelector(QObject* parent)
         "地址选择器就绪，实际地址: " << active_ip().toStdString());
 }
 
+bool IpSelector::contains_any_keyword(const QString& str, const QStringList& keywords) {
+    for (const auto& keyword : keywords) {
+        if (!keyword.isEmpty() && str.contains(keyword, Qt::CaseInsensitive)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 QString IpSelector::active_ip() const {
     if (!selected_ip_.isEmpty()) {
         return selected_ip_;
@@ -108,15 +117,6 @@ QString IpSelector::auto_select_ip() const {
         }
     }
     return fallback.isEmpty() ? QString::fromLatin1(FALLBACK_IP) : fallback;
-}
-
-bool IpSelector::contains_any_keyword(const QString& str, const QStringList& keywords) {
-    for (const auto& keyword : keywords) {
-        if (!keyword.isEmpty() && str.contains(keyword, Qt::CaseInsensitive)) {
-            return true;
-        }
-    }
-    return false;
 }
 
 void IpSelector::refresh_candidates() {

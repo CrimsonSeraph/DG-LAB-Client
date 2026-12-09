@@ -87,22 +87,6 @@ public:
     /// @param dir 目录（相对路径基于程序目录解析）
     Q_INVOKABLE bool setExportDir(const QString& dir);
 
-signals:
-    /// @brief 过滤后的日志列表变化
-    void messagesChanged();
-    /// @brief 界面日志级别过滤变化
-    void levelFilterChanged();
-
-    /// @brief 手动导出设置（级别 / 范围 / 目录）变化
-    void exportSettingsChanged();
-
-    /// @brief 导出成功（lastExportPath 已更新）
-    void exportChanged();
-
-    /// @brief 导出失败原因（成功不发出，成功走 exportChanged）
-    /// @param message 失败原因
-    void statusMessage(const QString& message);
-
 private:
     /// @brief 日志通道回调：按级别过滤后缓存并合并刷新
     void on_log(const std::string& module, const std::string& method, LogLevel level,
@@ -120,4 +104,20 @@ private:
     int level_filter_ = 0;
     QString last_export_path_;
     LogExporter exporter_;
+
+signals:
+    /// @brief 过滤后的日志列表变化
+    void messagesChanged();
+    /// @brief 界面日志级别过滤变化
+    void levelFilterChanged();
+
+    /// @brief 手动导出设置（级别 / 范围 / 目录）变化
+    void exportSettingsChanged();
+
+    /// @brief 导出成功（lastExportPath 已更新）
+    void exportChanged();
+
+    /// @brief 导出失败原因（成功不发出，成功走 exportChanged）
+    /// @param message 失败原因
+    void statusMessage(const QString& message);
 };

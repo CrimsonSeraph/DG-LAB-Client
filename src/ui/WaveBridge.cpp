@@ -867,6 +867,31 @@ void WaveBridge::clear_filter_tags() {
     emit filterChanged();
 }
 
+QString WaveBridge::export_directory() {
+    QString directory = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    if (directory.isEmpty()) {
+        directory = QDir::homePath();
+    }
+    return directory;
+}
+
+QVariantMap WaveBridge::wave_entry(const QString& name,
+    const Wave& wave,
+    const QString& active_protocol) {
+    QVariantMap item;
+    item.insert(QStringLiteral("name"), name);
+    item.insert(QStringLiteral("source"), QString::fromLatin1(Wave::source_name(wave.source)));
+    item.insert(QStringLiteral("official"), wave.is_official());
+    item.insert(QStringLiteral("frameCount"), wave.frame_count());
+    item.insert(QStringLiteral("frameCountV2"), static_cast<int>(wave.frames_v2.size()));
+    item.insert(QStringLiteral("frameCountV3"), static_cast<int>(wave.frames_v3.size()));
+    item.insert(QStringLiteral("durationMs"), wave.duration_ms());
+    // 当前协议缺帧时列表项不可发送
+    item.insert(QStringLiteral("sendable"), !wave.frames_of(active_protocol).isEmpty());
+    item.insert(QStringLiteral("tags"), wave.tags);
+    return item;
+}
+
 QVariantList WaveBridge::points_from_frames(const QStringList& frames) const {
     QVariantList points;
     for (int frame_index = 0; frame_index < frames.size(); ++frame_index) {
@@ -961,14 +986,6 @@ QString WaveBridge::export_suffix() const {
     return export_format_ == QStringLiteral("zip") ? QStringLiteral("zip") : QStringLiteral("json");
 }
 
-QString WaveBridge::export_directory() {
-    QString directory = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if (directory.isEmpty()) {
-        directory = QDir::homePath();
-    }
-    return directory;
-}
-
 void WaveBridge::apply_pending_import(const QString& action, const QString& rename_to) {
     WaveConflictPolicy policy = WaveConflictPolicy::Skip;
     if (action == QStringLiteral("overwrite")) {
@@ -1017,23 +1034,6 @@ WaveSection* WaveBridge::selected_section() {
         return nullptr;
     }
     return &draft_sections_[static_cast<size_t>(selected_section_)];
-}
-
-QVariantMap WaveBridge::wave_entry(const QString& name,
-    const Wave& wave,
-    const QString& active_protocol) {
-    QVariantMap item;
-    item.insert(QStringLiteral("name"), name);
-    item.insert(QStringLiteral("source"), QString::fromLatin1(Wave::source_name(wave.source)));
-    item.insert(QStringLiteral("official"), wave.is_official());
-    item.insert(QStringLiteral("frameCount"), wave.frame_count());
-    item.insert(QStringLiteral("frameCountV2"), static_cast<int>(wave.frames_v2.size()));
-    item.insert(QStringLiteral("frameCountV3"), static_cast<int>(wave.frames_v3.size()));
-    item.insert(QStringLiteral("durationMs"), wave.duration_ms());
-    // 当前协议缺帧时列表项不可发送
-    item.insert(QStringLiteral("sendable"), !wave.frames_of(active_protocol).isEmpty());
-    item.insert(QStringLiteral("tags"), wave.tags);
-    return item;
 }
 
 void WaveBridge::rebuild_filter() {

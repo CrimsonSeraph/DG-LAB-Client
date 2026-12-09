@@ -22,11 +22,11 @@ module;
 module Dglab.Device;
 
 // 主模块实现单元对分区与其它模块没有隐式可见性
-import :DeviceValueBridge;
-import Dglab.Core;
 import Dglab.Ble;
+import Dglab.Core;
 import Dglab.Event;
 import Dglab.Module;
+import :DeviceValueBridge;
 
 namespace {
 

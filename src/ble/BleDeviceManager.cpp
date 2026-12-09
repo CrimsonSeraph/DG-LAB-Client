@@ -154,56 +154,6 @@ CoyoteBleController::~CoyoteBleController() {
     }
 }
 
-void CoyoteBleController::initialize() {
-    status_ = QStringLiteral("未连接");
-    emit statusChanged();
-    LOG_MODULE("CoyoteBleController", "initialize", LOG_INFO, "蓝牙扫描入口已就绪");
-}
-
-void CoyoteBleController::attach_link_manager(QObject* manager) {
-    manager_ = manager;
-    BleDeviceManager* link_manager = manager_of(manager_);
-    if (link_manager == nullptr) {
-        return;
-    }
-    // 新链路的信号在这里接入：界面读到的默认设备快照随任何一台设备的变化刷新
-    connect(link_manager, &BleDeviceManager::linkCreated, this, [this](IOutputDevice* device) {
-        watch_link(device);
-        refresh_device_rows();
-        emit stateChanged();
-        emit statusChanged();
-        emit connectedLinksChanged();
-    });
-    // 状态文案由驱动各自维护，快照读取方必须跟着刷新，否则界面会停在上一句
-    connect(link_manager, &BleDeviceManager::linkStatusChanged, this, [this](IOutputDevice*) {
-        emit statusChanged();
-    });
-    connect(link_manager, &BleDeviceManager::linkDestroyed, this, [this](IOutputDevice*) {
-        refresh_device_rows();
-        emit stateChanged();
-        emit statusChanged();
-        emit connectedLinksChanged();
-    });
-    // 输入设备（爪印 / 灵猫）同样由链路管理器按 MAC 创建与销毁：连接计数、扫描行标记与状态文案都跟着刷新
-    connect(link_manager, &BleDeviceManager::inputLinkCreated, this, [this](const InputLink*) {
-        refresh_device_rows();
-        emit stateChanged();
-        emit statusChanged();
-        emit connectedLinksChanged();
-    });
-    connect(link_manager, &BleDeviceManager::inputLinkDestroyed, this, [this](const InputLink*) {
-        refresh_device_rows();
-        emit stateChanged();
-        emit statusChanged();
-        emit connectedLinksChanged();
-    });
-    connect(link_manager, &BleDeviceManager::inputLinkStatusChanged, this, [this](const InputLink*) {
-        refresh_device_rows();
-        emit statusChanged();
-        emit connectedLinksChanged();
-    });
-}
-
 CoyoteBleController::DeviceProfile CoyoteBleController::identify(const QString& name) {
     return identify(name, QString());
 }
@@ -276,6 +226,56 @@ void CoyoteBleController::remember_model(const QString& mac, const QString& mode
     config.save_all();
     LOG_MODULE("CoyoteBleController", "remember_model", LOG_INFO,
         "记忆设备型号:" << normalized.toStdString() << " → " << value.toStdString());
+}
+
+void CoyoteBleController::initialize() {
+    status_ = QStringLiteral("未连接");
+    emit statusChanged();
+    LOG_MODULE("CoyoteBleController", "initialize", LOG_INFO, "蓝牙扫描入口已就绪");
+}
+
+void CoyoteBleController::attach_link_manager(QObject* manager) {
+    manager_ = manager;
+    BleDeviceManager* link_manager = manager_of(manager_);
+    if (link_manager == nullptr) {
+        return;
+    }
+    // 新链路的信号在这里接入：界面读到的默认设备快照随任何一台设备的变化刷新
+    connect(link_manager, &BleDeviceManager::linkCreated, this, [this](IOutputDevice* device) {
+        watch_link(device);
+        refresh_device_rows();
+        emit stateChanged();
+        emit statusChanged();
+        emit connectedLinksChanged();
+    });
+    // 状态文案由驱动各自维护，快照读取方必须跟着刷新，否则界面会停在上一句
+    connect(link_manager, &BleDeviceManager::linkStatusChanged, this, [this](IOutputDevice*) {
+        emit statusChanged();
+    });
+    connect(link_manager, &BleDeviceManager::linkDestroyed, this, [this](IOutputDevice*) {
+        refresh_device_rows();
+        emit stateChanged();
+        emit statusChanged();
+        emit connectedLinksChanged();
+    });
+    // 输入设备（爪印 / 灵猫）同样由链路管理器按 MAC 创建与销毁：连接计数、扫描行标记与状态文案都跟着刷新
+    connect(link_manager, &BleDeviceManager::inputLinkCreated, this, [this](const InputLink*) {
+        refresh_device_rows();
+        emit stateChanged();
+        emit statusChanged();
+        emit connectedLinksChanged();
+    });
+    connect(link_manager, &BleDeviceManager::inputLinkDestroyed, this, [this](const InputLink*) {
+        refresh_device_rows();
+        emit stateChanged();
+        emit statusChanged();
+        emit connectedLinksChanged();
+    });
+    connect(link_manager, &BleDeviceManager::inputLinkStatusChanged, this, [this](const InputLink*) {
+        refresh_device_rows();
+        emit statusChanged();
+        emit connectedLinksChanged();
+    });
 }
 
 bool CoyoteBleController::connected() const {
@@ -1255,6 +1255,10 @@ void CoyoteBleDevice::read_battery() {
     battery_service_->readCharacteristic(characteristic);
 }
 
+const CoyoteBleDevice::ChannelState& CoyoteBleDevice::state_of(int channel) const {
+    return (channel == 1) ? channel_a_ : channel_b_;
+}
+
 void CoyoteBleDevice::apply_battery_value(const QByteArray& value) {
     if (value.isEmpty()) {
         return;
@@ -1267,10 +1271,6 @@ void CoyoteBleDevice::apply_battery_value(const QByteArray& value) {
     }
     battery_ = percent;
     emit batteryChanged();
-}
-
-const CoyoteBleDevice::ChannelState& CoyoteBleDevice::state_of(int channel) const {
-    return (channel == 1) ? channel_a_ : channel_b_;
 }
 
 

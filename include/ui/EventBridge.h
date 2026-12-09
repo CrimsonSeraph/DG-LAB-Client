@@ -100,6 +100,11 @@ public:
     /// @return 被清理项的展示标识列表
     Q_INVOKABLE QVariantList resolveConflicts(const QString& module, const QString& channel);
 
+private:
+    /// @brief 重载运行时并刷新界面（无运行时时直接通知）
+    void apply_change();
+    EventRuntime* runtime_ = nullptr; ///< 事件运行时（不持有）
+
 signals:
     /// @brief 事件声明、映射或通道配置变化
     void dataChanged();
@@ -107,10 +112,4 @@ signals:
     void triggersChanged();
     /// @brief 通道强度或通道配置变化
     void channelsChanged();
-
-private:
-    EventRuntime* runtime_ = nullptr; ///< 事件运行时（不持有）
-
-    /// @brief 重载运行时并刷新界面（无运行时时直接通知）
-    void apply_change();
 };

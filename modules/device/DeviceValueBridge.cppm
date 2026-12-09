@@ -168,7 +168,9 @@ public:
         PawPrints, ///< 爪印无线按钮传感器
         Civet,     ///< 灵猫边缘控制传感器
     };
-
+    static constexpr const char* kModuleName = "paw";        ///< 爪印的旧模块标识（单实例时代的模块名，仅用于旧配置迁移与声明核对）
+    static constexpr const char* kCivetModuleName = "civet"; ///< 灵猫的旧模块标识（同上）
+    static constexpr int kCivetDefaultEpsilon = 10;          ///< 气压落值阈值缺省值（10 个 0.01 kPa，即 0.1 kPa）
     /// @brief 构造单台设备的数值桥接（不访问 ModuleManager 与配置）
     /// @param kind 设备种类
     /// @param module_name 实例数值模块名（如 paw_430C，同时是内置事件声明的模块标识）
@@ -177,31 +179,7 @@ public:
     /// @param parent 父对象
     DeviceValueBridge(DeviceKind kind, std::string module_name, std::string display_name,
         QObject* driver = nullptr, QObject* parent = nullptr);
-
     ~DeviceValueBridge() override;
-
-    /// @brief 注入事件运行时：内置声明在 initialize() 注册、shutdown() 注销（不接管生命周期）
-    /// @param runtime 事件运行时，可为空
-    void attach_event_runtime(EventRuntime* runtime) { event_runtime_ = runtime; }
-
-    /// @brief 迁移旧配置映射、注册实例数值、写入初始基线、注册内置声明并连接驱动信号
-    void initialize();
-
-    /// @brief 注销实例数值模块与内置事件声明（引擎运行期状态一并清掉），重复调用无副作用
-    void shutdown();
-
-    /// @brief 实例数值模块名（同时是内置事件声明的模块标识）
-    /// @return 模块名引用
-    const std::string& module_name() const { return module_name_; }
-
-    /// @brief 实例显示名（如 爪印 430C）
-    /// @return 显示名引用
-    const std::string& display_name() const { return display_name_; }
-
-    /// @brief 是否已注销
-    /// @return 已注销返回 true
-    bool shut_down() const { return shut_down_; }
-
     /// @brief `paw` 模块的内置事件声明（按键按下 / 抬起）
     /// @return 事件声明列表（声明在头文件内联，测试可不链接驱动核对）
     static std::vector<EventDefinition> builtin_events() {
@@ -221,7 +199,6 @@ public:
 
         return {pressed, released};
     }
-
     /// @brief `civet` 模块的内置事件声明（气压上升 / 下降）
     /// @return 事件声明列表；阈值由规则配置，事件只区分上升与下降
     static std::vector<EventDefinition> civet_builtin_events() {
@@ -241,19 +218,28 @@ public:
 
         return {rise, drop};
     }
-
-    static constexpr const char* kModuleName = "paw";        ///< 爪印的旧模块标识（单实例时代的模块名，仅用于旧配置迁移与声明核对）
-    static constexpr const char* kCivetModuleName = "civet"; ///< 灵猫的旧模块标识（同上）
-    static constexpr int kCivetDefaultEpsilon = 10;          ///< 气压落值阈值缺省值（10 个 0.01 kPa，即 0.1 kPa）
-
+    /// @brief 注入事件运行时：内置声明在 initialize() 注册、shutdown() 注销（不接管生命周期）
+    /// @param runtime 事件运行时，可为空
+    void attach_event_runtime(EventRuntime* runtime) { event_runtime_ = runtime; }
+    /// @brief 迁移旧配置映射、注册实例数值、写入初始基线、注册内置声明并连接驱动信号
+    void initialize();
+    /// @brief 注销实例数值模块与内置事件声明（引擎运行期状态一并清掉），重复调用无副作用
+    void shutdown();
+    /// @brief 实例数值模块名（同时是内置事件声明的模块标识）
+    /// @return 模块名引用
+    const std::string& module_name() const { return module_name_; }
+    /// @brief 实例显示名（如 爪印 430C）
+    /// @return 显示名引用
+    const std::string& display_name() const { return display_name_; }
+    /// @brief 是否已注销
+    /// @return 已注销返回 true
+    bool shut_down() const { return shut_down_; }
     /// @brief D0 物理数据是否写入数值（配置 app.devices.paw.d0_values，缺省 false）
     /// @return 写入返回 true
     bool d0_values_enabled() const { return d0_values_; }
-
     /// @brief 气压落值阈值（配置 app.devices.civet.pressure_epsilon，缺省 10，单位 0.01 kPa）
     /// @return 阈值（单位 0.01 kPa）
     int civet_epsilon() const { return civet_epsilon_; }
-
     /// @brief 因未达阈值被丢弃的气压上报数
     /// @return 上报数
     int civet_suppressed() const { return civet_suppressed_; }

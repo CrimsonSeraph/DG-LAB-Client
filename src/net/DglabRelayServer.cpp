@@ -11,10 +11,6 @@ module;
 
 #include "core/DebugLog_macros.hpp"
 
-// Qt WebSockets 只在实现单元用（声明里不暴露它的类型）
-#include <QtWebSockets/QWebSocket>
-#include <QtWebSockets/QWebSocketProtocol>
-#include <QtWebSockets/QWebSocketServer>
 // moc 生成的 metaobject 代码会 #include 这几个头：GMF 先包含，purview 里才是空操作
 #include <QHostAddress>
 #include <QJsonArray>
@@ -28,6 +24,7 @@ module;
 #include <QtCore/qmetatype.h>
 #include <QtCore/qtmochelpers.h>
 #include <QtCore/qxptype_traits.h>
+// Qt WebSockets 只在实现单元用（声明里不暴露它的类型）
 #include <QtWebSockets/QWebSocket>
 #include <QtWebSockets/QWebSocketProtocol>
 #include <QtWebSockets/QWebSocketServer>
@@ -38,8 +35,8 @@ module;
 module Dglab.Net;
 
 // 主模块实现单元对分区与其它模块没有隐式可见性
-import :DglabRelayServer;
 import Dglab.Core;
+import :DglabRelayServer;
 
 namespace {
 

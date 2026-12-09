@@ -44,7 +44,6 @@ export {
     class Rule {
     public:
         Rule() = default;
-
         /// @brief 构造函数
         /// @param name 规则名称
         /// @param channel 通道（"A"/"B"/空，兼容旧格式）
@@ -60,7 +59,10 @@ export {
             bool enabled = true,
             const std::vector<RuleParent>& parents = {},
             int index = 0);
-
+        /// @brief 规范化通道输入，接受 "A"/"a"/"B"/"b"，返回 "A"/"B" 或空字符串（无效）
+        /// @param channel 通道输入
+        /// @return 规范化后的通道；无效返回空字符串
+        static std::string normalize_channel(const std::string& channel);
         /// @brief 规则名称
         /// @return 规则名称引用
         inline const std::string& get_name() const { return name_; }
@@ -82,79 +84,69 @@ export {
         /// @brief 父级列表
         /// @return 父级列表引用
         inline const std::vector<RuleParent>& get_parents() const { return parents_; }
-
         /// @brief 设置启用状态
         /// @param enabled 是否启用
         inline void set_enabled(bool enabled) { enabled_ = enabled; }
-
         /// @brief 设置规则序号
         /// @param index 规则序号
         inline void set_index(int index) { index_ = index; }
-
         /// @brief 设置父级列表
         /// @param parents 父级列表
         inline void set_parents(const std::vector<RuleParent>& parents) { parents_ = parents; }
-
         /// @brief 判断父级列表是否包含指定通道
         /// @param channel 通道（"A"/"B"）
         /// @return 包含返回 true
         bool has_parent_channel(const std::string& channel) const;
-
         /// @brief 判断父级列表是否包含指定规则序号
         /// @param rule_index 规则序号
         /// @return 包含返回 true
         bool has_parent_rule(int rule_index) const;
-
         /// @brief 判断父级是否全部为通道
         /// @return 父级非空且全部为通道返回 true
         bool is_parents_all_channel() const;
-
         /// @brief 判断父级是否部分为通道（通道与规则混合）
         /// @return 父级中同时存在通道与规则返回 true
         bool is_parents_partial_channel() const;
-
-        /// @brief 规范化通道输入，接受 "A"/"a"/"B"/"b"，返回 "A"/"B" 或空字符串（无效）
-        /// @param channel 通道输入
-        /// @return 规范化后的通道；无效返回空字符串
-        static std::string normalize_channel(const std::string& channel);
-
         /// @brief 判断值模式是否为空（空值模式调用计算时忽略该项）
         /// @return 值模式为空字符串返回 true
         bool is_value_pattern_empty() const;
-
         /// @brief 获取占位符列表（按表达式顺序）
         /// @return 占位符列表
         inline const std::vector<Placeholder>& get_placeholders() const { return placeholders_; }
-
         /// @brief 获取占位符数量
         /// @return 占位符数量
         size_t get_placeholder_count() const;
-
         /// @brief 计算值: 将参数填入表达式并求值，根据模式钳位（旧式 {} 占位符）
         /// @param values 参数列表（数量必须匹配占位符）
         /// @return 计算结果（已钳位）
         int compute_value(const std::vector<int>& values) const;
-
         /// @brief 计算值: 支持空值语义，任一占位符为空则返回空（调用方忽略该项）
         /// @param values 参数列表（与占位符一一对应，可为空值）
         /// @return 计算结果（可选），任一参数为空返回 std::nullopt
         std::optional<int> compute_value(const std::vector<std::optional<int>>& values) const;
-
         /// @brief 生成完整的 QJsonObject 命令
         /// @param values 参数列表
         /// @return JSON 命令对象
         QJsonObject generate_command(const std::vector<int>& values) const;
-
         /// @brief 生成完整命令（空值语义版本）
         /// @param values 参数列表（可为空值）
         /// @return 命令对象（可选），任一参数为空返回 std::nullopt
         std::optional<QJsonObject> generate_command(const std::vector<std::optional<int>>& values) const;
-
         /// @brief 获取用于 UI 显示的字符串
         /// @return 显示字符串
         std::string get_display_string() const;
 
     private:
+        /// @brief 解析 value_pattern_ 中的占位符（{id:xxx}/{rule:xx}/{}），记录位置与类型
+        void parse_pattern();
+        /// @brief 将参数填入表达式，返回替换后的字符串（不计算）
+        /// @param values 参数列表（与占位符一一对应）
+        /// @return 替换后的表达式，任一参数为空返回空字符串
+        std::string evaluate_value_pattern(const std::vector<std::optional<int>>& values) const;
+        /// @brief 对原始表达式求值并钳位
+        /// @param expr 已替换占位符的表达式
+        /// @return 计算结果（已钳位）
+        int evaluate_expression(const std::string& expr) const;
         std::string name_;                          ///< 规则名称
         std::string channel_;                       ///< 通道 "A"/"B"/""（兼容旧格式）
         int mode_;                                  ///< 模式 0-4
@@ -165,18 +157,5 @@ export {
         std::vector<Placeholder> placeholders_;     ///< 占位符列表
         std::vector<size_t> placeholder_positions_; ///< 各外部占位符位置（旧式 {}）
         size_t placeholder_count_ = 0;              ///< 占位符数量
-
-        /// @brief 解析 value_pattern_ 中的占位符（{id:xxx}/{rule:xx}/{}），记录位置与类型
-        void parse_pattern();
-
-        /// @brief 将参数填入表达式，返回替换后的字符串（不计算）
-        /// @param values 参数列表（与占位符一一对应）
-        /// @return 替换后的表达式，任一参数为空返回空字符串
-        std::string evaluate_value_pattern(const std::vector<std::optional<int>>& values) const;
-
-        /// @brief 对原始表达式求值并钳位
-        /// @param expr 已替换占位符的表达式
-        /// @return 计算结果（已钳位）
-        int evaluate_expression(const std::string& expr) const;
     };
 }

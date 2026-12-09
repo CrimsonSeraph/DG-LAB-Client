@@ -26,8 +26,8 @@ module Dglab.Module;
 
 // 主模块实现单元对分区与其它模块没有隐式可见性
 import Dglab.Core;
-import :PluginMeta;
 import Dglab.EventModel;
+import :PluginMeta;
 
 namespace {
 

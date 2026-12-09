@@ -68,50 +68,6 @@ public:
     /// @return 阈值列表
     QVariantList angle_thresholds() const { return angle_thresholds_; }
 
-signals:
-    /// @brief 连接状态变化时发出
-    void stateChanged();
-    /// @brief 状态文案变化时发出
-    void statusChanged();
-    /// @brief 电量变化时发出
-    void batteryChanged();
-
-    /// @brief 51 消息：指示灯颜色 / 设备类型 / 电量
-    /// @param indicator_color 指示灯颜色
-    /// @param device_type 设备类型
-    /// @param battery 电量百分比
-    void deviceInfoReceived(int indicator_color, int device_type, int battery);
-
-    /// @brief 5A 消息：进入触发状态
-    /// @param event_id 事件 ID
-    /// @param param 触发参数
-    void triggerStarted(int event_id, int param);
-
-    /// @brief 5B 消息：取消触发状态
-    /// @param event_id 事件 ID
-    void triggerCancelled(int event_id);
-
-    /// @brief 5C 消息：触发参数变化
-    /// @param event_id 事件 ID
-    /// @param param 触发参数
-    void paramChanged(int event_id, int param);
-
-    /// @brief D0 消息：按下状态 / 加速度 / XYZ 角度 / 外部电压
-    /// @param pressed 是否按下
-    /// @param accel 加速度值
-    /// @param angle_x X 轴角度
-    /// @param angle_y Y 轴角度
-    /// @param angle_z Z 轴角度
-    /// @param voltage 外部电压
-    void physicalDataReceived(int pressed, int accel, int angle_x, int angle_y, int angle_z, int voltage);
-
-    /// @brief F1 消息：自检角度阈值已更新
-    void angleThresholdsChanged();
-
-    /// @brief 出错时发出
-    /// @param message 错误文案
-    void errorOccurred(const QString& message);
-
 private:
     /// @brief 控制器连接就绪后的处理
     void on_controller_connected();
@@ -163,4 +119,48 @@ private:
     int battery_ = -1;                 ///< 电量百分比（-1 未知）
     int indicator_color_ = 0;          ///< 设备回传的主指示灯颜色
     QString status_;
+
+signals:
+    /// @brief 连接状态变化时发出
+    void stateChanged();
+    /// @brief 状态文案变化时发出
+    void statusChanged();
+    /// @brief 电量变化时发出
+    void batteryChanged();
+
+    /// @brief 51 消息：指示灯颜色 / 设备类型 / 电量
+    /// @param indicator_color 指示灯颜色
+    /// @param device_type 设备类型
+    /// @param battery 电量百分比
+    void deviceInfoReceived(int indicator_color, int device_type, int battery);
+
+    /// @brief 5A 消息：进入触发状态
+    /// @param event_id 事件 ID
+    /// @param param 触发参数
+    void triggerStarted(int event_id, int param);
+
+    /// @brief 5B 消息：取消触发状态
+    /// @param event_id 事件 ID
+    void triggerCancelled(int event_id);
+
+    /// @brief 5C 消息：触发参数变化
+    /// @param event_id 事件 ID
+    /// @param param 触发参数
+    void paramChanged(int event_id, int param);
+
+    /// @brief D0 消息：按下状态 / 加速度 / XYZ 角度 / 外部电压
+    /// @param pressed 是否按下
+    /// @param accel 加速度值
+    /// @param angle_x X 轴角度
+    /// @param angle_y Y 轴角度
+    /// @param angle_z Z 轴角度
+    /// @param voltage 外部电压
+    void physicalDataReceived(int pressed, int accel, int angle_x, int angle_y, int angle_z, int voltage);
+
+    /// @brief F1 消息：自检角度阈值已更新
+    void angleThresholdsChanged();
+
+    /// @brief 出错时发出
+    /// @param message 错误文案
+    void errorOccurred(const QString& message);
 };

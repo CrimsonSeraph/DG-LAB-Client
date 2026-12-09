@@ -30,6 +30,10 @@ namespace fs = std::filesystem;
 
 // 公共接口实现（public）
 
+MultiConfigManager::~MultiConfigManager() {
+    save_all();
+}
+
 void MultiConfigManager::register_config(const std::string& name,
     const std::string& file_path,
     bool auto_reload) {
@@ -221,10 +225,6 @@ bool MultiConfigManager::has_priority_conflict_unsafe(std::string& error_msg) co
     }
     LOG_MODULE("MultiConfigManager", "has_priority_conflict_unsafe", LOG_DEBUG, "未检测到优先级冲突");
     return false;
-}
-
-MultiConfigManager::~MultiConfigManager() {
-    save_all();
 }
 
 // 私有辅助函数实现（private）

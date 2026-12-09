@@ -5,8 +5,9 @@
 
 module;
 
-#include "core/DebugLog_macros.hpp"
 #include "core/DglabCoreHeaders.hpp"
+
+#include "core/DebugLog_macros.hpp"
 
 export module Dglab.Core:AppConfigUtils;
 
@@ -19,20 +20,23 @@ class ConfigValue {
 public:
     ConfigValue() = default;
     ~ConfigValue() { change_callback_ = nullptr; }
-
     ConfigValue(std::shared_ptr<ConfigManager> config,
         const std::string& key_path,
         T default_value = T{})
         : config_(std::move(config))
         , key_path_(key_path)
         , default_value_(default_value) {}
-
     ConfigValue(const ConfigValue& other)
         : config_(other.config_)
         , key_path_(other.key_path_)
         , default_value_(other.default_value_)
         , cached_value_(other.cached_value_) {}
-
+    ConfigValue(ConfigValue&& other) noexcept
+        : config_(std::move(other.config_))
+        , key_path_(std::move(other.key_path_))
+        , default_value_(std::move(other.default_value_))
+        , cached_value_(std::move(other.cached_value_))
+        , change_callback_(std::move(other.change_callback_)) {}
     /// @brief 拷贝赋值（复制底层值）
     /// @param other 源数值
     ConfigValue& operator=(const ConfigValue& other) {
@@ -47,14 +51,6 @@ public:
         }
         return *this;
     }
-
-    ConfigValue(ConfigValue&& other) noexcept
-        : config_(std::move(other.config_))
-        , key_path_(std::move(other.key_path_))
-        , default_value_(std::move(other.default_value_))
-        , cached_value_(std::move(other.cached_value_))
-        , change_callback_(std::move(other.change_callback_)) {}
-
     /// @brief 移动赋值（接管底层值）
     /// @param other 源数值
     ConfigValue& operator=(ConfigValue&& other) noexcept {
@@ -68,7 +64,6 @@ public:
         }
         return *this;
     }
-
     /// @brief 获取值（带缓存）
     /// @return 值引用
     const T& get() const {
@@ -82,7 +77,6 @@ public:
         }
         return cached_value_.value();
     }
-
     /// @brief 设置值
     /// @param value 待设置的值
     void set(const T& value) {
@@ -112,17 +106,14 @@ public:
             }
         }
     }
-
     /// @brief 绑定变更回调
     /// @param callback 变更回调
     void on_change(std::function<void(const T&)> callback) {
         std::lock_guard<std::mutex> lock(change_mutex_);
         change_callback_ = std::move(callback);
     }
-
     /// @brief 清空缓存
     void invalidate_cache() const { cached_value_.reset(); }
-
     /// @brief 隐式转换为底层值
     /// @return 转换后的值
     operator T() const { return get(); }
@@ -132,7 +123,6 @@ public:
         set(value);
         return *this;
     }
-
     /// @brief 是否已绑定配置管理器
     /// @return 已绑定返回 true
     bool is_initialized() const { return config_ != nullptr; }
@@ -162,20 +152,23 @@ class ConfigObject {
 public:
     ConfigObject() = default;
     ~ConfigObject() { change_callback_ = nullptr; }
-
     ConfigObject(std::shared_ptr<ConfigManager> config,
         const std::string& key_path,
         const T& default_value = T{})
         : config_(std::move(config))
         , key_path_(key_path)
         , default_value_(default_value) {}
-
     ConfigObject(const ConfigObject& other)
         : config_(other.config_)
         , key_path_(other.key_path_)
         , default_value_(other.default_value_)
         , cached_value_(other.cached_value_) {}
-
+    ConfigObject(ConfigObject&& other) noexcept
+        : config_(std::move(other.config_))
+        , key_path_(std::move(other.key_path_))
+        , default_value_(std::move(other.default_value_))
+        , cached_value_(std::move(other.cached_value_))
+        , change_callback_(std::move(other.change_callback_)) {}
     /// @brief 拷贝赋值（复制绑定与缓存）
     /// @param other 源对象
     ConfigObject& operator=(const ConfigObject& other) {
@@ -190,14 +183,6 @@ public:
         }
         return *this;
     }
-
-    ConfigObject(ConfigObject&& other) noexcept
-        : config_(std::move(other.config_))
-        , key_path_(std::move(other.key_path_))
-        , default_value_(std::move(other.default_value_))
-        , cached_value_(std::move(other.cached_value_))
-        , change_callback_(std::move(other.change_callback_)) {}
-
     /// @brief 移动赋值（接管绑定与缓存）
     /// @param other 源对象
     ConfigObject& operator=(ConfigObject&& other) noexcept {
@@ -211,7 +196,6 @@ public:
         }
         return *this;
     }
-
     /// @brief 获取配置对象
     /// @return 配置对象引用
     const T& get() const {
@@ -236,7 +220,6 @@ public:
         }
         return cached_value_.value();
     }
-
     /// @brief 设置配置对象
     /// @param value 待设置的配置
     void set(const T& value) {
@@ -268,17 +251,14 @@ public:
             }
         }
     }
-
     /// @brief 绑定配置变更回调
     /// @param callback 变更回调
     void on_change(std::function<void(const T&)> callback) {
         std::lock_guard<std::mutex> lock(change_mutex_);
         change_callback_ = std::move(callback);
     }
-
     /// @brief 丢弃缓存值
     void invalidate_cache() const { cached_value_.reset(); }
-
     /// @brief 解引用取配置对象
     const T& operator*() const { return get(); }
     /// @brief 取配置对象指针
@@ -289,7 +269,6 @@ public:
         set(value);
         return *this;
     }
-
     /// @brief 是否已绑定配置管理器
     /// @return 已绑定返回 true
     bool is_initialized() const { return config_ != nullptr; }

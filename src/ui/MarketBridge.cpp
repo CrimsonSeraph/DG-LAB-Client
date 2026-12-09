@@ -232,84 +232,31 @@ void MarketBridge::install(const QString& id) {
     ModuleManager::instance().download_plugin(item->download_url.toStdString(), item->sha256.toStdString());
 }
 
-void MarketBridge::on_manifest_reply() {
-    QNetworkReply* reply = manifest_reply_;
-    manifest_reply_ = nullptr;
-    if (reply == nullptr) {
-        return;
-    }
-    reply->deleteLater();
-    loading_ = false;
-    const qint64 elapsed_ms = fetch_timer_.isValid() ? fetch_timer_.elapsed() : 0;
-    const QByteArray payload = reply->readAll();
-    QString error;
-    if (reply->error() != QNetworkReply::NoError) {
-        error = QStringLiteral("获取插件清单失败: ") + reply->errorString();
-    }
-    // 网络失败只报错，不动已有条目与缓存：缓存过的清单继续显示
-    else {
-        const QString fallback = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
-        apply_manifest_payload(payload, fallback, error);
-    }
-    if (!error.isEmpty()) {
-        last_error_ = error;
-        LOG_MODULE("MarketBridge", "on_manifest_reply", LOG_WARN,
-            "插件清单刷新失败: " << error.toStdString() << "，耗时 " << elapsed_ms << "ms");
-        emit stateChanged();
-        emit refreshFinished(false, last_error_);
-        return;
-    }
-    // 缓存写入失败不影响本次显示，只写一条警告
-    store_manifest_cache(payload);
-    emit stateChanged();
-    LOG_MODULE("MarketBridge", "on_manifest_reply", LOG_INFO,
-        "插件清单刷新成功，条目数: " << items_.size() << "，耗时 " << elapsed_ms << "ms");
-    emit refreshFinished(true, QString());
+QString MarketBridge::resolve_cache_dir() {
+    // 配置目录由 AppPaths 统一解析（macOS 落在用户配置目录），再挂 market 子目录
+    const QDir config_dir(AppPaths::config_dir());
+    const QString dir = config_dir.filePath(QString::fromUtf8(kMarketCacheDirName));
+    return QDir::cleanPath(dir);
 }
 
-void MarketBridge::on_install_progress(const QString& target, qint64 received, qint64 total) {
-    // 目标目录名要解压后才知道，进度按当前安装项回写
-    Q_UNUSED(target)
-    if (installing_id_.isEmpty()) {
-        return;
+bool MarketBridge::is_newer(const QString& remote, const QString& local) {
+    const QList<int> remote_segments = version_segments(remote);
+    const QList<int> local_segments = version_segments(local);
+    if (remote_segments.isEmpty() || local_segments.isEmpty()) {
+        // 拆不出数字段时只按是否不同判断，避免把无法比较的版本当成「已是最新」
+        return remote.trimmed() != local.trimmed();
     }
-    MarketItem* item = find_item(installing_id_);
-    if (item == nullptr) {
-        return;
+    const qsizetype count = remote_segments.size() > local_segments.size()
+                                ? remote_segments.size()
+                                : local_segments.size();
+    for (qsizetype index = 0; index < count; ++index) {
+        const int remote_part = index < remote_segments.size() ? remote_segments.at(index) : 0;
+        const int local_part = index < local_segments.size() ? local_segments.at(index) : 0;
+        if (remote_part != local_part) {
+            return remote_part > local_part;
+        }
     }
-    const double value = total > 0 ? static_cast<double>(received) / static_cast<double>(total) : 0.0;
-    const double progress = qBound(0.0, value, 1.0);
-    // 只在整数百分比变化时重算列表：整表重建的成本不该按数据块次数付
-    if (qRound(progress * 100.0) == qRound(item->progress * 100.0)) {
-        return;
-    }
-    item->progress = progress;
-    refresh_item_state(*item, true);
-    emit pluginsChanged();
-}
-
-void MarketBridge::on_install_finished(const QString& target, bool ok, const QString& error) {
-    Q_UNUSED(target)
-    const QString id = installing_id_;
-    installing_id_.clear();
-    MarketItem* item = id.isEmpty() ? nullptr : find_item(id);
-    if (item != nullptr) {
-        item->progress = ok ? 1.0 : 0.0;
-        item->error = ok ? QString() : error;
-        // 成功后重读本地版本：三态从 install / update 变成 installed
-        item->local_version = installed_versions().value(item->id);
-        refresh_item_state(*item, false);
-        emit pluginsChanged();
-    }
-    if (ok) {
-        LOG_MODULE("MarketBridge", "on_install_finished", LOG_INFO,
-            "插件安装完成: " << id.toStdString());
-    }
-    else {
-        LOG_MODULE("MarketBridge", "on_install_finished", LOG_WARN,
-            "插件安装失败: " << id.toStdString() << "，原因: " << error.toStdString());
-    }
-    emit installFinished(id, ok, error);
+    return false;
 }
 
 void MarketBridge::reject_install(const QString& id, const QString& reason) {
@@ -534,13 +481,6 @@ bool MarketBridge::store_manifest_cache(const QByteArray& payload) {
     return true;
 }
 
-QString MarketBridge::resolve_cache_dir() {
-    // 配置目录由 AppPaths 统一解析（macOS 落在用户配置目录），再挂 market 子目录
-    const QDir config_dir(AppPaths::config_dir());
-    const QString dir = config_dir.filePath(QString::fromUtf8(kMarketCacheDirName));
-    return QDir::cleanPath(dir);
-}
-
 QString MarketBridge::manifest_cache_path() const {
     const QString dir = resolve_cache_dir();
     if (dir.isEmpty()) {
@@ -601,24 +541,84 @@ MarketBridge::MarketItem* MarketBridge::find_item(const QString& id) {
     return nullptr;
 }
 
-bool MarketBridge::is_newer(const QString& remote, const QString& local) {
-    const QList<int> remote_segments = version_segments(remote);
-    const QList<int> local_segments = version_segments(local);
-    if (remote_segments.isEmpty() || local_segments.isEmpty()) {
-        // 拆不出数字段时只按是否不同判断，避免把无法比较的版本当成「已是最新」
-        return remote.trimmed() != local.trimmed();
+void MarketBridge::on_manifest_reply() {
+    QNetworkReply* reply = manifest_reply_;
+    manifest_reply_ = nullptr;
+    if (reply == nullptr) {
+        return;
     }
-    const qsizetype count = remote_segments.size() > local_segments.size()
-                                ? remote_segments.size()
-                                : local_segments.size();
-    for (qsizetype index = 0; index < count; ++index) {
-        const int remote_part = index < remote_segments.size() ? remote_segments.at(index) : 0;
-        const int local_part = index < local_segments.size() ? local_segments.at(index) : 0;
-        if (remote_part != local_part) {
-            return remote_part > local_part;
-        }
+    reply->deleteLater();
+    loading_ = false;
+    const qint64 elapsed_ms = fetch_timer_.isValid() ? fetch_timer_.elapsed() : 0;
+    const QByteArray payload = reply->readAll();
+    QString error;
+    if (reply->error() != QNetworkReply::NoError) {
+        error = QStringLiteral("获取插件清单失败: ") + reply->errorString();
     }
-    return false;
+    // 网络失败只报错，不动已有条目与缓存：缓存过的清单继续显示
+    else {
+        const QString fallback = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+        apply_manifest_payload(payload, fallback, error);
+    }
+    if (!error.isEmpty()) {
+        last_error_ = error;
+        LOG_MODULE("MarketBridge", "on_manifest_reply", LOG_WARN,
+            "插件清单刷新失败: " << error.toStdString() << "，耗时 " << elapsed_ms << "ms");
+        emit stateChanged();
+        emit refreshFinished(false, last_error_);
+        return;
+    }
+    // 缓存写入失败不影响本次显示，只写一条警告
+    store_manifest_cache(payload);
+    emit stateChanged();
+    LOG_MODULE("MarketBridge", "on_manifest_reply", LOG_INFO,
+        "插件清单刷新成功，条目数: " << items_.size() << "，耗时 " << elapsed_ms << "ms");
+    emit refreshFinished(true, QString());
+}
+
+void MarketBridge::on_install_progress(const QString& target, qint64 received, qint64 total) {
+    // 目标目录名要解压后才知道，进度按当前安装项回写
+    Q_UNUSED(target)
+    if (installing_id_.isEmpty()) {
+        return;
+    }
+    MarketItem* item = find_item(installing_id_);
+    if (item == nullptr) {
+        return;
+    }
+    const double value = total > 0 ? static_cast<double>(received) / static_cast<double>(total) : 0.0;
+    const double progress = qBound(0.0, value, 1.0);
+    // 只在整数百分比变化时重算列表：整表重建的成本不该按数据块次数付
+    if (qRound(progress * 100.0) == qRound(item->progress * 100.0)) {
+        return;
+    }
+    item->progress = progress;
+    refresh_item_state(*item, true);
+    emit pluginsChanged();
+}
+
+void MarketBridge::on_install_finished(const QString& target, bool ok, const QString& error) {
+    Q_UNUSED(target)
+    const QString id = installing_id_;
+    installing_id_.clear();
+    MarketItem* item = id.isEmpty() ? nullptr : find_item(id);
+    if (item != nullptr) {
+        item->progress = ok ? 1.0 : 0.0;
+        item->error = ok ? QString() : error;
+        // 成功后重读本地版本：三态从 install / update 变成 installed
+        item->local_version = installed_versions().value(item->id);
+        refresh_item_state(*item, false);
+        emit pluginsChanged();
+    }
+    if (ok) {
+        LOG_MODULE("MarketBridge", "on_install_finished", LOG_INFO,
+            "插件安装完成: " << id.toStdString());
+    }
+    else {
+        LOG_MODULE("MarketBridge", "on_install_finished", LOG_WARN,
+            "插件安装失败: " << id.toStdString() << "，原因: " << error.toStdString());
+    }
+    emit installFinished(id, ok, error);
 }
 
 // moc -i 的原始输出：元对象定义

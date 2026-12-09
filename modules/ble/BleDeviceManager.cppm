@@ -368,35 +368,6 @@ public:
     /// @return MAC 列表
     QStringList input_link_addresses() const { return input_links_.keys(); }
 
-signals:
-    /// @brief 新建并登记了一台设备的链路实例（订阅方在此接入设备信号）
-    /// @param device 新实例
-    void linkCreated(IOutputDevice* device);
-
-    /// @brief 一台设备的链路实例已注销（随后销毁）
-    /// @param device 即将销毁的实例
-    void linkDestroyed(IOutputDevice* device);
-
-    /// @brief 一台设备的状态文案发生变化（快照读取方据此刷新状态）
-    /// @param device 状态变化的实例
-    void linkStatusChanged(IOutputDevice* device);
-
-    /// @brief 新建并登记了一台输入设备实例（订阅方在此解析模块名并注册数值桥接）
-    /// @param link 新实例
-    void inputLinkCreated(InputLink* link);
-
-    /// @brief 一台输入设备实例已注销（订阅方在此注销数值模块与内置事件声明，随后实例销毁）
-    /// @param link 即将销毁的实例
-    void inputLinkDestroyed(InputLink* link);
-
-    /// @brief 输入设备首次连上（实验性提示等一次性动作在此触发）
-    /// @param link 状态变化的实例
-    void inputLinkConnected(InputLink* link);
-
-    /// @brief 输入设备状态文案或电量变化（快照读取方据此刷新状态）
-    /// @param link 状态变化的实例
-    void inputLinkStatusChanged(InputLink* link);
-
 private:
     /// @brief 订阅链路的掉线清理（设备自行断开时注销并销毁该 MAC 的实例）
     /// @param device 驱动实例
@@ -426,6 +397,35 @@ private:
     QHash<QString, bool> screen_sync_;       ///< MAC → 屏幕强度同步是否可用
     QHash<QString, InputLink*> input_links_; ///< MAC → 输入设备实例（爪印 / 灵猫）
     InputModuleNames input_names_;           ///< 输入设备实例模块名分配表
+
+signals:
+    /// @brief 新建并登记了一台设备的链路实例（订阅方在此接入设备信号）
+    /// @param device 新实例
+    void linkCreated(IOutputDevice* device);
+
+    /// @brief 一台设备的链路实例已注销（随后销毁）
+    /// @param device 即将销毁的实例
+    void linkDestroyed(IOutputDevice* device);
+
+    /// @brief 一台设备的状态文案发生变化（快照读取方据此刷新状态）
+    /// @param device 状态变化的实例
+    void linkStatusChanged(IOutputDevice* device);
+
+    /// @brief 新建并登记了一台输入设备实例（订阅方在此解析模块名并注册数值桥接）
+    /// @param link 新实例
+    void inputLinkCreated(InputLink* link);
+
+    /// @brief 一台输入设备实例已注销（订阅方在此注销数值模块与内置事件声明，随后实例销毁）
+    /// @param link 即将销毁的实例
+    void inputLinkDestroyed(InputLink* link);
+
+    /// @brief 输入设备首次连上（实验性提示等一次性动作在此触发）
+    /// @param link 状态变化的实例
+    void inputLinkConnected(InputLink* link);
+
+    /// @brief 输入设备状态文案或电量变化（快照读取方据此刷新状态）
+    /// @param link 状态变化的实例
+    void inputLinkStatusChanged(InputLink* link);
 };
 
 // CoyoteBleController - 蓝牙扫描入口与默认设备的只读快照（QML 上下文属性 ble）
@@ -460,57 +460,45 @@ public:
         SupportState state = SupportState::Unsupported; ///< 驱动支持程度（三态）
         QString hint;                                   ///< 型号特定的行内提示（空表示按三态生成）
     };
-
     /// @brief 构建设备识别与扫描入口
     /// @param parent 父对象
     explicit CoyoteBleController(QObject* parent = nullptr);
     ~CoyoteBleController() override;
-
-    /// @brief 初始化扫描代理与初始状态文案
-    void initialize();
-
-    /// @brief 注入链路管理器：扫描入口向它申请驱动实例（不接管其生命周期）
-    /// @param manager 链路管理器，可为空
-    void attach_link_manager(QObject* manager);
-
     /// @brief 按蓝牙名前缀识别设备型号
     /// @param name 蓝牙名
     /// @return 识别结果；未登记的 47L1 前缀与非 47L1 前缀都返回不支持
     static DeviceProfile identify(const QString& name);
-
     /// @brief 按型号识别设备：MAC 记忆的型号优先，其次蓝牙名前缀
     /// @param name 蓝牙名
     /// @param remembered_model 该 MAC 记忆的型号标识（coyote / pawprint / civet / opossum，空串表示无记忆）
     /// @return 识别结果；记忆命中优先于名称，两者都未命中时未登记的 47L1 与非 47L1 前缀均返回不支持
     static DeviceProfile identify(const QString& name, const QString& remembered_model);
-
     /// @brief 按连接后通知帧的首字节反推型号
     /// @param head 通知帧首字节
     /// @return 型号标识；0xD0（爪印与灵猫歧义）与无映射的首字节返回空串
     static QString model_from_frame_head(quint8 head);
-
     /// @brief 读取该 MAC 记忆的型号标识（app.devices.<MAC>.model）
     /// @param mac 设备 MAC
     /// @return 型号标识；无记忆返回空串
     static QString remembered_model(const QString& mac);
-
     /// @brief 记忆该 MAC 的型号标识，与已存值不同才写盘
     /// @param mac 设备 MAC
     /// @param model 型号标识
     static void remember_model(const QString& mac, const QString& model);
-
+    /// @brief 初始化扫描代理与初始状态文案
+    void initialize();
+    /// @brief 注入链路管理器：扫描入口向它申请驱动实例（不接管其生命周期）
+    /// @param manager 链路管理器，可为空
+    void attach_link_manager(QObject* manager);
     /// @brief 是否正在扫描设备
     /// @return 正在扫描返回 true
     bool scanning() const { return scanning_; }
-
     /// @brief 默认设备是否在线（多台时只看评选出的那一台）
     /// @return 在线返回 true
     bool connected() const;
-
     /// @brief 默认设备显示名（型号名优先，其次 MAC）
     /// @return 显示名；无默认设备时为空串
     QString device_name() const;
-
     /// @brief 默认设备电量
     /// @return 电量百分比；未知为 -1
     int battery() const;
@@ -526,98 +514,60 @@ public:
     /// @brief 默认设备型号段
     /// @return 型号段；无默认设备时为空串
     QString device_model() const;
-
     /// @brief 界面状态文案（默认设备优先，其次已连接的输入设备，最后是扫描入口自身）
     /// @return 状态文案
     QString status() const;
-
     /// @brief 屏幕强度同步（B2）是否可用（默认设备为负鼠时按驱动回执，其它情况视为可用）
     /// @return 可用返回 true
     bool screen_sync_available() const;
-
     /// @brief 是否有任意一台爪印（纯输入设备）在线
     /// @return 有爪印在线返回 true
     bool paw_connected() const;
-
     /// @brief 是否有任意一台灵猫（纯输入设备）在线
     /// @return 有灵猫在线返回 true
     bool civet_connected() const;
-
     /// @brief 扫描到的设备行（供设备列表使用）
     /// @return 设备行列表
     QVariantList devices() const { return devices_; }
-
     /// @brief 当前已连接设备快照（MAC / 型号 / 电量 / 连接序号 / 实例模块名），供设备管理页与下层只读使用
     /// @note 输出链路在前（顺序即默认设备评选顺序），已连上的输入设备追加在后
     /// @return 快照列表
     QVariantList connected_links() const;
-
     /// @brief 当前已连接的蓝牙链路数（输出链路与输入设备各自累加，多台同时在线时逐台计入）
     /// @return 链路数
     int connected_link_count() const;
-
     /// @brief 开始扫描附近设备（已连接链路不受影响）
     Q_INVOKABLE void startScan();
-
     /// @brief 连接指定 MAC 的设备（按型号向链路管理器申请实例；型号无驱动时拒绝并给原因）
     /// @param address 设备蓝牙 MAC
     Q_INVOKABLE void connectDevice(const QString& address);
-
     /// @brief 断开当前链路（默认输出设备；没有输出设备时断开输入设备）
     Q_INVOKABLE void disconnectDevice();
-
     /// @brief 按 MAC 断开链路（其它设备不受影响，未连接时只刷新状态文案）
     /// @param address 设备蓝牙 MAC
     Q_INVOKABLE void disconnectDeviceByAddress(const QString& address);
-
     /// @brief 该 MAC 当前是否已有链路（输出链路实例或已连上的输入设备实例）
     /// @param address 设备蓝牙 MAC
     /// @return 已有链路返回 true
     bool has_link(const QString& address) const;
-
     /// @brief 强度指令（channel: 1=A / 2=B；mode: 0 减 / 1 增 / 2 设为）下发给默认设备
     /// @param channel 通道（1=A，2=B）
     /// @param mode 指令类型（0 减 / 1 增 / 2 设为）
     /// @param value 目标强度值
     Q_INVOKABLE void setStrength(int channel, int mode, int value);
-
     /// @brief 播放波形（下发给默认设备，循环播放直到 stopWave 或替换）
     /// @param channel 通道（1=A，2=B）
     /// @param frames 波形帧序列
     Q_INVOKABLE void playWave(int channel, const QStringList& frames);
-
     /// @brief 停止通道波形（下发给默认设备）
     /// @param channel 通道（1=A，2=B）
     Q_INVOKABLE void stopWave(int channel);
-
     /// @brief 写入软上限与平衡参数（下发给默认设备）
     /// @param limitA A 通道软上限
     /// @param limitB B 通道软上限
     /// @param freqBalance 频率平衡参数
     /// @param strengthBalance 强度平衡参数
     Q_INVOKABLE void applyLimits(int limitA, int limitB, int freqBalance, int strengthBalance);
-
-signals:
-    /// @brief 默认设备或连接状态变化时发出
-    void stateChanged();
-    /// @brief 扫描列表变化时发出
-    void devicesChanged();
-    /// @brief 默认设备电量变化时发出
-    void batteryChanged();
-    /// @brief 通道强度变化时发出
-    void strengthChanged();
-    /// @brief 波形下发状态变化时发出
-    void waveStateChanged();
-    /// @brief 状态文案变化时发出
-    void statusChanged();
-    /// @brief 出错时发出
-    /// @param message 错误文案
-    void errorOccurred(const QString& message);
-
-    /// @brief 屏幕强度同步（B2）不可用状态变化
-    void screenSyncChanged();
-    /// @brief 已连接链路快照变化时发出
-    void connectedLinksChanged();
 
 private:
     /// @brief 默认输出设备的只读快照（用户覆盖 → 郊狼 > 负鼠 → 先连接者），无在线输出设备时为空
@@ -659,6 +609,28 @@ private:
     QString device_name_; ///< 最近一次连接请求的设备名（状态文案用）
     QString status_;      ///< 扫描入口自身的状态文案（无默认设备时展示）
     bool scanning_ = false;
+
+signals:
+    /// @brief 默认设备或连接状态变化时发出
+    void stateChanged();
+    /// @brief 扫描列表变化时发出
+    void devicesChanged();
+    /// @brief 默认设备电量变化时发出
+    void batteryChanged();
+    /// @brief 通道强度变化时发出
+    void strengthChanged();
+    /// @brief 波形下发状态变化时发出
+    void waveStateChanged();
+    /// @brief 状态文案变化时发出
+    void statusChanged();
+    /// @brief 出错时发出
+    /// @param message 错误文案
+    void errorOccurred(const QString& message);
+
+    /// @brief 屏幕强度同步（B2）不可用状态变化
+    void screenSyncChanged();
+    /// @brief 已连接链路快照变化时发出
+    void connectedLinksChanged();
 };
 
 // CoyoteBleDevice - 郊狼 V3 蓝牙直连驱动（每台设备一个实例，按 MAC 登记在 BleDeviceManager）
@@ -756,23 +728,10 @@ public:
     /// @param strengthBalance 强度平衡参数
     void applyLimits(int limitA, int limitB, int freqBalance, int strengthBalance);
 
-signals:
-    /// @brief 连接状态变化时发出
-    void stateChanged();
-    /// @brief 电量变化时发出
-    void batteryChanged();
-    /// @brief 强度变化时发出
-    void strengthChanged();
-    /// @brief 波形下发状态变化时发出
-    void waveStateChanged();
-    /// @brief 状态文案变化时发出
-    void statusChanged();
-
 private:
     /// @brief 状态文案用的设备名（型号显示名优先，其次蓝牙名）
     /// @return 设备名
     QString display_name() const;
-
     /// @brief 采纳识别到的型号信息
     /// @param profile 型号识别结果
     void adopt_profile(const CoyoteBleController::DeviceProfile& profile);
@@ -808,11 +767,6 @@ private:
     void subscribe_battery();
     /// @brief 读取电量特征
     void read_battery();
-    /// @brief 解析电量回执并更新
-    /// @param value 电量原始数据
-    void apply_battery_value(const QByteArray& value);
-
-    /// @brief 单通道波形与强度回执状态（每台设备各自一份）
     struct ChannelState {
         QStringList frames;
         int frame_index = 0;
@@ -826,7 +780,11 @@ private:
     /// @param channel 通道（1=A，其他按 B）
     /// @return 通道状态引用
     const ChannelState& state_of(int channel) const;
+    /// @brief 解析电量回执并更新
+    /// @param value 电量原始数据
+    void apply_battery_value(const QByteArray& value);
 
+    /// @brief 单通道波形与强度回执状态（每台设备各自一份）
     QLowEnergyController* controller_ = nullptr;
     QLowEnergyService* coyote_service_ = nullptr;
     QLowEnergyService* battery_service_ = nullptr;
@@ -858,4 +816,16 @@ private:
     ChannelState channel_a_;
     ChannelState channel_b_;
     bool is_discovering_battery_ = false;
+
+signals:
+    /// @brief 连接状态变化时发出
+    void stateChanged();
+    /// @brief 电量变化时发出
+    void batteryChanged();
+    /// @brief 强度变化时发出
+    void strengthChanged();
+    /// @brief 波形下发状态变化时发出
+    void waveStateChanged();
+    /// @brief 状态文案变化时发出
+    void statusChanged();
 };

@@ -803,6 +803,459 @@ bool UiConnector::eventFilter(QObject* watched, QEvent* event) {
     return false;
 }
 
+void UiConnector::connect_clicked(QObject* root_object, const char* object_name, const char* slot) {
+    auto* target = root_object->findChild<QObject*>(QString::fromLatin1(object_name));
+    if (target == nullptr) {
+        LOG_MODULE("UiConnector", "connect_clicked", LOG_WARN, std::string("未找到控件: ") + object_name);
+        return;
+    }
+    QObject::connect(target, SIGNAL(clicked()), this, slot);
+}
+
+void UiConnector::open_dialog(const char* object_name) {
+    auto* dialog = find(object_name);
+    if (dialog == nullptr) {
+        LOG_MODULE("UiConnector", "open_dialog", LOG_WARN, std::string("未找到对话框: ") + object_name);
+        return;
+    }
+    // 顶层窗口（规则编辑器）没有 Popup 的 open()：显示窗口，最小化时先还原
+    if (auto* window = qobject_cast<QQuickWindow*>(dialog)) {
+        if ((window->windowState() & Qt::WindowMinimized) != 0) {
+            window->showNormal();
+        }
+        else {
+            window->show();
+        }
+        window->raise();
+        window->requestActivate();
+        return;
+    }
+    QMetaObject::invokeMethod(dialog, "open");
+}
+
+void UiConnector::close_dialog(const char* object_name) {
+    auto* dialog = find(object_name);
+    if (dialog != nullptr) {
+        QMetaObject::invokeMethod(dialog, "close");
+    }
+}
+
+bool UiConnector::dialog_visible(const char* object_name) const {
+    QObject* dialog = find(object_name);
+    return dialog != nullptr && dialog->property("visible").toBool();
+}
+
+void UiConnector::watch_items(QObject* root_object, const char* owner_name, const QString& item_name,
+    const char* slot) {
+    auto* owner = root_object->findChild<QObject*>(QString::fromLatin1(owner_name));
+    if (owner == nullptr) {
+        LOG_MODULE("UiConnector", "watch_items", LOG_WARN, std::string("未找到容器: ") + owner_name);
+        return;
+    }
+    // 列表用 contentItem 承载委托；普通布局项本身即可视子树根
+    QQuickItem* item = owner->property("contentItem").value<QQuickItem*>();
+    if (item == nullptr) {
+        item = qobject_cast<QQuickItem*>(owner);
+    }
+    if (item == nullptr) {
+        LOG_MODULE("UiConnector", "watch_items", LOG_WARN, std::string("容器无可视子树: ") + owner_name);
+        return;
+    }
+    ItemWatch watch;
+    watch.owner = item;
+    watch.item_name = item_name;
+    watch.slot = slot;
+    watches_.append(watch);
+    scan_dynamic_items(item, item_name, slot);
+    QObject::connect(item, SIGNAL(childrenChanged()), this, SLOT(on_tracked_children_changed()));
+}
+
+void UiConnector::scan_dynamic_items(QQuickItem* parent, const QString& item_name, const char* slot) {
+    const auto children = parent->childItems();
+    for (QQuickItem* child : children) {
+        if (child->objectName() == item_name && !connected_items_.contains(child)) {
+            connected_items_.insert(child);
+            const QMetaObject* meta = child->metaObject();
+            if (meta->indexOfSignal("clicked()") >= 0) {
+                QObject::connect(child, SIGNAL(clicked()), this, slot);
+            }
+            else if (meta->indexOfSignal("clicked(QQuickMouseEvent*)") >= 0) {
+                QObject::connect(child, SIGNAL(clicked(QQuickMouseEvent*)), this, slot);
+            }
+        }
+        scan_dynamic_items(child, item_name, slot);
+    }
+}
+
+QObject* UiConnector::find(const char* object_name) const {
+    if (root_.isNull()) {
+        return nullptr;
+    }
+    return root_->findChild<QObject*>(QString::fromLatin1(object_name));
+}
+
+// 取 QML 上下文属性里的桥接对象（如注入的 eventBridge）：不引入新的构造参数，也不改装配入口
+QObject* UiConnector::context_object(const char* name) const {
+    if (root_.isNull()) {
+        return nullptr;
+    }
+    QQmlContext* context = qmlContext(root_.data());
+    if (context == nullptr) {
+        return nullptr;
+    }
+    return context->contextProperty(QString::fromLatin1(name)).value<QObject*>();
+}
+
+void UiConnector::apply_selected_ip(const QString& ip) {
+    if (device_ == nullptr || ip.isEmpty()) {
+        return;
+    }
+    auto* port_field = find("configPortField");
+    const int port = (port_field != nullptr) ? port_field->property("text").toInt() : device_->port();
+    // 先把地址写回地址栏，再走既有 setEndpoint：地址栏、绑定地址与二维码载荷不会分叉
+    if (auto* ip_field = find("configIpField")) {
+        ip_field->setProperty("text", ip);
+    }
+    device_->setEndpoint(ip, port > 0 ? port : device_->port());
+}
+
+void UiConnector::add_keyword_from_field(const char* field_name, bool whitelist) {
+    if (ip_selector_ == nullptr) {
+        return;
+    }
+    auto* field = find(field_name);
+    const QString keyword = (field != nullptr) ? field->property("text").toString().trimmed() : QString();
+    if (keyword.isEmpty()) {
+        if (app_ != nullptr) {
+            app_->showToast(QStringLiteral("关键词不能为空"), AppBridge::StatusWarning);
+        }
+        return;
+    }
+    const bool added = whitelist ? ip_selector_->add_whitelist_keyword(keyword)
+                                 : ip_selector_->add_blacklist_keyword(keyword);
+    if (!added) {
+        return;
+    }
+    if (field != nullptr) {
+        field->setProperty("text", QString());
+    }
+    ip_selector_->refresh_candidates();
+}
+
+void UiConnector::setup_mini_window(QObject* root_object) {
+    auto* window = root_object->findChild<QQuickWindow*>(QStringLiteral("miniWindow"));
+    if (window == nullptr) {
+        LOG_MODULE("UiConnector", "setup_mini_window", LOG_WARN,
+            "未找到迷你窗 miniWindow，迷你窗入口不可用");
+        return;
+    }
+    mini_window_ = window;
+
+    QScreen* primary = QGuiApplication::primaryScreen();
+    if (primary == nullptr) {
+        LOG_MODULE("UiConnector", "setup_mini_window", LOG_WARN, "无可用屏幕信息，迷你窗保持默认位置");
+        return;
+    }
+
+    // 位置取上次保存值，未保存过时落在主屏右上角；宽度由大小档位、高度由内容决定
+    const bool restored = home_ != nullptr && home_->mini_window_width() > 0;
+    const qreal margin = qml_token(root_object, "Metrics", "spacing3xl", 28.0);
+    const int width = std::max(1, window->width());
+    const int height = std::max(1, window->height());
+
+    QPoint position(0, 0);
+    if (restored) {
+        position = QPoint(home_->mini_window_x(), home_->mini_window_y());
+    }
+    QScreen* screen = QGuiApplication::screenAt(
+        QRect(position, QSize(width, height)).center());
+    if (screen == nullptr) {
+        // 落点不在任何屏幕上（拔掉外接屏 / 分辨率变更）：回到主屏
+        screen = primary;
+    }
+    const QRect area = screen->availableGeometry();
+    const int visible_width = std::min(width, area.width());
+    const int visible_height = std::min(height, area.height());
+    if (!restored) {
+        position = QPoint(static_cast<int>(area.right() - visible_width - margin * 2),
+            static_cast<int>(area.top() + margin * 2));
+    }
+    const int x = std::clamp(position.x(), area.left(),
+        std::max(area.left(), area.right() - visible_width + 1));
+    const int y = std::clamp(position.y(), area.top(),
+        std::max(area.top(), area.bottom() - visible_height + 1));
+
+    mini_window_save_timer_.setSingleShot(true);
+    mini_window_save_timer_.setInterval(400);
+    connect(&mini_window_save_timer_, &QTimer::timeout, this,
+        &UiConnector::save_mini_window_state);
+    connect(window, &QWindow::xChanged, this, &UiConnector::on_mini_window_geometry_changed);
+    connect(window, &QWindow::yChanged, this, &UiConnector::on_mini_window_geometry_changed);
+    connect(window, &QWindow::widthChanged, this, &UiConnector::on_mini_window_geometry_changed);
+    connect(window, &QWindow::heightChanged, this, &UiConnector::on_mini_window_geometry_changed);
+
+    // 波形滚动只在窗口可见时跑：100 ms 一拍，与波形帧长度一致（QML 侧不另开计时器）
+    mini_window_wave_timer_.setInterval(100);
+    connect(&mini_window_wave_timer_, &QTimer::timeout, this, &UiConnector::on_mini_window_wave_advanced);
+    connect(window, &QWindow::visibleChanged, this, &UiConnector::on_mini_window_visibility_changed);
+    if (wave_ != nullptr) {
+        connect(wave_, &WaveBridge::dataChanged, this, &UiConnector::on_mini_window_wave_reset);
+    }
+
+    // 只挪位置：宽高由 QML 绑定（大小档位 + 内容高度）决定，setGeometry 会把绑定打断
+    window->setPosition(x, y);
+    // 首次运行没有存档：把落点写回配置，下次启动从同一位置恢复
+    save_mini_window_state();
+    LOG_MODULE("UiConnector", "setup_mini_window", LOG_DEBUG,
+        "迷你窗位置恢复: " << x << "," << y << " " << width << "x" << height);
+}
+
+void UiConnector::save_mini_window_state() {
+    if (mini_window_.isNull() || home_ == nullptr) {
+        return;
+    }
+    home_->saveMiniWindowState(mini_window_->x(), mini_window_->y(),
+        mini_window_->width(), mini_window_->height());
+}
+
+void UiConnector::apply_mini_window_wave() {
+    if (home_ == nullptr || wave_ == nullptr) {
+        return;
+    }
+    home_->setMiniWindowWave(rolling_window(wave_->amplitude_a(), mini_window_wave_cursor_),
+        rolling_window(wave_->amplitude_b(), mini_window_wave_cursor_));
+}
+
+void UiConnector::refresh_device_limits_fields() {
+    auto* page = find("devicePage");
+    auto* combo = find("deviceLimitDeviceCombo");
+    const QVariantList devices = limit_targets();
+    if (page != nullptr) {
+        // 下拉模型由这里给出：在线输出设备 + 已记忆设备（离线项标注「离线」）
+        page->setProperty("limitTargets", devices);
+    }
+    // 正在编辑的设备仍在列表里时保持选中（含离线记忆设备）；否则退回默认设备
+    int index = -1;
+    for (int candidate = 0; candidate < devices.size(); ++candidate) {
+        const QString address = devices.at(candidate).toMap().value(QStringLiteral("address")).toString();
+        if (!limits_device_.isEmpty() && address.compare(limits_device_, Qt::CaseInsensitive) == 0) {
+            index = candidate;
+            break;
+        }
+    }
+    if (index < 0) {
+        index = (device_ == nullptr) ? -1 : device_->default_device_index();
+    }
+    if (index < 0 && !devices.isEmpty()) {
+        // 没有在线默认设备但列表里有已记忆（离线）设备：默认选第一项
+        index = 0;
+    }
+    limits_device_ = (index >= 0 && index < devices.size())
+                         ? devices.at(index).toMap().value(QStringLiteral("address")).toString()
+                         : QString();
+    if (combo != nullptr) {
+        combo->setProperty("currentIndex", index);
+    }
+    if (page != nullptr) {
+        page->setProperty("limitsAddress", limits_device_);
+    }
+    for (const QString& channel : {QStringLiteral("A"), QStringLiteral("B")}) {
+        const QVariantMap limits = (device_ == nullptr) ? QVariantMap() : device_->limitsFor(limits_device_, channel);
+        const QByteArray limit_name = (QStringLiteral("deviceLimit") + channel).toLatin1();
+        const QByteArray safety_name = (QStringLiteral("deviceSafety") + channel).toLatin1();
+        if (auto* limit_spin = find(limit_name.constData())) {
+            limit_spin->setProperty("value", limits.value(QStringLiteral("limit"), 0));
+        }
+        if (auto* safety_spin = find(safety_name.constData())) {
+            safety_spin->setProperty("value", limits.value(QStringLiteral("safety"), 0));
+        }
+        // 两个键都还没落盘时才标「默认」：部分落盘时已不是纯回退值
+        const bool fallback = !limits.value(QStringLiteral("device_limit")).toBool() && !limits.value(QStringLiteral("device_safety")).toBool();
+        if (page != nullptr) {
+            page->setProperty(channel == QStringLiteral("A") ? "limitsFallbackA" : "limitsFallbackB", fallback);
+        }
+    }
+}
+
+// 插件卡「创建规则 / 编辑规则」：把已有规则图的插件标识推给插件中心页
+void UiConnector::refresh_plugin_rule_entries() {
+    auto* page = find("pluginCenterPage");
+    if (page == nullptr) {
+        return;
+    }
+    QVariantList with_graphs;
+    if (rule_graph_ != nullptr) {
+        for (const QVariant& entry : rule_graph_->plugin_graphs()) {
+            const QVariantMap item = entry.toMap();
+            if (item.value(QStringLiteral("hasGraph")).toBool()) {
+                with_graphs.append(item.value(QStringLiteral("plugin")));
+            }
+        }
+    }
+    page->setProperty("ruleGraphPlugins", with_graphs);
+    // 委托随搜索 / 分类重建后重新扫描：已连接过的按钮由 connected_items_ 去重，不会重复连接
+    on_tracked_children_changed();
+}
+
+QVariantList UiConnector::limit_targets() const {
+    // 在线输出设备 + 已记忆设备（离线项标注「离线」）：规则编辑器通道节点的设备下拉共用同一份实现
+    return device_ == nullptr ? QVariantList() : device_->outputDeviceTargets();
+}
+
+void UiConnector::open_file_dialog(const char* object_name, const QString& suggested_path) {
+    auto* dialog = find(object_name);
+    if (dialog == nullptr) {
+        LOG_MODULE("UiConnector", "open_file_dialog", LOG_WARN,
+            std::string("未找到文件对话框: ") + object_name);
+        return;
+    }
+    // 保存对话框：打开前写入建议文件名（一次性写属性，QML 侧不对 currentFile 绑定）
+    if (!suggested_path.isEmpty()) {
+        dialog->setProperty("currentFile", QUrl::fromLocalFile(suggested_path));
+    }
+    QMetaObject::invokeMethod(dialog, "open");
+}
+
+void UiConnector::toggle_view_expansion(const char* property_name, const char* name_property) {
+    auto* item = sender();
+    auto* page = find("wavePage");
+    if (item == nullptr || page == nullptr) {
+        return;
+    }
+    const QString name = item->property(name_property).toString();
+    if (name.isEmpty()) {
+        return;
+    }
+    QMetaObject::invokeMethod(page, "toggleExpanded", Q_ARG(QVariant, QString::fromLatin1(property_name)),
+        Q_ARG(QVariant, name));
+}
+
+// 绑定自绘取色对话框：滑杆、HEX 输入与确定 / 取消全部在这里连接，QML 不写信号处理器
+void UiConnector::bind_color_dialog(QObject* dialog) {
+    if (dialog == nullptr) {
+        return;
+    }
+    auto* hex_field = dialog->findChild<QObject*>(QStringLiteral("colorDialogHexField"));
+    auto* hue_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogHueSlider"));
+    auto* saturation_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogSaturationSlider"));
+    auto* value_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogValueSlider"));
+    auto* confirm_button = dialog->findChild<QObject*>(QStringLiteral("colorDialogConfirmButton"));
+    auto* cancel_button = dialog->findChild<QObject*>(QStringLiteral("colorDialogCancelButton"));
+    if (hex_field == nullptr || hue_slider == nullptr || saturation_slider == nullptr || value_slider == nullptr || confirm_button == nullptr || cancel_button == nullptr) {
+        LOG_MODULE("UiConnector", "bind_color_dialog", LOG_WARN, "取色对话框缺少控件，取色交互不可用");
+        return;
+    }
+    // 每个控件记下所属对话框，槽里靠 sender() 找回，省掉一个按控件索引的映射表
+    const auto bind_control = [this, dialog](QObject* control, const char* signal, const char* slot) {
+        control->setProperty("colorDialogOwner", QVariant::fromValue(dialog));
+        QObject::connect(control, signal, this, slot);
+    };
+    // 滑杆只有 moved() 表示用户拖动（程序写 value 不触发），三行共用同一个槽
+    for (QObject* slider : {hue_slider, saturation_slider, value_slider}) {
+        bind_control(slider, SIGNAL(moved()), SLOT(on_color_dialog_slider_moved()));
+    }
+    // HEX 输入：编辑过程中只做校验（不改写文本，避免打断光标），编辑结束再规范化
+    bind_control(hex_field, SIGNAL(textEdited()), SLOT(on_color_dialog_hex_edited()));
+    bind_control(hex_field, SIGNAL(editingFinished()), SLOT(on_color_dialog_hex_finished()));
+    // 确定走 Dialog::accept()，accepted() 仍由既有槽写回主题；取消只关闭
+    bind_control(confirm_button, SIGNAL(clicked()), SLOT(on_color_dialog_confirm_clicked()));
+    bind_control(cancel_button, SIGNAL(clicked()), SLOT(on_color_dialog_cancel_clicked()));
+}
+
+// 取回控件所属的取色对话框（bind_color_dialog 在控件上记了 colorDialogOwner）
+QObject* UiConnector::color_dialog_of(QObject* control) const {
+    if (control == nullptr) {
+        return nullptr;
+    }
+    return control->property("colorDialogOwner").value<QObject*>();
+}
+
+// 打开取色对话框：初始值取目标属性上的当前颜色，HEX 回显与三条滑杆随之就位
+void UiConnector::open_color_dialog(const char* dialog_object_name, const char* target_property) {
+    auto* dialog = find("customThemeDialog");
+    auto* picker = find(dialog_object_name);
+    if (dialog == nullptr || picker == nullptr) {
+        return;
+    }
+    QColor initial = dialog->property(target_property).value<QColor>();
+    if (!initial.isValid() && theme_ != nullptr) {
+        initial = theme_->primary();
+    }
+    set_color_dialog_color(picker, initial, true);
+    QMetaObject::invokeMethod(picker, "open");
+}
+
+// 把颜色写入取色对话框：预览、HEX 回显与三条滑杆同步（灰阶无色相时保留当前色相）
+void UiConnector::set_color_dialog_color(QObject* dialog, const QColor& color, bool update_hex_field) {
+    if (dialog == nullptr || !color.isValid()) {
+        return;
+    }
+    dialog->setProperty("selectedColor", color);
+    dialog->setProperty("hexError", QString());
+    if (update_hex_field) {
+        if (auto* hex_field = dialog->findChild<QObject*>(QStringLiteral("colorDialogHexField"))) {
+            hex_field->setProperty("text", color_hex_text(color));
+        }
+    }
+    if (auto* hue_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogHueSlider"))) {
+        const int current_hue = hue_slider->property("value").toInt();
+        const int hue = color.hsvHue();
+        hue_slider->setProperty("value", hue < 0 ? current_hue : hue);
+    }
+    if (auto* saturation_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogSaturationSlider"))) {
+        saturation_slider->setProperty("value", qRound(color.hsvSaturationF() * 100.0));
+    }
+    if (auto* value_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogValueSlider"))) {
+        value_slider->setProperty("value", qRound(color.valueF() * 100.0));
+    }
+}
+
+// 由三条滑杆的当前值重算颜色：预览与 HEX 回显随拖动实时刷新
+void UiConnector::sync_color_dialog_from_hsv(QObject* dialog) {
+    if (dialog == nullptr) {
+        return;
+    }
+    auto* hue_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogHueSlider"));
+    auto* saturation_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogSaturationSlider"));
+    auto* value_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogValueSlider"));
+    if (hue_slider == nullptr || saturation_slider == nullptr || value_slider == nullptr) {
+        return;
+    }
+    const int hue = hue_slider->property("value").toInt() % 360;
+    const int saturation = qRound(saturation_slider->property("value").toDouble() * 255.0 / 100.0);
+    const int value = qRound(value_slider->property("value").toDouble() * 255.0 / 100.0);
+    set_color_dialog_color(dialog, QColor::fromHsv(hue, saturation, value), true);
+}
+
+// 由 HEX 文本更新颜色：合法则立即生效并让滑杆跟随，非法只写错误提示、不动当前颜色
+void UiConnector::sync_color_dialog_from_hex(QObject* dialog, const QString& text) {
+    if (dialog == nullptr) {
+        return;
+    }
+    const QColor color = parse_hex_color(text);
+    if (!color.isValid()) {
+        dialog->setProperty("hexError", QStringLiteral("HEX 格式应为 #RRGGBB 或 #RGB（3 位或 6 位十六进制）"));
+        return;
+    }
+    set_color_dialog_color(dialog, color, false);
+}
+
+// 编辑结束把合法的 HEX 文本规范化成 #RRGGBB（非法输入保持原样，错误提示已由编辑过程给出）
+void UiConnector::normalize_color_dialog_hex(QObject* dialog) {
+    if (dialog == nullptr) {
+        return;
+    }
+    auto* hex_field = dialog->findChild<QObject*>(QStringLiteral("colorDialogHexField"));
+    if (hex_field == nullptr) {
+        return;
+    }
+    const QColor color = parse_hex_color(hex_field->property("text").toString());
+    if (!color.isValid()) {
+        return;
+    }
+    hex_field->setProperty("text", color_hex_text(color));
+}
+
 void UiConnector::on_nav_button_clicked() {
     auto* button = sender();
     if (button == nullptr) {
@@ -1872,6 +2325,11 @@ void UiConnector::on_update_open_release_clicked() {
     }
 }
 
+void UiConnector::on_update_dialog_close_clicked() {
+    // 关闭只收起对话框：下载状态在 UpdateBridge 里，重开后进度照常显示
+    close_dialog("updateDialog");
+}
+
 void UiConnector::on_notice_requested() {
     if (notice_ == nullptr || !notice_->has_notice()) {
         return;
@@ -1884,11 +2342,6 @@ void UiConnector::on_notice_confirm_clicked() {
         notice_->confirm();
     }
     close_dialog("noticeDialog");
-}
-
-void UiConnector::on_update_dialog_close_clicked() {
-    // 关闭只收起对话框：下载状态在 UpdateBridge 里，重开后进度照常显示
-    close_dialog("updateDialog");
 }
 
 void UiConnector::on_home_mini_window_clicked() {
@@ -1996,459 +2449,6 @@ void UiConnector::on_market_action_clicked() {
         return;
     }
     market_->install(plugin_id);
-}
-
-void UiConnector::connect_clicked(QObject* root_object, const char* object_name, const char* slot) {
-    auto* target = root_object->findChild<QObject*>(QString::fromLatin1(object_name));
-    if (target == nullptr) {
-        LOG_MODULE("UiConnector", "connect_clicked", LOG_WARN, std::string("未找到控件: ") + object_name);
-        return;
-    }
-    QObject::connect(target, SIGNAL(clicked()), this, slot);
-}
-
-void UiConnector::open_dialog(const char* object_name) {
-    auto* dialog = find(object_name);
-    if (dialog == nullptr) {
-        LOG_MODULE("UiConnector", "open_dialog", LOG_WARN, std::string("未找到对话框: ") + object_name);
-        return;
-    }
-    // 顶层窗口（规则编辑器）没有 Popup 的 open()：显示窗口，最小化时先还原
-    if (auto* window = qobject_cast<QQuickWindow*>(dialog)) {
-        if ((window->windowState() & Qt::WindowMinimized) != 0) {
-            window->showNormal();
-        }
-        else {
-            window->show();
-        }
-        window->raise();
-        window->requestActivate();
-        return;
-    }
-    QMetaObject::invokeMethod(dialog, "open");
-}
-
-void UiConnector::close_dialog(const char* object_name) {
-    auto* dialog = find(object_name);
-    if (dialog != nullptr) {
-        QMetaObject::invokeMethod(dialog, "close");
-    }
-}
-
-bool UiConnector::dialog_visible(const char* object_name) const {
-    QObject* dialog = find(object_name);
-    return dialog != nullptr && dialog->property("visible").toBool();
-}
-
-void UiConnector::watch_items(QObject* root_object, const char* owner_name, const QString& item_name,
-    const char* slot) {
-    auto* owner = root_object->findChild<QObject*>(QString::fromLatin1(owner_name));
-    if (owner == nullptr) {
-        LOG_MODULE("UiConnector", "watch_items", LOG_WARN, std::string("未找到容器: ") + owner_name);
-        return;
-    }
-    // 列表用 contentItem 承载委托；普通布局项本身即可视子树根
-    QQuickItem* item = owner->property("contentItem").value<QQuickItem*>();
-    if (item == nullptr) {
-        item = qobject_cast<QQuickItem*>(owner);
-    }
-    if (item == nullptr) {
-        LOG_MODULE("UiConnector", "watch_items", LOG_WARN, std::string("容器无可视子树: ") + owner_name);
-        return;
-    }
-    ItemWatch watch;
-    watch.owner = item;
-    watch.item_name = item_name;
-    watch.slot = slot;
-    watches_.append(watch);
-    scan_dynamic_items(item, item_name, slot);
-    QObject::connect(item, SIGNAL(childrenChanged()), this, SLOT(on_tracked_children_changed()));
-}
-
-void UiConnector::scan_dynamic_items(QQuickItem* parent, const QString& item_name, const char* slot) {
-    const auto children = parent->childItems();
-    for (QQuickItem* child : children) {
-        if (child->objectName() == item_name && !connected_items_.contains(child)) {
-            connected_items_.insert(child);
-            const QMetaObject* meta = child->metaObject();
-            if (meta->indexOfSignal("clicked()") >= 0) {
-                QObject::connect(child, SIGNAL(clicked()), this, slot);
-            }
-            else if (meta->indexOfSignal("clicked(QQuickMouseEvent*)") >= 0) {
-                QObject::connect(child, SIGNAL(clicked(QQuickMouseEvent*)), this, slot);
-            }
-        }
-        scan_dynamic_items(child, item_name, slot);
-    }
-}
-
-QObject* UiConnector::find(const char* object_name) const {
-    if (root_.isNull()) {
-        return nullptr;
-    }
-    return root_->findChild<QObject*>(QString::fromLatin1(object_name));
-}
-
-// 取 QML 上下文属性里的桥接对象（如注入的 eventBridge）：不引入新的构造参数，也不改装配入口
-QObject* UiConnector::context_object(const char* name) const {
-    if (root_.isNull()) {
-        return nullptr;
-    }
-    QQmlContext* context = qmlContext(root_.data());
-    if (context == nullptr) {
-        return nullptr;
-    }
-    return context->contextProperty(QString::fromLatin1(name)).value<QObject*>();
-}
-
-void UiConnector::apply_selected_ip(const QString& ip) {
-    if (device_ == nullptr || ip.isEmpty()) {
-        return;
-    }
-    auto* port_field = find("configPortField");
-    const int port = (port_field != nullptr) ? port_field->property("text").toInt() : device_->port();
-    // 先把地址写回地址栏，再走既有 setEndpoint：地址栏、绑定地址与二维码载荷不会分叉
-    if (auto* ip_field = find("configIpField")) {
-        ip_field->setProperty("text", ip);
-    }
-    device_->setEndpoint(ip, port > 0 ? port : device_->port());
-}
-
-void UiConnector::add_keyword_from_field(const char* field_name, bool whitelist) {
-    if (ip_selector_ == nullptr) {
-        return;
-    }
-    auto* field = find(field_name);
-    const QString keyword = (field != nullptr) ? field->property("text").toString().trimmed() : QString();
-    if (keyword.isEmpty()) {
-        if (app_ != nullptr) {
-            app_->showToast(QStringLiteral("关键词不能为空"), AppBridge::StatusWarning);
-        }
-        return;
-    }
-    const bool added = whitelist ? ip_selector_->add_whitelist_keyword(keyword)
-                                 : ip_selector_->add_blacklist_keyword(keyword);
-    if (!added) {
-        return;
-    }
-    if (field != nullptr) {
-        field->setProperty("text", QString());
-    }
-    ip_selector_->refresh_candidates();
-}
-
-void UiConnector::setup_mini_window(QObject* root_object) {
-    auto* window = root_object->findChild<QQuickWindow*>(QStringLiteral("miniWindow"));
-    if (window == nullptr) {
-        LOG_MODULE("UiConnector", "setup_mini_window", LOG_WARN,
-            "未找到迷你窗 miniWindow，迷你窗入口不可用");
-        return;
-    }
-    mini_window_ = window;
-
-    QScreen* primary = QGuiApplication::primaryScreen();
-    if (primary == nullptr) {
-        LOG_MODULE("UiConnector", "setup_mini_window", LOG_WARN, "无可用屏幕信息，迷你窗保持默认位置");
-        return;
-    }
-
-    // 位置取上次保存值，未保存过时落在主屏右上角；宽度由大小档位、高度由内容决定
-    const bool restored = home_ != nullptr && home_->mini_window_width() > 0;
-    const qreal margin = qml_token(root_object, "Metrics", "spacing3xl", 28.0);
-    const int width = std::max(1, window->width());
-    const int height = std::max(1, window->height());
-
-    QPoint position(0, 0);
-    if (restored) {
-        position = QPoint(home_->mini_window_x(), home_->mini_window_y());
-    }
-    QScreen* screen = QGuiApplication::screenAt(
-        QRect(position, QSize(width, height)).center());
-    if (screen == nullptr) {
-        // 落点不在任何屏幕上（拔掉外接屏 / 分辨率变更）：回到主屏
-        screen = primary;
-    }
-    const QRect area = screen->availableGeometry();
-    const int visible_width = std::min(width, area.width());
-    const int visible_height = std::min(height, area.height());
-    if (!restored) {
-        position = QPoint(static_cast<int>(area.right() - visible_width - margin * 2),
-            static_cast<int>(area.top() + margin * 2));
-    }
-    const int x = std::clamp(position.x(), area.left(),
-        std::max(area.left(), area.right() - visible_width + 1));
-    const int y = std::clamp(position.y(), area.top(),
-        std::max(area.top(), area.bottom() - visible_height + 1));
-
-    mini_window_save_timer_.setSingleShot(true);
-    mini_window_save_timer_.setInterval(400);
-    connect(&mini_window_save_timer_, &QTimer::timeout, this,
-        &UiConnector::save_mini_window_state);
-    connect(window, &QWindow::xChanged, this, &UiConnector::on_mini_window_geometry_changed);
-    connect(window, &QWindow::yChanged, this, &UiConnector::on_mini_window_geometry_changed);
-    connect(window, &QWindow::widthChanged, this, &UiConnector::on_mini_window_geometry_changed);
-    connect(window, &QWindow::heightChanged, this, &UiConnector::on_mini_window_geometry_changed);
-
-    // 波形滚动只在窗口可见时跑：100 ms 一拍，与波形帧长度一致（QML 侧不另开计时器）
-    mini_window_wave_timer_.setInterval(100);
-    connect(&mini_window_wave_timer_, &QTimer::timeout, this, &UiConnector::on_mini_window_wave_advanced);
-    connect(window, &QWindow::visibleChanged, this, &UiConnector::on_mini_window_visibility_changed);
-    if (wave_ != nullptr) {
-        connect(wave_, &WaveBridge::dataChanged, this, &UiConnector::on_mini_window_wave_reset);
-    }
-
-    // 只挪位置：宽高由 QML 绑定（大小档位 + 内容高度）决定，setGeometry 会把绑定打断
-    window->setPosition(x, y);
-    // 首次运行没有存档：把落点写回配置，下次启动从同一位置恢复
-    save_mini_window_state();
-    LOG_MODULE("UiConnector", "setup_mini_window", LOG_DEBUG,
-        "迷你窗位置恢复: " << x << "," << y << " " << width << "x" << height);
-}
-
-void UiConnector::save_mini_window_state() {
-    if (mini_window_.isNull() || home_ == nullptr) {
-        return;
-    }
-    home_->saveMiniWindowState(mini_window_->x(), mini_window_->y(),
-        mini_window_->width(), mini_window_->height());
-}
-
-void UiConnector::apply_mini_window_wave() {
-    if (home_ == nullptr || wave_ == nullptr) {
-        return;
-    }
-    home_->setMiniWindowWave(rolling_window(wave_->amplitude_a(), mini_window_wave_cursor_),
-        rolling_window(wave_->amplitude_b(), mini_window_wave_cursor_));
-}
-
-void UiConnector::refresh_device_limits_fields() {
-    auto* page = find("devicePage");
-    auto* combo = find("deviceLimitDeviceCombo");
-    const QVariantList devices = limit_targets();
-    if (page != nullptr) {
-        // 下拉模型由这里给出：在线输出设备 + 已记忆设备（离线项标注「离线」）
-        page->setProperty("limitTargets", devices);
-    }
-    // 正在编辑的设备仍在列表里时保持选中（含离线记忆设备）；否则退回默认设备
-    int index = -1;
-    for (int candidate = 0; candidate < devices.size(); ++candidate) {
-        const QString address = devices.at(candidate).toMap().value(QStringLiteral("address")).toString();
-        if (!limits_device_.isEmpty() && address.compare(limits_device_, Qt::CaseInsensitive) == 0) {
-            index = candidate;
-            break;
-        }
-    }
-    if (index < 0) {
-        index = (device_ == nullptr) ? -1 : device_->default_device_index();
-    }
-    if (index < 0 && !devices.isEmpty()) {
-        // 没有在线默认设备但列表里有已记忆（离线）设备：默认选第一项
-        index = 0;
-    }
-    limits_device_ = (index >= 0 && index < devices.size())
-                         ? devices.at(index).toMap().value(QStringLiteral("address")).toString()
-                         : QString();
-    if (combo != nullptr) {
-        combo->setProperty("currentIndex", index);
-    }
-    if (page != nullptr) {
-        page->setProperty("limitsAddress", limits_device_);
-    }
-    for (const QString& channel : {QStringLiteral("A"), QStringLiteral("B")}) {
-        const QVariantMap limits = (device_ == nullptr) ? QVariantMap() : device_->limitsFor(limits_device_, channel);
-        const QByteArray limit_name = (QStringLiteral("deviceLimit") + channel).toLatin1();
-        const QByteArray safety_name = (QStringLiteral("deviceSafety") + channel).toLatin1();
-        if (auto* limit_spin = find(limit_name.constData())) {
-            limit_spin->setProperty("value", limits.value(QStringLiteral("limit"), 0));
-        }
-        if (auto* safety_spin = find(safety_name.constData())) {
-            safety_spin->setProperty("value", limits.value(QStringLiteral("safety"), 0));
-        }
-        // 两个键都还没落盘时才标「默认」：部分落盘时已不是纯回退值
-        const bool fallback = !limits.value(QStringLiteral("device_limit")).toBool() && !limits.value(QStringLiteral("device_safety")).toBool();
-        if (page != nullptr) {
-            page->setProperty(channel == QStringLiteral("A") ? "limitsFallbackA" : "limitsFallbackB", fallback);
-        }
-    }
-}
-
-// 插件卡「创建规则 / 编辑规则」：把已有规则图的插件标识推给插件中心页
-void UiConnector::refresh_plugin_rule_entries() {
-    auto* page = find("pluginCenterPage");
-    if (page == nullptr) {
-        return;
-    }
-    QVariantList with_graphs;
-    if (rule_graph_ != nullptr) {
-        for (const QVariant& entry : rule_graph_->plugin_graphs()) {
-            const QVariantMap item = entry.toMap();
-            if (item.value(QStringLiteral("hasGraph")).toBool()) {
-                with_graphs.append(item.value(QStringLiteral("plugin")));
-            }
-        }
-    }
-    page->setProperty("ruleGraphPlugins", with_graphs);
-    // 委托随搜索 / 分类重建后重新扫描：已连接过的按钮由 connected_items_ 去重，不会重复连接
-    on_tracked_children_changed();
-}
-
-QVariantList UiConnector::limit_targets() const {
-    // 在线输出设备 + 已记忆设备（离线项标注「离线」）：规则编辑器通道节点的设备下拉共用同一份实现
-    return device_ == nullptr ? QVariantList() : device_->outputDeviceTargets();
-}
-
-void UiConnector::open_file_dialog(const char* object_name, const QString& suggested_path) {
-    auto* dialog = find(object_name);
-    if (dialog == nullptr) {
-        LOG_MODULE("UiConnector", "open_file_dialog", LOG_WARN,
-            std::string("未找到文件对话框: ") + object_name);
-        return;
-    }
-    // 保存对话框：打开前写入建议文件名（一次性写属性，QML 侧不对 currentFile 绑定）
-    if (!suggested_path.isEmpty()) {
-        dialog->setProperty("currentFile", QUrl::fromLocalFile(suggested_path));
-    }
-    QMetaObject::invokeMethod(dialog, "open");
-}
-
-void UiConnector::toggle_view_expansion(const char* property_name, const char* name_property) {
-    auto* item = sender();
-    auto* page = find("wavePage");
-    if (item == nullptr || page == nullptr) {
-        return;
-    }
-    const QString name = item->property(name_property).toString();
-    if (name.isEmpty()) {
-        return;
-    }
-    QMetaObject::invokeMethod(page, "toggleExpanded", Q_ARG(QVariant, QString::fromLatin1(property_name)),
-        Q_ARG(QVariant, name));
-}
-
-// 绑定自绘取色对话框：滑杆、HEX 输入与确定 / 取消全部在这里连接，QML 不写信号处理器
-void UiConnector::bind_color_dialog(QObject* dialog) {
-    if (dialog == nullptr) {
-        return;
-    }
-    auto* hex_field = dialog->findChild<QObject*>(QStringLiteral("colorDialogHexField"));
-    auto* hue_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogHueSlider"));
-    auto* saturation_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogSaturationSlider"));
-    auto* value_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogValueSlider"));
-    auto* confirm_button = dialog->findChild<QObject*>(QStringLiteral("colorDialogConfirmButton"));
-    auto* cancel_button = dialog->findChild<QObject*>(QStringLiteral("colorDialogCancelButton"));
-    if (hex_field == nullptr || hue_slider == nullptr || saturation_slider == nullptr || value_slider == nullptr || confirm_button == nullptr || cancel_button == nullptr) {
-        LOG_MODULE("UiConnector", "bind_color_dialog", LOG_WARN, "取色对话框缺少控件，取色交互不可用");
-        return;
-    }
-    // 每个控件记下所属对话框，槽里靠 sender() 找回，省掉一个按控件索引的映射表
-    const auto bind_control = [this, dialog](QObject* control, const char* signal, const char* slot) {
-        control->setProperty("colorDialogOwner", QVariant::fromValue(dialog));
-        QObject::connect(control, signal, this, slot);
-    };
-    // 滑杆只有 moved() 表示用户拖动（程序写 value 不触发），三行共用同一个槽
-    for (QObject* slider : {hue_slider, saturation_slider, value_slider}) {
-        bind_control(slider, SIGNAL(moved()), SLOT(on_color_dialog_slider_moved()));
-    }
-    // HEX 输入：编辑过程中只做校验（不改写文本，避免打断光标），编辑结束再规范化
-    bind_control(hex_field, SIGNAL(textEdited()), SLOT(on_color_dialog_hex_edited()));
-    bind_control(hex_field, SIGNAL(editingFinished()), SLOT(on_color_dialog_hex_finished()));
-    // 确定走 Dialog::accept()，accepted() 仍由既有槽写回主题；取消只关闭
-    bind_control(confirm_button, SIGNAL(clicked()), SLOT(on_color_dialog_confirm_clicked()));
-    bind_control(cancel_button, SIGNAL(clicked()), SLOT(on_color_dialog_cancel_clicked()));
-}
-
-// 取回控件所属的取色对话框（bind_color_dialog 在控件上记了 colorDialogOwner）
-QObject* UiConnector::color_dialog_of(QObject* control) const {
-    if (control == nullptr) {
-        return nullptr;
-    }
-    return control->property("colorDialogOwner").value<QObject*>();
-}
-
-// 打开取色对话框：初始值取目标属性上的当前颜色，HEX 回显与三条滑杆随之就位
-void UiConnector::open_color_dialog(const char* dialog_object_name, const char* target_property) {
-    auto* dialog = find("customThemeDialog");
-    auto* picker = find(dialog_object_name);
-    if (dialog == nullptr || picker == nullptr) {
-        return;
-    }
-    QColor initial = dialog->property(target_property).value<QColor>();
-    if (!initial.isValid() && theme_ != nullptr) {
-        initial = theme_->primary();
-    }
-    set_color_dialog_color(picker, initial, true);
-    QMetaObject::invokeMethod(picker, "open");
-}
-
-// 把颜色写入取色对话框：预览、HEX 回显与三条滑杆同步（灰阶无色相时保留当前色相）
-void UiConnector::set_color_dialog_color(QObject* dialog, const QColor& color, bool update_hex_field) {
-    if (dialog == nullptr || !color.isValid()) {
-        return;
-    }
-    dialog->setProperty("selectedColor", color);
-    dialog->setProperty("hexError", QString());
-    if (update_hex_field) {
-        if (auto* hex_field = dialog->findChild<QObject*>(QStringLiteral("colorDialogHexField"))) {
-            hex_field->setProperty("text", color_hex_text(color));
-        }
-    }
-    if (auto* hue_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogHueSlider"))) {
-        const int current_hue = hue_slider->property("value").toInt();
-        const int hue = color.hsvHue();
-        hue_slider->setProperty("value", hue < 0 ? current_hue : hue);
-    }
-    if (auto* saturation_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogSaturationSlider"))) {
-        saturation_slider->setProperty("value", qRound(color.hsvSaturationF() * 100.0));
-    }
-    if (auto* value_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogValueSlider"))) {
-        value_slider->setProperty("value", qRound(color.valueF() * 100.0));
-    }
-}
-
-// 由三条滑杆的当前值重算颜色：预览与 HEX 回显随拖动实时刷新
-void UiConnector::sync_color_dialog_from_hsv(QObject* dialog) {
-    if (dialog == nullptr) {
-        return;
-    }
-    auto* hue_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogHueSlider"));
-    auto* saturation_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogSaturationSlider"));
-    auto* value_slider = dialog->findChild<QObject*>(QStringLiteral("colorDialogValueSlider"));
-    if (hue_slider == nullptr || saturation_slider == nullptr || value_slider == nullptr) {
-        return;
-    }
-    const int hue = hue_slider->property("value").toInt() % 360;
-    const int saturation = qRound(saturation_slider->property("value").toDouble() * 255.0 / 100.0);
-    const int value = qRound(value_slider->property("value").toDouble() * 255.0 / 100.0);
-    set_color_dialog_color(dialog, QColor::fromHsv(hue, saturation, value), true);
-}
-
-// 由 HEX 文本更新颜色：合法则立即生效并让滑杆跟随，非法只写错误提示、不动当前颜色
-void UiConnector::sync_color_dialog_from_hex(QObject* dialog, const QString& text) {
-    if (dialog == nullptr) {
-        return;
-    }
-    const QColor color = parse_hex_color(text);
-    if (!color.isValid()) {
-        dialog->setProperty("hexError", QStringLiteral("HEX 格式应为 #RRGGBB 或 #RGB（3 位或 6 位十六进制）"));
-        return;
-    }
-    set_color_dialog_color(dialog, color, false);
-}
-
-// 编辑结束把合法的 HEX 文本规范化成 #RRGGBB（非法输入保持原样，错误提示已由编辑过程给出）
-void UiConnector::normalize_color_dialog_hex(QObject* dialog) {
-    if (dialog == nullptr) {
-        return;
-    }
-    auto* hex_field = dialog->findChild<QObject*>(QStringLiteral("colorDialogHexField"));
-    if (hex_field == nullptr) {
-        return;
-    }
-    const QColor color = parse_hex_color(hex_field->property("text").toString());
-    if (!color.isValid()) {
-        return;
-    }
-    hex_field->setProperty("text", color_hex_text(color));
 }
 
 // moc -i 的原始输出：元对象定义

@@ -23,7 +23,11 @@ public:
     /// @param parent 父对象
     explicit IpSelector(QObject* parent = nullptr);
     ~IpSelector() override = default;
-
+    /// @brief 检查字符串是否包含任意关键词（大小写不敏感）
+    /// @param str 待检查字符串
+    /// @param keywords 关键词列表
+    /// @return 命中任一关键词返回 true
+    static bool contains_any_keyword(const QString& str, const QStringList& keywords);
     /// @brief 过滤后的候选网卡列表（name / description / address 三个字段）
     /// @return 网卡列表
     QVariantList candidates() const { return candidates_; }
@@ -36,19 +40,12 @@ public:
     /// @brief 手动选中的地址（空字符串表示按名单自动选择）
     /// @return 地址；未手动选择时为空字符串
     QString selected_ip() const { return selected_ip_; }
-
     /// @brief 实际使用的地址：手动选中优先，其次按名单自动选择，都没有则回退 127.0.0.1
     /// @return 实际使用的地址
     QString active_ip() const;
     /// @brief 按名单自动选择地址（白名单优先，其次首个有效地址，无有效值回退 127.0.0.1）
     /// @return 自动选择的地址
     QString auto_select_ip() const;
-    /// @brief 检查字符串是否包含任意关键词（大小写不敏感）
-    /// @param str 待检查字符串
-    /// @param keywords 关键词列表
-    /// @return 命中任一关键词返回 true
-    static bool contains_any_keyword(const QString& str, const QStringList& keywords);
-
     /// @brief 重新枚举候选地址并广播（名单变化或对话框打开时调用）
     Q_INVOKABLE void refresh_candidates();
     /// @brief 追加黑名单关键词并持久化
@@ -71,22 +68,7 @@ public:
     /// @param ip 选中的 IPv4 地址
     Q_INVOKABLE void set_selected_ip(const QString& ip);
 
-signals:
-    /// @brief 候选网卡列表变化时发出
-    void candidatesChanged();
-    /// @brief 黑白名单变化时发出
-    void listsChanged();
-    /// @brief 手动选中地址变化时发出
-    void selectedIpChanged();
-    /// @brief 实际使用地址变化时发出
-    void activeIpChanged();
-
 private:
-    QVariantList candidates_; ///< 过滤后的候选网卡（name / description / address）
-    QStringList blacklist_;   ///< 黑名单关键词（网卡名或描述包含则忽略）
-    QStringList whitelist_;   ///< 白名单关键词（匹配则优先选择）
-    QString selected_ip_;     ///< 手动选中的 IPv4 地址（空表示自动选择）
-
     /// @brief 判断网卡是否可作为候选（已启用、正在运行、非回环）
     /// @param interface 待判定网卡
     /// @return 可用返回 true
@@ -109,4 +91,18 @@ private:
     void save_lists();
     /// @brief 把手动选中地址写入 user.json 并落盘
     void save_selected_ip();
+    QVariantList candidates_; ///< 过滤后的候选网卡（name / description / address）
+    QStringList blacklist_;   ///< 黑名单关键词（网卡名或描述包含则忽略）
+    QStringList whitelist_;   ///< 白名单关键词（匹配则优先选择）
+    QString selected_ip_;     ///< 手动选中的 IPv4 地址（空表示自动选择）
+
+signals:
+    /// @brief 候选网卡列表变化时发出
+    void candidatesChanged();
+    /// @brief 黑白名单变化时发出
+    void listsChanged();
+    /// @brief 手动选中地址变化时发出
+    void selectedIpChanged();
+    /// @brief 实际使用地址变化时发出
+    void activeIpChanged();
 };

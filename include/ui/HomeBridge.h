@@ -216,25 +216,6 @@ public:
     /// @param index 列表下标，越界时忽略
     Q_INVOKABLE void setDefaultDeviceIndex(int index);
 
-signals:
-    /// @brief 通道强度、启用状态、模块或规则摘要变化
-    void dataChanged();
-    /// @brief 波形下发状态或帧序号变化
-    void waveStateChanged();
-    /// @brief 迷你窗锁定状态变化
-    void miniWindowLockedChanged();
-    /// @brief 请求为通道选择波形
-    /// @param channel 通道（"A"/"B"）
-    void channelWaveSelectRequested(const QString& channel);
-    /// @brief 输出设备列表或默认设备变化
-    void deviceChanged();
-    /// @brief 迷你窗透明度变化
-    void miniWindowOpacityChanged();
-    /// @brief 迷你窗大小档位变化
-    void miniWindowSizeChanged();
-    /// @brief 迷你窗滚动波形变化
-    void miniWindowWaveChanged();
-
 private:
     /// @brief 通道编号（设备侧编号）
     /// @param channel 通道（"A"/"B"）
@@ -283,4 +264,23 @@ private:
     QVariantList mini_window_wave_a_;
     QVariantList mini_window_wave_b_;
     bool mini_window_state_dirty_ = false;
+
+signals:
+    /// @brief 通道强度、启用状态、模块或规则摘要变化
+    void dataChanged();
+    /// @brief 波形下发状态或帧序号变化
+    void waveStateChanged();
+    /// @brief 迷你窗锁定状态变化
+    void miniWindowLockedChanged();
+    /// @brief 请求为通道选择波形
+    /// @param channel 通道（"A"/"B"）
+    void channelWaveSelectRequested(const QString& channel);
+    /// @brief 输出设备列表或默认设备变化
+    void deviceChanged();
+    /// @brief 迷你窗透明度变化
+    void miniWindowOpacityChanged();
+    /// @brief 迷你窗大小档位变化
+    void miniWindowSizeChanged();
+    /// @brief 迷你窗滚动波形变化
+    void miniWindowWaveChanged();
 };

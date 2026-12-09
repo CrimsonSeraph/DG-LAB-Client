@@ -88,32 +88,6 @@ public:
     /// @return 设备列表
     QVariantList v4_devices() const;
 
-signals:
-    /// @brief 监听状态变化时发出
-    void runningChanged();
-    /// @brief 在线客户端数变化时发出
-    void clientCountChanged();
-    /// @brief 配对状态变化时发出
-    void pairingChanged();
-    /// @brief 强度回执上报
-    /// @param aStrength A 通道强度
-    /// @param bStrength B 通道强度
-    /// @param aLimit A 通道上限
-    /// @param bLimit B 通道上限
-    void strengthFeedback(int aStrength, int bStrength, int aLimit, int bLimit);
-    /// @brief 设备回执上报
-    /// @param channel 通道（1=A，2=B）
-    /// @param button 按键值
-    void deviceFeedback(int channel, int button);
-    /// @brief 状态提示
-    /// @param message 提示文案
-    void statusMessage(const QString& message);
-    /// @brief 出错时发出
-    /// @param message 错误文案
-    void errorOccurred(const QString& message);
-    /// @brief V4 设备列表变化时发出
-    void devicesChanged();
-
 private:
     struct V3Connection {
         QWebSocket* ws = nullptr;
@@ -194,4 +168,30 @@ private:
     QStringList pulse_frames_b_;
     int pulse_repeat_a_ = 0;
     int pulse_repeat_b_ = 0;
+
+signals:
+    /// @brief 监听状态变化时发出
+    void runningChanged();
+    /// @brief 在线客户端数变化时发出
+    void clientCountChanged();
+    /// @brief 配对状态变化时发出
+    void pairingChanged();
+    /// @brief 强度回执上报
+    /// @param aStrength A 通道强度
+    /// @param bStrength B 通道强度
+    /// @param aLimit A 通道上限
+    /// @param bLimit B 通道上限
+    void strengthFeedback(int aStrength, int bStrength, int aLimit, int bLimit);
+    /// @brief 设备回执上报
+    /// @param channel 通道（1=A，2=B）
+    /// @param button 按键值
+    void deviceFeedback(int channel, int button);
+    /// @brief 状态提示
+    /// @param message 提示文案
+    void statusMessage(const QString& message);
+    /// @brief 出错时发出
+    /// @param message 错误文案
+    void errorOccurred(const QString& message);
+    /// @brief V4 设备列表变化时发出
+    void devicesChanged();
 };

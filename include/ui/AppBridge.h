@@ -99,6 +99,16 @@ public:
     /// @param level 提示级别（StatusLevel）
     Q_INVOKABLE void setStatus(const QString& text, int level = StatusInfo);
 
+private:
+    QString app_name_ = QStringLiteral("DG-LAB-Client");
+    QString app_version_ = QStringLiteral(APP_VERSION);
+    int current_page_ = HomePage;
+    QString status_text_;
+    int status_level_ = StatusInfo;
+    QString toast_text_;
+    int toast_level_ = StatusInfo;
+    QTimer toast_timer_;
+
 signals:
     /// @brief 应用名称或版本变化
     void appInfoChanged();
@@ -112,14 +122,4 @@ signals:
     /// @brief 请求定位到指定插件详情（由 UiConnector 在插件中心页设置选中项）
     /// @param plugin_key 插件键
     void pluginDetailRequested(const QString& plugin_key);
-
-private:
-    QString app_name_ = QStringLiteral("DG-LAB-Client");
-    QString app_version_ = QStringLiteral(APP_VERSION);
-    int current_page_ = HomePage;
-    QString status_text_;
-    int status_level_ = StatusInfo;
-    QString toast_text_;
-    int toast_level_ = StatusInfo;
-    QTimer toast_timer_;
 };

@@ -37,9 +37,9 @@ module Dglab.Rule;
 
 // 主模块实现单元对分区与其它模块没有隐式可见性
 import Dglab.Core;
-import :RuleManager;
-import :Rule;
 import Dglab.Module;
+import :Rule;
+import :RuleManager;
 
 namespace {
 
@@ -178,6 +178,13 @@ QString rule_graph_ref_display(const QString& ref) {
     }
     const QString plugin_id = rule_graph_ref_plugin(ref);
     return plugin_id.isEmpty() ? QString() : QStringLiteral("%1 规则图").arg(plugin_id);
+}
+
+QString RuleGraph::sidecar_path(const QString& rule_file) {
+    // rule.path 可能配成相对路径，构造文件系统路径前先归一到资源根
+    const std::string path = AppConfig::instance().get_value<std::string>("rule.path", "./config/rules");
+    const QString dir = AppPaths::resolve_resource(QString::fromStdString(path));
+    return dir + QLatin1Char('/') + rule_file + QStringLiteral(".graph.json");
 }
 
 GraphNode* RuleGraph::find_node(int id) {
@@ -877,13 +884,6 @@ void RuleGraph::from_json(const nlohmann::json& json) {
     normalize_output_nodes();
 }
 
-QString RuleGraph::sidecar_path(const QString& rule_file) {
-    // rule.path 可能配成相对路径，构造文件系统路径前先归一到资源根
-    const std::string path = AppConfig::instance().get_value<std::string>("rule.path", "./config/rules");
-    const QString dir = AppPaths::resolve_resource(QString::fromStdString(path));
-    return dir + QLatin1Char('/') + rule_file + QStringLiteral(".graph.json");
-}
-
 bool RuleGraph::load(const QString& rule_file) {
     auto& manager = RuleManager::instance();
     // 规则图与规则同文件（规则文件的 "graph" 字段）
@@ -922,6 +922,15 @@ bool RuleGraph::save(const QString& rule_file) {
     LOG_MODULE("RuleGraph", "save", ok ? LOG_INFO : LOG_ERROR,
         (ok ? "规则图已写回规则文件" : "规则图写回失败"));
     return ok;
+}
+
+std::optional<int> RuleGraph::evaluate_number(const QString& expression) {
+    if (expression.isEmpty()) {
+        return std::nullopt;
+    }
+    // 借 Rule 的 QJSEngine 求值路径，取整与钳位口径和 valuePattern 保持一致（模式 0 不钳位）
+    const Rule rule("", "", 0, expression.toStdString(), true, {}, 0);
+    return rule.compute_value(std::vector<std::optional<int>>());
 }
 
 std::optional<int> RuleGraph::evaluate_node(int node_id, int depth, const ValueResolver& resolve,
@@ -1059,14 +1068,6 @@ std::optional<int> RuleGraph::input_value(int node_id, int port, int depth,
     return evaluate_node(source, depth + 1, resolve, plugin_outputs, memo);
 }
 
-std::optional<int> RuleGraph::evaluate_number(const QString& expression) {
-    if (expression.isEmpty()) {
-        return std::nullopt;
-    }
-    // 借 Rule 的 QJSEngine 求值路径，取整与钳位口径和 valuePattern 保持一致（模式 0 不钳位）
-    const Rule rule("", "", 0, expression.toStdString(), true, {}, 0);
-    return rule.compute_value(std::vector<std::optional<int>>());
-}
 QString RuleGraph::formula_of(int node_id, int depth) const {
     if (depth > 32) {
         return QStringLiteral("{}");
@@ -1250,6 +1251,26 @@ namespace {
 RuleManager& RuleManager::instance() {
     static RuleManager manager;
     return manager;
+}
+
+void RuleManager::fill_dependency_events(
+    const std::map<std::string, std::vector<std::string>>& plugin_events,
+    GraphDependency& dependency) {
+    if (dependency.plugins.empty()) {
+        return;
+    }
+    for (const auto& plugin_id : dependency.plugins) {
+        const auto it = plugin_events.find(plugin_id);
+        if (it == plugin_events.end()) {
+            continue;
+        }
+        for (const auto& event_id : it->second) {
+            dependency.events.push_back(plugin_id + "/" + event_id);
+        }
+    }
+    std::sort(dependency.events.begin(), dependency.events.end());
+    dependency.events.erase(std::unique(dependency.events.begin(), dependency.events.end()),
+        dependency.events.end());
 }
 
 void RuleManager::init() {
@@ -1660,26 +1681,6 @@ std::vector<std::string> RuleManager::get_output_referrers(const std::string& pl
 GraphDependency RuleManager::get_graph_dependencies(const RuleGraph& graph, int from_node_id) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return get_graph_dependencies_locked(graph, from_node_id);
-}
-
-void RuleManager::fill_dependency_events(
-    const std::map<std::string, std::vector<std::string>>& plugin_events,
-    GraphDependency& dependency) {
-    if (dependency.plugins.empty()) {
-        return;
-    }
-    for (const auto& plugin_id : dependency.plugins) {
-        const auto it = plugin_events.find(plugin_id);
-        if (it == plugin_events.end()) {
-            continue;
-        }
-        for (const auto& event_id : it->second) {
-            dependency.events.push_back(plugin_id + "/" + event_id);
-        }
-    }
-    std::sort(dependency.events.begin(), dependency.events.end());
-    dependency.events.erase(std::unique(dependency.events.begin(), dependency.events.end()),
-        dependency.events.end());
 }
 
 // 多图求值（public）

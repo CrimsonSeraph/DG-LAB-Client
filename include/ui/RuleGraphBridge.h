@@ -214,25 +214,6 @@ public:
     /// @param offset_y 相对原位置的偏移 Y
     Q_INVOKABLE void pasteClipboard(double offset_x, double offset_y);
 
-signals:
-    /// @brief 当前图的节点、连线或规则文件变化
-    void graphChanged();
-    /// @brief 可选规则文件列表变化
-    void ruleFilesChanged();
-    /// @brief 可选模块数值列表变化
-    void moduleValuesChanged();
-    /// @brief 选中节点变化
-    void selectionChanged();
-    /// @brief 未保存改动的图集合变化
-    void dirtyChanged();
-    /// @brief 插件规则图列表变化
-    void pluginGraphsChanged();
-    /// @brief 通道节点目标设备选项变化
-    void channelDeviceOptionsChanged();
-    /// @brief 状态提示文案
-    /// @param message 提示内容
-    void statusMessage(const QString& message);
-
 private:
     /// @brief 重建模块数值列表并广播
     void rebuild_module_values();
@@ -292,4 +273,23 @@ private:
     int selected_node_id_ = 0;
     std::vector<GraphNode> clipboard_;
     int rule_node_counter_ = 1;
+
+signals:
+    /// @brief 当前图的节点、连线或规则文件变化
+    void graphChanged();
+    /// @brief 可选规则文件列表变化
+    void ruleFilesChanged();
+    /// @brief 可选模块数值列表变化
+    void moduleValuesChanged();
+    /// @brief 选中节点变化
+    void selectionChanged();
+    /// @brief 未保存改动的图集合变化
+    void dirtyChanged();
+    /// @brief 插件规则图列表变化
+    void pluginGraphsChanged();
+    /// @brief 通道节点目标设备选项变化
+    void channelDeviceOptionsChanged();
+    /// @brief 状态提示文案
+    /// @param message 提示内容
+    void statusMessage(const QString& message);
 };

@@ -229,6 +229,14 @@ QString UpdateManager::update_flag_path() {
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/update_ok.tmp";
 }
 
+bool UpdateManager::verify_sha256(const QString& file_path, const QString& expected_sha) {
+    QFile file(file_path);
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!hash.addData(&file)) return false;
+    return QString(hash.result().toHex()) == expected_sha.toLower();
+}
+
 void UpdateManager::on_manifest_reply(QNetworkReply* reply) {
     check_timeout_timer_.stop();
     reply->deleteLater();
@@ -426,14 +434,6 @@ bool UpdateManager::extract_platform_info(const QJsonObject& platforms_obj,
     out_sha = plat["sha256"].toString().toLower();
     if (out_sha.size() != 64) return false;
     return !out_file.isEmpty();
-}
-
-bool UpdateManager::verify_sha256(const QString& file_path, const QString& expected_sha) {
-    QFile file(file_path);
-    if (!file.open(QIODevice::ReadOnly)) return false;
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    if (!hash.addData(&file)) return false;
-    return QString(hash.result().toHex()) == expected_sha.toLower();
 }
 
 QString UpdateManager::generate_windows_script(const QString& installer_path) {

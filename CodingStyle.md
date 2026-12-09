@@ -107,7 +107,7 @@ import os
 类声明中各分区必须按以下顺序排列（若某分区为空，可省略）:
 
 ```
-public: → protected: → private: → signals: → private slots:
+public: → public slots: → protected: → private: → signals: → private slots:
 ```
 
 #### 5.1 各分区内部成员排列顺序
@@ -117,15 +117,19 @@ public: → protected: → private: → signals: → private slots:
     2. 公共接口（普通成员函数）
     3. 公共成员变量（极少使用）
 
+- **`public slots` 分区** Qt 公有槽函数声明
+
 - **`protected` 分区**
     1. 重写的虚函数（`override`）
     2. 其他受保护方法
     3. 受保护成员变量
 
 - **`private` 分区**
-    1. 常量（`static constexpr` / `const`）
-    2. 成员变量
-    3. 私有辅助函数
+    1. 静态成员变量
+    2. 常量（`static constexpr` / `const`）
+    3. 私有构造函数（单例等）
+    4. 私有辅助函数
+    5. 成员变量
 
 - **`signals` 分区** Qt 信号声明（无实现）
 
@@ -146,7 +150,7 @@ public: → protected: → private: → signals: → private slots:
 ### 6. 源文件组织规范
 
 - **声明与定义一一对应**：头文件中声明的每个成员函数，在 `类名_impl.h`（模板）或 `类名.cpp`（普通函数）中有且只有一个定义；源文件中不应出现头文件未声明的成员函数定义。
-- 函数定义的顺序**必须**与头文件中各分区的声明顺序严格一致，即先按 `public:` → `protected:` → `private:` → `signals:` → `private slots:` 的分区先后，再按分区内的声明先后。
+- 函数定义的顺序**必须**与头文件中各分区的声明顺序严格一致，即先按 `public:` → `public slots:` → `protected:` → `private:` → `signals:` → `private slots:` 的分区先后，再按分区内的声明先后。
 - 每个分区内，函数定义的顺序也必须与头文件中声明的顺序相同。
 - 在类体内直接给出实现的内联函数不占源文件位置，跳过即可；模板函数（定义在 `_impl.h`）同样遵循本节顺序要求。
 - 文件级 `static` 辅助函数与匿名命名空间不受本节顺序约束，但**必须定义在所有使用它的函数之前**。

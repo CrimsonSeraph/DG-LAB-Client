@@ -226,15 +226,6 @@ void DataListener::incomingConnection(qintptr socketDescriptor) {
     connect(socket, &QTcpSocket::disconnected, socket, &QTcpSocket::deleteLater);
 }
 
-void DataListener::on_udp_ready_read() {
-    // 逐包读取 UDP 数据报（每包一个 JSON 对象）
-    while (udp_socket_ && udp_socket_->hasPendingDatagrams()) {
-        QByteArray datagram;
-        datagram.resize(static_cast<int>(udp_socket_->pendingDatagramSize()));
-        udp_socket_->readDatagram(datagram.data(), datagram.size());
-        handle_raw_data(datagram);
-    }
-}
 
 void DataListener::handle_raw_data(const QByteArray& raw) {
     if (raw.isEmpty()) {
@@ -288,6 +279,16 @@ void DataListener::dispatch(const QString& source, const QString& type,
         return;
     }
     it->second(data);
+}
+
+void DataListener::on_udp_ready_read() {
+    // 逐包读取 UDP 数据报（每包一个 JSON 对象）
+    while (udp_socket_ && udp_socket_->hasPendingDatagrams()) {
+        QByteArray datagram;
+        datagram.resize(static_cast<int>(udp_socket_->pendingDatagramSize()));
+        udp_socket_->readDatagram(datagram.data(), datagram.size());
+        handle_raw_data(datagram);
+    }
 }
 
 // moc -i 的原始输出：元对象定义

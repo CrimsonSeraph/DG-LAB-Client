@@ -110,25 +110,10 @@ public:
     /// @param type 信息类型
     void unregister_handler(const QString& source, const QString& type);
 
-signals:
-    /// @brief 收到并解析出数据时发出（兼容原 GsiServer 信号）
-    /// @param data 解析后的完整数据
-    void data_received(const QJsonObject& data);
-
-    /// @brief 数据包来源识别完成时发出
-    /// @param source 来源标识（模块名）
-    /// @param type 信息类型
-    /// @param data 分发给处理器的数据对象
-    void packet_received(const QString& source, const QString& type, const QJsonObject& data);
-
 protected:
     /// @brief 重写新连接处理：读取请求体并交给解析器与分发逻辑
     /// @param socketDescriptor 新连接 socket 描述符
     void incomingConnection(qintptr socketDescriptor) override;
-
-private slots:
-    /// @brief UDP 数据报到达时解析并分发
-    void on_udp_ready_read();
 
 private:
     /// @brief 解析原始数据、识别来源并分发（HTTP 与 UDP 共用入口）
@@ -156,4 +141,19 @@ private:
     HttpJsonParser http_parser_;                                  ///< HTTP 解析器（HTTP 协议使用）
     JsonBodyParser json_parser_;                                  ///< 直接 JSON 解析器（UDP 协议使用）
     std::map<std::pair<QString, QString>, DataHandler> handlers_; ///< 来源+类型 -> 处理器
+
+signals:
+    /// @brief 收到并解析出数据时发出（兼容原 GsiServer 信号）
+    /// @param data 解析后的完整数据
+    void data_received(const QJsonObject& data);
+
+    /// @brief 数据包来源识别完成时发出
+    /// @param source 来源标识（模块名）
+    /// @param type 信息类型
+    /// @param data 分发给处理器的数据对象
+    void packet_received(const QString& source, const QString& type, const QJsonObject& data);
+
+private slots:
+    /// @brief UDP 数据报到达时解析并分发
+    void on_udp_ready_read();
 };

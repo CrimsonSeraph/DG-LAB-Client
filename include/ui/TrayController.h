@@ -40,28 +40,12 @@ public:
     /// @return 图标显示在通知区域返回 true，被系统收进隐藏区返回 false
     bool reachable() const;
 
-
     /// @brief 托盘菜单项文本（启动日志与自检用）
     /// @return 菜单项文本列表
     QStringList menu_texts() const;
 
     /// @brief 主窗口关闭请求：托盘图标在通知区域时隐藏主窗口，否则结束应用
     Q_INVOKABLE void handleMainWindowClose();
-
-signals:
-    /// @brief 托盘发起退出（发出时配置已保存）
-    void quitRequested();
-
-private slots:
-    /// @brief 托盘菜单「显示主窗口」：恢复并激活主窗口
-    void on_show_main_window();
-    /// @brief 托盘菜单「显示迷你窗」：恢复并激活迷你窗
-    void on_show_mini_window();
-    /// @brief 托盘菜单「退出」：配置保存后结束应用
-    void on_quit();
-    /// @brief 托盘图标被激活时恢复对应窗口
-    /// @param reason 激活方式
-    void on_tray_activated(QSystemTrayIcon::ActivationReason reason);
 
 private:
     /// @brief 恢复窗口：显示、抬升并请求激活
@@ -78,4 +62,19 @@ private:
     QPointer<QQuickWindow> main_window_;
     QPointer<QQuickWindow> mini_window_;
     bool available_ = false;
+
+signals:
+    /// @brief 托盘发起退出（发出时配置已保存）
+    void quitRequested();
+
+private slots:
+    /// @brief 托盘菜单「显示主窗口」：恢复并激活主窗口
+    void on_show_main_window();
+    /// @brief 托盘菜单「显示迷你窗」：恢复并激活迷你窗
+    void on_show_mini_window();
+    /// @brief 托盘菜单「退出」：配置保存后结束应用
+    void on_quit();
+    /// @brief 托盘图标被激活时恢复对应窗口
+    /// @param reason 激活方式
+    void on_tray_activated(QSystemTrayIcon::ActivationReason reason);
 };

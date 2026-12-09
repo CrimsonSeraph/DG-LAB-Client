@@ -64,6 +64,155 @@ protected:
     /// @return 拦截该事件返回 true
     bool eventFilter(QObject* watched, QEvent* event) override;
 
+private:
+    /// @brief 把根对象下指定控件的点击接到槽
+    /// @param root_object QML 根对象
+    /// @param object_name 控件 objectName
+    /// @param slot 槽名
+    void connect_clicked(QObject* root_object, const char* object_name, const char* slot);
+
+    /// @brief 打开对话框
+    /// @param object_name 对话框 objectName
+    void open_dialog(const char* object_name);
+
+    /// @brief 关闭对话框
+    /// @param object_name 对话框 objectName
+    void close_dialog(const char* object_name);
+
+    /// @param object_name 控件 objectName
+    /// @return 可见返回 true
+    /// @brief 对话框是否处于可见状态（键位过滤器只在可见时生效）
+    bool dialog_visible(const char* object_name) const;
+
+    /// @param root_object QML 根对象
+    /// @param owner_name 列表控件 objectName
+    /// @param item_name 热区 objectName
+    /// @param slot 槽名
+    /// @brief 监听列表 contentItem 或布局项，并连接其中名为 item_name 的热区
+    void watch_items(QObject* root_object, const char* owner_name, const QString& item_name, const char* slot);
+
+    /// @brief 扫描父项下的子项并连接其中名为 item_name 的热区
+    /// @param parent 父项
+    /// @param item_name 热区 objectName
+    /// @param slot 槽名
+    void scan_dynamic_items(QQuickItem* parent, const QString& item_name, const char* slot);
+
+    /// @brief 按 objectName 在根对象下查找控件
+    /// @param object_name 控件 objectName
+    /// @return 控件指针，未找到返回空
+    QObject* find(const char* object_name) const;
+
+    /// @brief 取根对象所在 QML 上下文里的上下文属性对象（如注入的 eventBridge）
+    /// @param name 上下文属性名
+    /// @return 对象指针，取不到时返回空
+    QObject* context_object(const char* name) const;
+
+    /// @brief 把选中地址写入地址栏并走既有地址更新路径（二维码载荷随之刷新）
+    /// @param ip 选中的地址
+    void apply_selected_ip(const QString& ip);
+
+    /// @brief 按关键词输入框的内容增删名单（空关键词给出提示）
+    /// @param field_name 关键词输入框 objectName
+    /// @param whitelist 为 true 时操作白名单，否则操作黑名单
+    void add_keyword_from_field(const char* field_name, bool whitelist);
+
+    /// @brief 定位迷你窗并恢复上次保存的位置（越界时夹回可见区域）
+    /// @param root_object QML 根对象
+    void setup_mini_window(QObject* root_object);
+
+    /// @brief 把迷你窗当前位置、尺寸、透明度与大小档位写回配置
+    void save_mini_window_state();
+
+    /// @brief 把滚动波形游标处的最近若干帧推给 HomeBridge
+    void apply_mini_window_wave();
+
+    /// @brief 按当前选中的设备回填四条上下限（无在线设备时回填通道回退值并标注「默认」）
+    void refresh_device_limits_fields();
+
+    /// @brief 刷新插件卡「创建规则 / 编辑规则」状态：把已有规则图文件的插件标识推给插件中心页
+    /// @note 触发点：加载插件列表、启用 / 停用插件（ModuleBridge::dataChanged）、保存规则（RuleGraphBridge::pluginGraphsChanged）
+    void refresh_plugin_rule_entries();
+
+    /// @brief 上下限编辑目标列表：在线输出设备 + 已记忆设备（app.devices 里出现过、且不是纯输入设备的 MAC）
+    /// @return 列表项含 address / name / label / online，离线项名称带「离线」
+    QVariantList limit_targets() const;
+
+    /// @brief 打开系统文件对话框（保存对话框先写入建议文件名）
+    /// @param object_name 文件对话框 objectName
+    /// @param suggested_path 建议文件路径（为空时不写入）
+    void open_file_dialog(const char* object_name, const QString& suggested_path);
+
+    /// @brief 翻转波形设置页上的展开集合（纯视图状态：集合声明在 QML 页面上，C++ 只调页面函数翻转一项）
+    /// @param property_name 页面上的集合名（expandedCategories / expandedWaves）
+    /// @param name_property 点击项上携带名称的属性名（categoryName / waveName）
+    void toggle_view_expansion(const char* property_name, const char* name_property);
+
+    /// @brief 绑定自绘取色对话框：三条滑杆、HEX 输入与确定 / 取消的交互都在这里连接
+    /// @param dialog 取色对话框
+    void bind_color_dialog(QObject* dialog);
+
+    /// @brief 取回控件所属的取色对话框（绑定控件时记在 colorDialogOwner 上）
+    /// @param control 绑定在对话框内的控件
+    /// @return 所属对话框，未绑定返回空
+    QObject* color_dialog_of(QObject* control) const;
+
+    /// @brief 打开自绘取色对话框，初始值取目标属性上的当前颜色
+    /// @param dialog_object_name 取色对话框 objectName
+    /// @param target_property 自定义主题对话框上的颜色属性（customPrimary / customSecondary）
+    void open_color_dialog(const char* dialog_object_name, const char* target_property);
+
+    /// @brief 把颜色写入取色对话框：预览、HEX 回显与三条滑杆同步
+    /// @param dialog 取色对话框
+    /// @param color 要显示的颜色
+    /// @param update_hex_field 为 false 时保留输入框文本（用户正在输入 HEX）
+    void set_color_dialog_color(QObject* dialog, const QColor& color, bool update_hex_field);
+
+    /// @brief 由三条滑杆的当前值重算颜色并刷新预览与 HEX 回显
+    /// @param dialog 取色对话框
+    void sync_color_dialog_from_hsv(QObject* dialog);
+
+    /// @brief 由 HEX 文本更新颜色，格式非法时只写错误提示
+    /// @param dialog 取色对话框
+    /// @param text HEX 文本
+    void sync_color_dialog_from_hex(QObject* dialog, const QString& text);
+
+    /// @brief 编辑结束把合法的 HEX 文本规范化成 #RRGGBB
+    /// @param dialog 取色对话框
+    void normalize_color_dialog_hex(QObject* dialog);
+
+    struct ItemWatch {
+        QQuickItem* owner = nullptr;
+        QString item_name;
+        const char* slot = nullptr;
+    };
+
+    AppBridge* app_ = nullptr;
+    HomeBridge* home_ = nullptr;
+    ThemeManager* theme_ = nullptr;
+    DeviceController* device_ = nullptr;
+    ModuleBridge* module_ = nullptr;
+    WaveBridge* wave_ = nullptr;
+    CoyoteBleController* ble_ = nullptr;
+    IpSelector* ip_selector_ = nullptr; ///< 局域网地址选择器（device.ipSelector）
+    RuleGraphBridge* rule_graph_ = nullptr;
+    LogBridge* log_ = nullptr;
+    QPointer<QObject> root_;
+    QPointer<QObject> confirm_dialog_;       ///< 通用确认弹层
+    std::function<void()> confirm_callback_; ///< 确认后要执行的动作（取消即丢弃）
+    QPointer<QObject> log_list_;             ///< 日志列表（贴底跟随在此维护）
+    qreal log_scroll_y_ = 0.0;               ///< 用户滚动停留时的 contentY
+    QString wave_last_error_;                ///< 上一次已反馈过的波形错误（避免重复 Toast）
+    QPointer<QQuickWindow> mini_window_;     ///< 迷你窗（QML 侧 MiniWindow.qml）
+    QTimer mini_window_save_timer_;          ///< 迷你窗状态保存的延迟合并计时器
+    QTimer mini_window_wave_timer_;          ///< 迷你窗波形滚动计时器（100 ms，与波形帧同拍）
+    qint64 mini_window_wave_cursor_ = 0;     ///< 波形滚动游标（帧序号，循环播放）
+    QString limits_device_;                  ///< 设备管理页正在编辑上下限的设备 MAC（空串表示通道回退值）
+    QList<ItemWatch> watches_;
+    QSet<QObject*> connected_items_;
+    UpdateBridge* update_ = nullptr;
+    NoticeBridge* notice_ = nullptr;
+    MarketBridge* market_ = nullptr;
+
 private slots:
     // 导航
     /// @brief 导航项点击：切到该项对应的页面
@@ -448,154 +597,4 @@ private slots:
 
     /// @brief 市场卡片动作按钮：按插件标识安装或更新
     void on_market_action_clicked();
-
-private:
-    /// @brief 把根对象下指定控件的点击接到槽
-    /// @param root_object QML 根对象
-    /// @param object_name 控件 objectName
-    /// @param slot 槽名
-    void connect_clicked(QObject* root_object, const char* object_name, const char* slot);
-
-    /// @brief 打开对话框
-    /// @param object_name 对话框 objectName
-    void open_dialog(const char* object_name);
-
-    /// @brief 关闭对话框
-    /// @param object_name 对话框 objectName
-    void close_dialog(const char* object_name);
-
-    /// @param object_name 控件 objectName
-    /// @return 可见返回 true
-    /// @brief 对话框是否处于可见状态（键位过滤器只在可见时生效）
-    bool dialog_visible(const char* object_name) const;
-
-    /// @param root_object QML 根对象
-    /// @param owner_name 列表控件 objectName
-    /// @param item_name 热区 objectName
-    /// @param slot 槽名
-    /// @brief 监听列表 contentItem 或布局项，并连接其中名为 item_name 的热区
-    void watch_items(QObject* root_object, const char* owner_name, const QString& item_name, const char* slot);
-
-    /// @brief 扫描父项下的子项并连接其中名为 item_name 的热区
-    /// @param parent 父项
-    /// @param item_name 热区 objectName
-    /// @param slot 槽名
-    void scan_dynamic_items(QQuickItem* parent, const QString& item_name, const char* slot);
-
-    /// @brief 按 objectName 在根对象下查找控件
-    /// @param object_name 控件 objectName
-    /// @return 控件指针，未找到返回空
-    QObject* find(const char* object_name) const;
-
-    /// @brief 取根对象所在 QML 上下文里的上下文属性对象（如注入的 eventBridge）
-    /// @param name 上下文属性名
-    /// @return 对象指针，取不到时返回空
-    QObject* context_object(const char* name) const;
-
-    /// @brief 把选中地址写入地址栏并走既有地址更新路径（二维码载荷随之刷新）
-    /// @param ip 选中的地址
-    void apply_selected_ip(const QString& ip);
-
-    /// @brief 按关键词输入框的内容增删名单（空关键词给出提示）
-    /// @param field_name 关键词输入框 objectName
-    /// @param whitelist 为 true 时操作白名单，否则操作黑名单
-    void add_keyword_from_field(const char* field_name, bool whitelist);
-
-    /// @brief 定位迷你窗并恢复上次保存的位置（越界时夹回可见区域）
-    /// @param root_object QML 根对象
-    void setup_mini_window(QObject* root_object);
-
-    /// @brief 把迷你窗当前位置、尺寸、透明度与大小档位写回配置
-    void save_mini_window_state();
-
-    /// @brief 把滚动波形游标处的最近若干帧推给 HomeBridge
-    void apply_mini_window_wave();
-
-    /// @brief 按当前选中的设备回填四条上下限（无在线设备时回填通道回退值并标注「默认」）
-    void refresh_device_limits_fields();
-
-    /// @brief 刷新插件卡「创建规则 / 编辑规则」状态：把已有规则图文件的插件标识推给插件中心页
-    /// @note 触发点：加载插件列表、启用 / 停用插件（ModuleBridge::dataChanged）、保存规则（RuleGraphBridge::pluginGraphsChanged）
-    void refresh_plugin_rule_entries();
-
-    /// @brief 上下限编辑目标列表：在线输出设备 + 已记忆设备（app.devices 里出现过、且不是纯输入设备的 MAC）
-    /// @return 列表项含 address / name / label / online，离线项名称带「离线」
-    QVariantList limit_targets() const;
-
-    /// @brief 打开系统文件对话框（保存对话框先写入建议文件名）
-    /// @param object_name 文件对话框 objectName
-    /// @param suggested_path 建议文件路径（为空时不写入）
-    void open_file_dialog(const char* object_name, const QString& suggested_path);
-
-    /// @brief 翻转波形设置页上的展开集合（纯视图状态：集合声明在 QML 页面上，C++ 只调页面函数翻转一项）
-    /// @param property_name 页面上的集合名（expandedCategories / expandedWaves）
-    /// @param name_property 点击项上携带名称的属性名（categoryName / waveName）
-    void toggle_view_expansion(const char* property_name, const char* name_property);
-
-
-    /// @brief 绑定自绘取色对话框：三条滑杆、HEX 输入与确定 / 取消的交互都在这里连接
-    /// @param dialog 取色对话框
-    void bind_color_dialog(QObject* dialog);
-
-    /// @brief 取回控件所属的取色对话框（绑定控件时记在 colorDialogOwner 上）
-    /// @param control 绑定在对话框内的控件
-    /// @return 所属对话框，未绑定返回空
-    QObject* color_dialog_of(QObject* control) const;
-
-    /// @brief 打开自绘取色对话框，初始值取目标属性上的当前颜色
-    /// @param dialog_object_name 取色对话框 objectName
-    /// @param target_property 自定义主题对话框上的颜色属性（customPrimary / customSecondary）
-    void open_color_dialog(const char* dialog_object_name, const char* target_property);
-
-    /// @brief 把颜色写入取色对话框：预览、HEX 回显与三条滑杆同步
-    /// @param dialog 取色对话框
-    /// @param color 要显示的颜色
-    /// @param update_hex_field 为 false 时保留输入框文本（用户正在输入 HEX）
-    void set_color_dialog_color(QObject* dialog, const QColor& color, bool update_hex_field);
-
-    /// @brief 由三条滑杆的当前值重算颜色并刷新预览与 HEX 回显
-    /// @param dialog 取色对话框
-    void sync_color_dialog_from_hsv(QObject* dialog);
-
-    /// @brief 由 HEX 文本更新颜色，格式非法时只写错误提示
-    /// @param dialog 取色对话框
-    /// @param text HEX 文本
-    void sync_color_dialog_from_hex(QObject* dialog, const QString& text);
-
-    /// @brief 编辑结束把合法的 HEX 文本规范化成 #RRGGBB
-    /// @param dialog 取色对话框
-    void normalize_color_dialog_hex(QObject* dialog);
-
-    struct ItemWatch {
-        QQuickItem* owner = nullptr;
-        QString item_name;
-        const char* slot = nullptr;
-    };
-
-    AppBridge* app_ = nullptr;
-    HomeBridge* home_ = nullptr;
-    ThemeManager* theme_ = nullptr;
-    DeviceController* device_ = nullptr;
-    ModuleBridge* module_ = nullptr;
-    WaveBridge* wave_ = nullptr;
-    CoyoteBleController* ble_ = nullptr;
-    IpSelector* ip_selector_ = nullptr; ///< 局域网地址选择器（device.ipSelector）
-    RuleGraphBridge* rule_graph_ = nullptr;
-    LogBridge* log_ = nullptr;
-    QPointer<QObject> root_;
-    QPointer<QObject> confirm_dialog_;       ///< 通用确认弹层
-    std::function<void()> confirm_callback_; ///< 确认后要执行的动作（取消即丢弃）
-    QPointer<QObject> log_list_;             ///< 日志列表（贴底跟随在此维护）
-    qreal log_scroll_y_ = 0.0;               ///< 用户滚动停留时的 contentY
-    QString wave_last_error_;                ///< 上一次已反馈过的波形错误（避免重复 Toast）
-    QPointer<QQuickWindow> mini_window_;     ///< 迷你窗（QML 侧 MiniWindow.qml）
-    QTimer mini_window_save_timer_;          ///< 迷你窗状态保存的延迟合并计时器
-    QTimer mini_window_wave_timer_;          ///< 迷你窗波形滚动计时器（100 ms，与波形帧同拍）
-    qint64 mini_window_wave_cursor_ = 0;     ///< 波形滚动游标（帧序号，循环播放）
-    QString limits_device_;                  ///< 设备管理页正在编辑上下限的设备 MAC（空串表示通道回退值）
-    QList<ItemWatch> watches_;
-    QSet<QObject*> connected_items_;
-    UpdateBridge* update_ = nullptr;
-    NoticeBridge* notice_ = nullptr;
-    MarketBridge* market_ = nullptr;
 };

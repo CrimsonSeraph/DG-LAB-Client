@@ -10,9 +10,9 @@ module;
 export module Dglab.Event:EventEngine;
 
 // 分区单元对接口分区没有隐式可见性，用到的兄弟分区要显式 import
+import Dglab.EventModel;
 import :EventMapping;
 import :EventMath;
-import Dglab.EventModel;
 
 export {
     // 事件引擎：触发判定、每帧强度合成与触发流水
@@ -149,16 +149,6 @@ export {
 
         static constexpr int TRIGGER_CAPACITY = 200; ///< 触发流水容量
         static constexpr int RAMP_MAX_FRAMES = 100;  ///< 单个 ramp 的帧数保护上限
-
-        std::map<std::string, ModuleState> modules_;                           ///< 模块运行期状态（键为模块名）
-        std::map<std::pair<std::string, std::string>, LastValue> last_values_; ///< 上一次数值（键为模块 + 数值）
-        std::deque<TriggerRecord> triggers_;                                   ///< 触发流水（最新在后）
-        std::map<std::string, int> channel_outputs_;                           ///< 最近一帧的通道强度
-        QString pending_waves_[2];                                             ///< 待播事件波形（0=A，1=B）
-        QString frame_waves_[2];                                               ///< 最近一帧要播的事件波形（0=A，1=B）
-        std::int64_t last_time_ms_ = 0;                                        ///< 最近一次帧时间
-        std::int64_t frame_index_ = 0;                                         ///< 帧计数（波形帧推进）
-
         /// @brief 解析子选项实际生效的通道
         /// @param option 子选项（channel 为空串时跟随模块默认通道）
         /// @param module 模块运行期状态
@@ -198,5 +188,13 @@ export {
         /// @brief 追加流水（超出容量丢弃最旧）
         /// @param record 流水条目
         void push_trigger(const TriggerRecord& record);
+        std::map<std::string, ModuleState> modules_;                           ///< 模块运行期状态（键为模块名）
+        std::map<std::pair<std::string, std::string>, LastValue> last_values_; ///< 上一次数值（键为模块 + 数值）
+        std::deque<TriggerRecord> triggers_;                                   ///< 触发流水（最新在后）
+        std::map<std::string, int> channel_outputs_;                           ///< 最近一帧的通道强度
+        QString pending_waves_[2];                                             ///< 待播事件波形（0=A，1=B）
+        QString frame_waves_[2];                                               ///< 最近一帧要播的事件波形（0=A，1=B）
+        std::int64_t last_time_ms_ = 0;                                        ///< 最近一次帧时间
+        std::int64_t frame_index_ = 0;                                         ///< 帧计数（波形帧推进）
     };
 }

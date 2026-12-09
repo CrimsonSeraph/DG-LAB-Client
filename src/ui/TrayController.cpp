@@ -75,6 +75,17 @@ void TrayController::initialize() {
     }
 }
 
+void TrayController::attach(QQuickWindow* main_window, QQuickWindow* mini_window) {
+    main_window_ = main_window;
+    mini_window_ = mini_window;
+    if (main_window_.isNull()) {
+        LOG_MODULE("TrayController", "attach", LOG_WARN, "主窗口为空，托盘菜单无法恢复主窗口");
+    }
+    if (mini_window_.isNull()) {
+        LOG_MODULE("TrayController", "attach", LOG_WARN, "迷你窗为空，托盘菜单无法显示迷你窗");
+    }
+}
+
 bool TrayController::reachable() const {
     if (tray_ == nullptr || !tray_->isVisible()) {
         return false;
@@ -85,18 +96,6 @@ bool TrayController::reachable() const {
 #else
     return true;
 #endif
-}
-
-
-void TrayController::attach(QQuickWindow* main_window, QQuickWindow* mini_window) {
-    main_window_ = main_window;
-    mini_window_ = mini_window;
-    if (main_window_.isNull()) {
-        LOG_MODULE("TrayController", "attach", LOG_WARN, "主窗口为空，托盘菜单无法恢复主窗口");
-    }
-    if (mini_window_.isNull()) {
-        LOG_MODULE("TrayController", "attach", LOG_WARN, "迷你窗为空，托盘菜单无法显示迷你窗");
-    }
 }
 
 QStringList TrayController::menu_texts() const {
@@ -129,26 +128,6 @@ void TrayController::handleMainWindowClose() {
     quit_application();
 }
 
-void TrayController::on_show_main_window() {
-    show_window(main_window_);
-}
-
-void TrayController::on_show_mini_window() {
-    show_window(mini_window_);
-}
-
-void TrayController::on_quit() {
-    emit quitRequested();
-    quit_application();
-}
-
-// 双击图标恢复主窗口；右键菜单由 setContextMenu 自行弹出
-void TrayController::on_tray_activated(QSystemTrayIcon::ActivationReason reason) {
-    if (reason == QSystemTrayIcon::DoubleClick) {
-        show_window(main_window_);
-    }
-}
-
 void TrayController::show_window(QQuickWindow* window) {
     if (window == nullptr) {
         LOG_MODULE("TrayController", "show_window", LOG_WARN, "目标窗口为空，无法显示");
@@ -171,6 +150,26 @@ void TrayController::quit_application() {
         tray_->hide();
     }
     QCoreApplication::quit();
+}
+
+void TrayController::on_show_main_window() {
+    show_window(main_window_);
+}
+
+void TrayController::on_show_mini_window() {
+    show_window(mini_window_);
+}
+
+void TrayController::on_quit() {
+    emit quitRequested();
+    quit_application();
+}
+
+// 双击图标恢复主窗口；右键菜单由 setContextMenu 自行弹出
+void TrayController::on_tray_activated(QSystemTrayIcon::ActivationReason reason) {
+    if (reason == QSystemTrayIcon::DoubleClick) {
+        show_window(main_window_);
+    }
 }
 
 // moc -i 的原始输出：元对象定义

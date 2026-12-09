@@ -180,10 +180,6 @@ public:
     /// @param secondary 副色
     Q_INVOKABLE void applyCustom(const QColor& primary, const QColor& secondary);
 
-signals:
-    /// @brief 主题标识或任一颜色令牌变化
-    void themeChanged();
-
 private:
     struct Preset {
         QString mode;
@@ -244,4 +240,8 @@ private:
     QColor danger_on_alt_;
     QColor warning_on_alt_;
     QColor success_on_alt_;
+
+signals:
+    /// @brief 主题标识或任一颜色令牌变化
+    void themeChanged();
 };

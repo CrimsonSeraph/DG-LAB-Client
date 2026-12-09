@@ -321,16 +321,6 @@ public:
     bool export_zip(const QString& path, const std::vector<std::string>& names, QString& error,
         QStringList& notes) const;
 
-signals:
-    /// @brief 波形库变化时发出
-    void library_changed();
-
-    /// @brief 通道当前波形变化时发出
-    void current_changed();
-
-    /// @brief 标签库变化时发出
-    void tags_changed();
-
 private:
     WaveLibrary() = default;
 
@@ -397,4 +387,14 @@ private:
     std::string current_a_;
     std::string current_b_;
     bool initialized_ = false;
+
+signals:
+    /// @brief 波形库变化时发出
+    void library_changed();
+
+    /// @brief 通道当前波形变化时发出
+    void current_changed();
+
+    /// @brief 标签库变化时发出
+    void tags_changed();
 };

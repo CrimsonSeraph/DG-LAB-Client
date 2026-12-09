@@ -392,6 +392,80 @@ public:
     /// @brief 清空全部筛选标签
     Q_INVOKABLE void clear_filter_tags();
 
+private:
+    /// @brief 导出默认目录（文档目录，缺失时回退到用户主目录）
+    /// @return 目录绝对路径
+    static QString export_directory();
+    /// @brief 构造单个波形在 QML 条目里的 QVariantMap（与 waves() 完全一致）
+    /// @param name 波形名（来自 WaveLibrary::names()）
+    /// @param wave 波形
+    /// @param active_protocol 当前协议，用于判断 sendable
+    /// @return 条目变体
+    static QVariantMap wave_entry(const QString& name,
+        const Wave& wave,
+        const QString& active_protocol);
+    /// @brief 由 V3 帧生成预览点集
+    /// @param frames V3 帧列表
+    /// @return 点集（t / freq / strength）
+    QVariantList points_from_frames(const QStringList& frames) const;
+    /// @brief 由 V3 帧生成逐帧强度均值
+    /// @param frames V3 帧列表
+    /// @return 逐帧均值列表（0~100）
+    QVariantList amplitudes_from_frames(const QStringList& frames) const;
+    /// @brief 按当前协议取库中波形的待发送帧；缺帧时写入错误原因并返回空
+    /// @param wave 库中波形
+    /// @param error 缺帧时写入的错误原因
+    /// @return 待发送帧列表，缺帧时为空
+    QStringList library_frames_for_send(const Wave& wave, QString& error) const;
+    /// @brief 按当前协议取草稿的待发送帧；缺帧时写入错误原因并返回空
+    /// @param error 缺帧时写入的错误原因
+    /// @return 待发送帧列表，缺帧时为空
+    QStringList draft_frames_for_send(QString& error) const;
+    /// @brief 由段落重新生成草稿 V3 帧
+    void regenerate_frames();
+    /// @brief 目标通道当前绑定的波形名（导出「当前波形」用）
+    /// @return 波形名，未绑定为空串
+    QString target_wave_name() const;
+    /// @brief 当前导出格式对应的文件后缀（json / pulse / zip）
+    /// @return 文件后缀（json / pulse / zip）
+    QString export_suffix() const;
+    /// @brief 写入待导入计划并汇总结果（无冲突与冲突解决后共用）
+    /// @param action 冲突策略（overwrite / rename / skip）
+    /// @param rename_to 重命名策略下的指定名称（空串按序号自动生成）
+    void apply_pending_import(const QString& action, const QString& rename_to);
+    /// @brief 草稿内容指纹：用于比较草稿是否偏离已保存内容
+    /// @return 指纹串
+    QString draft_fingerprint() const;
+    /// @brief 段落摘要（时长、频率与强度起止）
+    /// @param section 段落
+    /// @return 摘要文本
+    QString section_summary(const WaveSection& section) const;
+    /// @brief 当前选中段落
+    /// @return 段落指针，未选中或下标越界返回空
+    WaveSection* selected_section();
+    /// @brief 重建筛选
+    void rebuild_filter();
+    DeviceController* device_ = nullptr;
+    QString target_channel_ = QStringLiteral("A");
+    std::vector<WaveSection> draft_sections_;
+    QStringList draft_frames_v2_; ///< 草稿 V2 帧（来自库中波形，段落生成不产出）
+    QStringList draft_frames_v3_; ///< 草稿 V3 帧
+    int selected_section_ = -1;
+    QString draft_name_ = QStringLiteral("新波形");
+    QString last_error_;
+    QString saved_fingerprint_;                        ///< 上次保存（或载入）时的草稿指纹
+    bool has_saved_ = false;                           ///< 草稿是否对应过库中内容
+    QString export_format_ = QStringLiteral("json");   ///< 导出格式：json / pulse / zip
+    QString export_scope_ = QStringLiteral("current"); ///< 导出范围：current / all
+    WaveImportPlan pending_import_;                    ///< 待写入波形库的导入计划
+    bool has_pending_import_ = false;                  ///< 是否存在待处理的导入
+    QStringList conflict_names_;                       ///< 待导入条目里与库重名的名称
+    QString pending_rename_;                           ///< 重命名冲突时的建议名称
+    QString tag_target_name_;                          ///< 当前离线标签选择器对应的波形名
+    QStringList filter_tags_;                          ///< 当前选中的筛选标签（已规范化）
+    QString filter_mode_ = QStringLiteral("or");       ///< 筛选模式：or / and（持久化到 app.wave.tagFilterMode）
+    QVariantList filtered_cache_;                      ///< 筛选结果缓存
+
 signals:
     /// @brief 波形库、通道指派或发送协议变化
     void dataChanged();
@@ -432,92 +506,4 @@ signals:
 
     /// @brief 筛选标签、模式、波形变化时
     void filterChanged();
-
-private:
-    /// @brief 由 V3 帧生成预览点集
-    /// @param frames V3 帧列表
-    /// @return 点集（t / freq / strength）
-    QVariantList points_from_frames(const QStringList& frames) const;
-
-    /// @brief 由 V3 帧生成逐帧强度均值
-    /// @param frames V3 帧列表
-    /// @return 逐帧均值列表（0~100）
-    QVariantList amplitudes_from_frames(const QStringList& frames) const;
-
-    /// @brief 按当前协议取库中波形的待发送帧；缺帧时写入错误原因并返回空
-    /// @param wave 库中波形
-    /// @param error 缺帧时写入的错误原因
-    /// @return 待发送帧列表，缺帧时为空
-    QStringList library_frames_for_send(const Wave& wave, QString& error) const;
-
-    /// @brief 按当前协议取草稿的待发送帧；缺帧时写入错误原因并返回空
-    /// @param error 缺帧时写入的错误原因
-    /// @return 待发送帧列表，缺帧时为空
-    QStringList draft_frames_for_send(QString& error) const;
-
-    /// @brief 由段落重新生成草稿 V3 帧
-    void regenerate_frames();
-
-    /// @brief 目标通道当前绑定的波形名（导出「当前波形」用）
-    /// @return 波形名，未绑定为空串
-    QString target_wave_name() const;
-
-    /// @brief 当前导出格式对应的文件后缀（json / pulse / zip）
-    /// @return 文件后缀（json / pulse / zip）
-    QString export_suffix() const;
-
-    /// @brief 导出默认目录（文档目录，缺失时回退到用户主目录）
-    /// @return 目录绝对路径
-    static QString export_directory();
-
-    /// @brief 写入待导入计划并汇总结果（无冲突与冲突解决后共用）
-    /// @param action 冲突策略（overwrite / rename / skip）
-    /// @param rename_to 重命名策略下的指定名称（空串按序号自动生成）
-    void apply_pending_import(const QString& action, const QString& rename_to);
-
-    /// @brief 草稿内容指纹：用于比较草稿是否偏离已保存内容
-    /// @return 指纹串
-    QString draft_fingerprint() const;
-
-    /// @brief 段落摘要（时长、频率与强度起止）
-    /// @param section 段落
-    /// @return 摘要文本
-    QString section_summary(const WaveSection& section) const;
-
-    /// @brief 当前选中段落
-    /// @return 段落指针，未选中或下标越界返回空
-    WaveSection* selected_section();
-
-    /// @brief 构造单个波形在 QML 条目里的 QVariantMap（与 waves() 完全一致）
-    /// @param name 波形名（来自 WaveLibrary::names()）
-    /// @param wave 波形
-    /// @param active_protocol 当前协议，用于判断 sendable
-    /// @return 条目变体
-    static QVariantMap wave_entry(const QString& name,
-        const Wave& wave,
-        const QString& active_protocol);
-
-    /// @brief 重建筛选
-    void rebuild_filter();
-
-    DeviceController* device_ = nullptr;
-    QString target_channel_ = QStringLiteral("A");
-    std::vector<WaveSection> draft_sections_;
-    QStringList draft_frames_v2_; ///< 草稿 V2 帧（来自库中波形，段落生成不产出）
-    QStringList draft_frames_v3_; ///< 草稿 V3 帧
-    int selected_section_ = -1;
-    QString draft_name_ = QStringLiteral("新波形");
-    QString last_error_;
-    QString saved_fingerprint_;                        ///< 上次保存（或载入）时的草稿指纹
-    bool has_saved_ = false;                           ///< 草稿是否对应过库中内容
-    QString export_format_ = QStringLiteral("json");   ///< 导出格式：json / pulse / zip
-    QString export_scope_ = QStringLiteral("current"); ///< 导出范围：current / all
-    WaveImportPlan pending_import_;                    ///< 待写入波形库的导入计划
-    bool has_pending_import_ = false;                  ///< 是否存在待处理的导入
-    QStringList conflict_names_;                       ///< 待导入条目里与库重名的名称
-    QString pending_rename_;                           ///< 重命名冲突时的建议名称
-    QString tag_target_name_;                          ///< 当前离线标签选择器对应的波形名
-    QStringList filter_tags_;                          ///< 当前选中的筛选标签（已规范化）
-    QString filter_mode_ = QStringLiteral("or");       ///< 筛选模式：or / and（持久化到 app.wave.tagFilterMode）
-    QVariantList filtered_cache_;                      ///< 筛选结果缓存
 };

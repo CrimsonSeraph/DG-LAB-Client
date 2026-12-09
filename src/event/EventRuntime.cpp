@@ -31,12 +31,12 @@ module Dglab.Event;
 
 // 主模块实现单元对分区没有隐式可见性：自己的分区与用到的兄弟分区都要显式 import
 import Dglab.Core;
-import :EventRuntime;
-import :EventEngine;
-import :EventMapping;
+import Dglab.EventModel;
 import Dglab.Module;
 import Dglab.Rule;
-import Dglab.EventModel;
+import :EventEngine;
+import :EventMapping;
+import :EventRuntime;
 
 namespace {
 

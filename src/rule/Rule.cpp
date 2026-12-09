@@ -50,6 +50,22 @@ Rule::Rule(const std::string& name, const std::string& channel, int mode,
 
 // 公共接口实现（public）
 
+std::string Rule::normalize_channel(const std::string& channel) {
+    std::string result = channel;
+    // 去除首尾空格
+    size_t start = result.find_first_not_of(" 	");
+    if (start == std::string::npos) return "";
+    size_t end = result.find_last_not_of(" 	");
+    result = result.substr(start, end - start + 1);
+    // 转为大写
+    std::transform(result.begin(), result.end(), result.begin(),
+        [](unsigned char c) { return std::toupper(c); });
+    if (result == "A" || result == "B") {
+        return result;
+    }
+    return "";
+}
+
 bool Rule::has_parent_channel(const std::string& channel) const {
     std::string norm = normalize_channel(channel);
     for (const auto& parent : parents_) {
@@ -93,22 +109,6 @@ bool Rule::is_parents_partial_channel() const {
         }
     }
     return has_channel && has_rule;
-}
-
-std::string Rule::normalize_channel(const std::string& channel) {
-    std::string result = channel;
-    // 去除首尾空格
-    size_t start = result.find_first_not_of(" 	");
-    if (start == std::string::npos) return "";
-    size_t end = result.find_last_not_of(" 	");
-    result = result.substr(start, end - start + 1);
-    // 转为大写
-    std::transform(result.begin(), result.end(), result.begin(),
-        [](unsigned char c) { return std::toupper(c); });
-    if (result == "A" || result == "B") {
-        return result;
-    }
-    return "";
 }
 
 bool Rule::is_value_pattern_empty() const {

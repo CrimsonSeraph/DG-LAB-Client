@@ -10,10 +10,10 @@ module;
 export module Dglab.Module:ModuleManager;
 
 // 分区单元对其它分区/模块没有隐式可见性，用到的要显式 import
+import Dglab.EventModel;
+import :DataListener;
 import :Module;
 import :PluginMeta;
-import :DataListener;
-import Dglab.EventModel;
 
 // 插件元数据头归 plugin/，这里写成路径限定形式
 
@@ -45,46 +45,40 @@ public:
         std::string module_name;                            ///< 模块标识（= 已加载插件的 IPlugin::name()，规则引用与模块查询使用；未加载时为空）
         std::vector<EventDefinition> events;                ///< 事件声明列表（侧车，缺失为空）
     };
-
+    // 数据源
+    /// @brief 数据源回调类型（通过数值 ID 获取最新值）
+    using DataSource = std::function<int(const std::string& value_id)>;
     // 单例
     /// @brief 获取单例实例
     /// @return 单例引用
     static ModuleManager& instance();
-
     /// @brief 初始化：注册默认模块、扫描插件目录（可选扫描即加载）并启动周期调度器
     void init();
-
     // 模块查询
     /// @brief 获取所有模块名称
     /// @return 模块名称列表
     std::vector<std::string> get_module_names() const;
-
     /// @brief 按名称获取模块（只读；插件加载/卸载后指针可能失效，勿长期持有）
     /// @param module_name 模块名称
     /// @return 模块指针，不存在返回 nullptr
     const Module* get_module(const std::string& module_name) const;
-
     /// @brief 按模块名与数值 ID 获取数值（只读）
     /// @param module_name 模块名称
     /// @param value_id 数值 ID
     /// @return 数值指针，不存在返回 nullptr
     const ModuleValue* get_value(const std::string& module_name, const std::string& value_id) const;
-
     /// @brief 获取模块内所有数值中最小的查询周期（毫秒）
     /// @param module_name 模块名称
     /// @return 最小周期毫秒数，模块不存在返回 1000
     int get_module_min_period_ms(const std::string& module_name) const;
-
     /// @brief 按数值 ID 全局查找所在模块（跨模块遍历）
     /// @param value_id 数值 ID
     /// @return 模块名称，未找到返回空字符串
     std::string find_module_by_value_id(const std::string& value_id) const;
-
     /// @brief 获取挂载到指定通道的模块名称列表
     /// @param channel 通道（"A"/"B"）
     /// @return 模块名称列表
     std::vector<std::string> get_modules_for_channel(const std::string& channel) const;
-
     // 周期设置
     /// @brief 设置单个数值的查询周期（设置后自动重建调度器）
     /// @param module_name 模块名称
@@ -92,75 +86,57 @@ public:
     /// @param period 新的查询周期
     void set_value_period(const std::string& module_name, const std::string& value_id,
         QueryPeriod period);
-
     /// @brief 统一设置模块内所有数值的查询周期（设置后自动重建调度器）
     /// @param module_name 模块名称
     /// @param period 新的查询周期
     void set_module_period(const std::string& module_name, QueryPeriod period);
-
     /// @brief 统一设置所有模块所有数值的查询周期（模块页统一入口，自动重建调度器）
     /// @param period 新的查询周期
     void set_all_period(QueryPeriod period);
-
-    // 数据源
-    /// @brief 数据源回调类型（通过数值 ID 获取最新值）
-    using DataSource = std::function<int(const std::string& value_id)>;
-
     /// @brief 设置数据源（默认使用模拟数据源）
     /// @param source 数据源回调
     void set_data_source(DataSource source);
-
     // 查询
     /// @brief 手动查询指定数值（立即查询，若变化则推送）
     /// @param module_name 模块名称
     /// @param value_id 数值 ID
     /// @return 查询到的数值，数值不存在返回 0
     int query_value(const std::string& module_name, const std::string& value_id);
-
     /// @brief 外部写入数值（如 GSI 数据接收后），变化时触发推送
     /// @param module_name 模块名称
     /// @param value_id 数值 ID
     /// @param value 最新数值
     void set_value(const std::string& module_name, const std::string& value_id, int value) override;
-
     /// @brief 获取当前调度基准周期（所有数值中的最短查询周期）
     /// @return 基准周期毫秒数
     int get_base_period_ms() const;
-
     // 插件管理
     /// @brief 获取插件扫描目录（config app.module.path，默认 <程序目录>/plugins）
     /// @return 插件目录绝对路径
     std::string get_plugin_dir() const;
-
     /// @brief 是否启用"扫描即加载"（config app.module.scan_load）
     /// @return 启用返回 true
     bool get_scan_load() const;
-
     /// @brief 获取全部插件状态信息（含未加载候选）
     /// @return 插件状态列表
     std::vector<PluginInfo> get_plugins() const;
-
     /// @brief 加载指定插件（按文件名）
     /// @param file_name 插件文件名
     /// @return 加载成功返回 true
     bool load_plugin(const std::string& file_name);
-
     /// @brief 卸载指定插件（按文件名）
     /// @param file_name 插件文件名
     /// @return 卸载成功返回 true
     bool unload_plugin(const std::string& file_name);
-
     /// @brief 判断指定插件是否已加载
     /// @param file_name 插件文件名
     /// @return 已加载返回 true
     bool is_plugin_loaded(const std::string& file_name) const;
-
     /// @brief 下载并安装插件包：下载 → 校验 SHA256 → 解压到暂存目录 → 校验结构与依赖 → 原子替换 → 重新扫描
     /// @param url 插件包下载地址（只接受 http / https）
     /// @param sha256 插件包期望的 SHA256（小写十六进制 64 位）
     /// @note 任一环节失败都只发 plugin_install_finished(ok=false)，插件目录保持安装前的样子
     void download_plugin(const std::string& url, const std::string& sha256);
-
     // 宿主能力（IPluginHost 实现）
     /// @brief 注册插件数值到模块管理器（插件通过 IPluginHost 调用）
     /// @param module_name 模块名称
@@ -170,19 +146,15 @@ public:
     bool register_module_values(const std::string& module_name,
         const std::vector<ModuleValue>& values,
         const std::vector<std::string>& channels) override;
-
     /// @brief 注销模块（插件卸载时调用）
     /// @param module_name 模块名称
     void unregister_module(const std::string& module_name) override;
-
     /// @brief 在宿主共享监听器上开始监听端口（HTTP 协议）
     /// @param port 监听端口
     /// @return 成功返回 true
     bool listen_data(int port) override;
-
     /// @brief 停止宿主共享监听器
     void stop_listening_data() override;
-
     /// @brief 注册数据处理器（转发到共享 DataListener）
     /// @param source 来源标识
     /// @param type 信息类型
@@ -190,79 +162,27 @@ public:
     /// @return 成功返回 true
     bool register_data_handler(const std::string& source, const std::string& type,
         const std::function<void(const QJsonObject&)>& handler) override;
-
     /// @brief 注销数据处理器
     /// @param source 来源标识
     /// @param type 信息类型
     void unregister_data_handler(const std::string& source, const std::string& type) override;
-
     /// @brief 读取宿主配置值（多配置合并后的最终值）
     /// @param key 点分隔配置路径
     /// @param default_value 默认值
     /// @return 配置值
     std::string get_config_value(const std::string& key,
         const std::string& default_value) override;
-
     /// @brief 写入宿主配置值（写入 user 配置）
     /// @param key 点分隔配置路径
     /// @param value 配置值
     void set_config_value(const std::string& key, const std::string& value) override;
-
     /// @brief 获取当前调度基准周期
     /// @return 基准周期毫秒数
     int base_period_ms() override;
-
     /// @brief 向宿主发送用户可见通知（转发为 plugin_notification 信号）
     /// @param title 标题
     /// @param message 内容
     void notify(const std::string& title, const std::string& message) override;
-
-signals:
-    /// @brief 数值变化时发出（用于触发规则计算与界面刷新）
-    /// @param module_name 模块名称
-    /// @param value_id 数值 ID
-    /// @param new_value 最新数值
-    void value_changed(const QString& module_name, const QString& value_id, int new_value);
-
-    /// @brief 查询周期设置变化时发出（用于刷新界面周期显示）
-    void period_changed();
-
-    /// @brief 插件加载/卸载/失败时发出（用于刷新模块页与插件状态显示）
-    void plugin_state_changed();
-
-    /// @brief 模块注销完成时发出（插件卸载路径，供事件层丢弃该模块的状态）
-    /// @param module_name 模块名称
-    void module_unregistered(const QString& module_name);
-
-    /// @brief 插件请求用户可见通知时发出（如 GSI 配置更新需重启游戏）
-    /// @param title 标题
-    /// @param message 内容
-    void plugin_notification(const QString& title, const QString& message);
-
-    /// @brief 插件包下载进度（解压前每收到一段数据发一次）
-    /// @param target 安装目标目录名（顶层目录要解压后才知道，下载阶段为空串）
-    /// @param received 已接收字节数
-    /// @param total 总字节数（服务端未给出时为 -1）
-    void plugin_install_progress(const QString& target, qint64 received, qint64 total);
-
-    /// @brief 插件包安装结束（成功与失败都发）
-    /// @param target 安装目标目录名（解压前就失败时为空串）
-    /// @param ok 是否成功
-    /// @param error 失败原因（成功为空）
-    void plugin_install_finished(const QString& target, bool ok, const QString& error);
-
-private slots:
-    /// @brief 调度定时器触发（按基准周期执行到期数值的查询）
-    void on_timer_tick();
-
-    /// @brief 插件包数据可读：写入临时文件并累计体积
-    void on_install_ready_read();
-
-    /// @brief 插件包下载结束：把校验与解压交给后台线程
-    void on_install_download_finished();
-
-    /// @brief 后台校验解压任务完成：重新扫描插件目录并发出安装结果
-    void on_install_task_finished();
 
 private:
     /// @brief 单个插件条目（内部结构）
@@ -358,4 +278,51 @@ private:
     QString install_error_;                                     ///< 当前安装的错误信息
     bool install_write_error_ = false;                          ///< 临时文件写入失败标志
     bool install_busy_ = false;                                 ///< 是否已有安装任务在进行
+
+signals:
+    /// @brief 数值变化时发出（用于触发规则计算与界面刷新）
+    /// @param module_name 模块名称
+    /// @param value_id 数值 ID
+    /// @param new_value 最新数值
+    void value_changed(const QString& module_name, const QString& value_id, int new_value);
+
+    /// @brief 查询周期设置变化时发出（用于刷新界面周期显示）
+    void period_changed();
+
+    /// @brief 插件加载/卸载/失败时发出（用于刷新模块页与插件状态显示）
+    void plugin_state_changed();
+
+    /// @brief 模块注销完成时发出（插件卸载路径，供事件层丢弃该模块的状态）
+    /// @param module_name 模块名称
+    void module_unregistered(const QString& module_name);
+
+    /// @brief 插件请求用户可见通知时发出（如 GSI 配置更新需重启游戏）
+    /// @param title 标题
+    /// @param message 内容
+    void plugin_notification(const QString& title, const QString& message);
+
+    /// @brief 插件包下载进度（解压前每收到一段数据发一次）
+    /// @param target 安装目标目录名（顶层目录要解压后才知道，下载阶段为空串）
+    /// @param received 已接收字节数
+    /// @param total 总字节数（服务端未给出时为 -1）
+    void plugin_install_progress(const QString& target, qint64 received, qint64 total);
+
+    /// @brief 插件包安装结束（成功与失败都发）
+    /// @param target 安装目标目录名（解压前就失败时为空串）
+    /// @param ok 是否成功
+    /// @param error 失败原因（成功为空）
+    void plugin_install_finished(const QString& target, bool ok, const QString& error);
+
+private slots:
+    /// @brief 调度定时器触发（按基准周期执行到期数值的查询）
+    void on_timer_tick();
+
+    /// @brief 插件包数据可读：写入临时文件并累计体积
+    void on_install_ready_read();
+
+    /// @brief 插件包下载结束：把校验与解压交给后台线程
+    void on_install_download_finished();
+
+    /// @brief 后台校验解压任务完成：重新扫描插件目录并发出安装结果
+    void on_install_task_finished();
 };

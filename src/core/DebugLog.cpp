@@ -79,6 +79,17 @@ DebugLog& DebugLog::instance() {
 
 // 日志等级控制（public）
 
+LogLevel DebugLog::int_to_log_level(int level) {
+    switch (level) {
+    case 0: return LOG_DEBUG;
+    case 1: return LOG_INFO;
+    case 2: return LOG_WARN;
+    case 3: return LOG_ERROR;
+    case 4: return LOG_NONE;
+    default: return LOG_DEBUG;
+    }
+}
+
 void DebugLog::set_all_log_level(LogLevel level) {
     std::lock_guard<std::mutex> lock(mutex_);
     default_log_level_ = level;
@@ -218,17 +229,6 @@ const char* DebugLog::level_to_string(LogLevel level) {
     case LOG_WARN: return "WARN";
     case LOG_ERROR: return "ERROR";
     default: return "UNKNOWN";
-    }
-}
-
-LogLevel DebugLog::int_to_log_level(int level) {
-    switch (level) {
-    case 0: return LOG_DEBUG;
-    case 1: return LOG_INFO;
-    case 2: return LOG_WARN;
-    case 3: return LOG_ERROR;
-    case 4: return LOG_NONE;
-    default: return LOG_DEBUG;
     }
 }
 

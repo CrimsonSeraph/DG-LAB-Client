@@ -237,7 +237,6 @@ public:
     /// @param target 目标标识（须在 outputTargets() 内）
     Q_INVOKABLE void setOutputTarget(const QString& channel, const QString& target);
 
-
     /// @brief 写入默认设备覆盖值（app.output.default_device），空串表示回到自动评选
     /// @param mac 设备 MAC
     void setDefaultDevice(const QString& mac);
@@ -259,54 +258,6 @@ public:
     /// @param channel 通道（"A"/"B"）
     /// @param wave_name 事件波形名，空串表示本帧无事件波形
     void apply_event_wave(const QString& channel, const QString& wave_name);
-
-signals:
-    /// @brief 中转服务连接状态变化
-    void connectedChanged();
-    /// @brief 启动中转服务的连接中状态变化
-    void connectingChanged();
-    /// @brief 局域网地址或端口变化
-    void endpointChanged();
-    /// @brief 二维码载荷或展示文本变化
-    void qrUrlChanged();
-    /// @brief 配对状态或已接入设备列表变化
-    void pairingChanged();
-    /// @brief APP 在线客户端数变化
-    void appClientCountChanged();
-    /// @brief 强度回执
-    /// @param aStrength A 通道强度
-    /// @param bStrength B 通道强度
-    /// @param aLimit A 通道上限
-    /// @param bLimit B 通道上限
-    void strengthFeedback(int aStrength, int bStrength, int aLimit, int bLimit);
-    /// @brief 波形下发状态或帧序号变化
-    void waveOutputChanged();
-    /// @brief 设备按键回执
-    /// @param channel 通道（1=A，2=B）
-    /// @param button 按键编号
-    void deviceFeedback(int channel, int button);
-    /// @brief 发生错误
-    /// @param message 错误文案
-    void errorOccurred(const QString& message);
-    /// @brief 状态提示
-    /// @param message 提示内容
-    void statusMessage(const QString& message);
-    /// @brief 最近一次错误文案变化
-    void lastErrorChanged();
-    /// @brief 输出可用性变化
-    void outputReadyChanged();
-    /// @brief 配对阶段变化
-    void pairingStageChanged();
-    /// @brief 默认设备或在线输出设备列表变化
-    void defaultDeviceChanged();
-    /// @brief 在线输出设备列表变化
-    void outputDevicesChanged();
-    /// @brief 通道上下限配置变化
-    void limitsChanged();
-
-    /// @brief 实验性设备首次连接成功的一次性提示文案
-    /// @param message 提示文案
-    void experimentalDeviceNotice(const QString& message);
 
 private:
     /// @brief 规则侧波形状态（事件波形播放期间只登记不下发）
@@ -449,4 +400,52 @@ private:
     RuleWaveState rule_wave_[2];                         ///< A/B 通道规则侧波形状态（0=A，1=B）
     QString last_refused_wave_[2];                       ///< 最近一次缺帧拒绝的波形名（0=A，1=B，避免重复提示）
     int event_wave_writes_[2] = {0, 0};                  ///< 蓝牙 B0 写入计数（0=A，1=B，事件波形播完的判据）
+
+signals:
+    /// @brief 中转服务连接状态变化
+    void connectedChanged();
+    /// @brief 启动中转服务的连接中状态变化
+    void connectingChanged();
+    /// @brief 局域网地址或端口变化
+    void endpointChanged();
+    /// @brief 二维码载荷或展示文本变化
+    void qrUrlChanged();
+    /// @brief 配对状态或已接入设备列表变化
+    void pairingChanged();
+    /// @brief APP 在线客户端数变化
+    void appClientCountChanged();
+    /// @brief 强度回执
+    /// @param aStrength A 通道强度
+    /// @param bStrength B 通道强度
+    /// @param aLimit A 通道上限
+    /// @param bLimit B 通道上限
+    void strengthFeedback(int aStrength, int bStrength, int aLimit, int bLimit);
+    /// @brief 波形下发状态或帧序号变化
+    void waveOutputChanged();
+    /// @brief 设备按键回执
+    /// @param channel 通道（1=A，2=B）
+    /// @param button 按键编号
+    void deviceFeedback(int channel, int button);
+    /// @brief 发生错误
+    /// @param message 错误文案
+    void errorOccurred(const QString& message);
+    /// @brief 状态提示
+    /// @param message 提示内容
+    void statusMessage(const QString& message);
+    /// @brief 最近一次错误文案变化
+    void lastErrorChanged();
+    /// @brief 输出可用性变化
+    void outputReadyChanged();
+    /// @brief 配对阶段变化
+    void pairingStageChanged();
+    /// @brief 默认设备或在线输出设备列表变化
+    void defaultDeviceChanged();
+    /// @brief 在线输出设备列表变化
+    void outputDevicesChanged();
+    /// @brief 通道上下限配置变化
+    void limitsChanged();
+
+    /// @brief 实验性设备首次连接成功的一次性提示文案
+    /// @param message 提示文案
+    void experimentalDeviceNotice(const QString& message);
 };

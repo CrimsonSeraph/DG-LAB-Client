@@ -54,57 +54,21 @@ private:
     /// @brief 完整数值列表（参照官方 GSI 规范；个人状态类 + 团队/地图类）
     /// @return 数值列表
     static std::vector<ModuleValue> create_default_values();
-
-    // GSI 数据处理
-    /// @brief 收到 GSI 数据：判断自身/队友归属并写入数值
-    /// @param data GSI 完整数据
-    void on_gsi_data(const QJsonObject& data);
-
-    /// @brief 更新个人状态类数值（仅自身数据时调用）
-    /// @param data GSI 完整数据
-    void update_self_values(const QJsonObject& data);
-
-    /// @brief 更新团队/地图/本地状态类数值（无论数据归属均更新）
-    /// @param data GSI 完整数据
-    void update_team_values(const QJsonObject& data);
-
-    // 路径与配置
-    /// @brief 通过插件 SDK 的 dglab_find_game_dir 查找 CS 游戏目录
-    /// @return CS 目录绝对路径，未找到或 SDK 报错返回空字符串
-    QString find_cs_directory();
-
-    /// @brief 生成（或更新）GSI 配置文件（随机端口，buffer/throttle 由最小查询周期决定）
-    /// @return 配置文件绝对路径，失败返回空字符串
-    QString generate_config();
-
     /// @brief 确定 GSI 配置文件目录（优先 game/csgo/cfg，其次 csgo/cfg，不存在则创建）
     /// @param cs_dir CS 游戏目录
     /// @return cfg 目录绝对路径，无效返回空字符串
     static QString find_cfg_dir(const QString& cs_dir);
-
     /// @brief 根据最小查询周期计算 GSI throttle 参数（秒）
     /// @param min_period_ms 最小查询周期（毫秒）
     /// @return throttle 字符串（如 "0.25"）
     static QString compute_throttle(int min_period_ms);
-
     /// @brief 生成随机端口（20000~60000）
     /// @return 端口号
     static int random_port();
-
-    /// @brief 启动 GSI 端口监听（端口被占用时重新随机端口并重新生成配置，最多重试 5 次）
-    void start_gsi_listener();
-
-    /// @brief 将配置路径/目录/端口记录到宿主 user 配置（app.gsi 下）
-    void save_config_path() const;
-
-    /// @brief 从宿主 user 配置（app.gsi 下）加载已记录配置
-    void load_config_path();
-
     /// @brief 检查指定名称的进程是否在运行（Windows tasklist / Unix ps）
     /// @param process_name 进程名
     /// @return 运行中返回 true
     static bool is_process_running(const QString& process_name);
-
     // 解析工具
     /// @brief 从 GSI JSON 中按候选结构提取字段值（支持标准/变体/直接三种结构）
     /// @param data GSI 完整数据
@@ -114,7 +78,6 @@ private:
     /// @return 字段值，未找到返回 Undefined
     static QJsonValue extract_gsi_value(const QJsonObject& data, const QString& group,
         const QString& sub, const QString& field);
-
     /// @brief 提取整数值（布尔转 1/0，未找到返回 fallback）
     /// @param data GSI 完整数据
     /// @param group 分组名
@@ -124,7 +87,6 @@ private:
     /// @return 提取的整数值
     static int extract_int(const QJsonObject& data, const QString& group, const QString& sub,
         const QString& field, int fallback);
-
     /// @brief 提取字符串值（未找到返回空字符串）
     /// @param data GSI 完整数据
     /// @param group 分组名
@@ -133,7 +95,29 @@ private:
     /// @return 字符串值
     static QString extract_string(const QJsonObject& data, const QString& group,
         const QString& sub, const QString& field);
-
+    // GSI 数据处理
+    /// @brief 收到 GSI 数据：判断自身/队友归属并写入数值
+    /// @param data GSI 完整数据
+    void on_gsi_data(const QJsonObject& data);
+    /// @brief 更新个人状态类数值（仅自身数据时调用）
+    /// @param data GSI 完整数据
+    void update_self_values(const QJsonObject& data);
+    /// @brief 更新团队/地图/本地状态类数值（无论数据归属均更新）
+    /// @param data GSI 完整数据
+    void update_team_values(const QJsonObject& data);
+    // 路径与配置
+    /// @brief 通过插件 SDK 的 dglab_find_game_dir 查找 CS 游戏目录
+    /// @return CS 目录绝对路径，未找到或 SDK 报错返回空字符串
+    QString find_cs_directory();
+    /// @brief 生成（或更新）GSI 配置文件（随机端口，buffer/throttle 由最小查询周期决定）
+    /// @return 配置文件绝对路径，失败返回空字符串
+    QString generate_config();
+    /// @brief 启动 GSI 端口监听（端口被占用时重新随机端口并重新生成配置，最多重试 5 次）
+    void start_gsi_listener();
+    /// @brief 将配置路径/目录/端口记录到宿主 user 配置（app.gsi 下）
+    void save_config_path() const;
+    /// @brief 从宿主 user 配置（app.gsi 下）加载已记录配置
+    void load_config_path();
     bool initialized_ = false;        ///< 初始化标志
     std::string cs_dir_;              ///< CS 游戏目录
     std::string config_path_;         ///< GSI 配置文件路径

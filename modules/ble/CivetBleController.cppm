@@ -79,53 +79,7 @@ public:
     /// @brief 写 66 指令重置气压读值（不改屏幕方向），13 字节失败回退 14 字节
     Q_INVOKABLE void resetPressureZero();
 
-signals:
-    /// @brief 连接状态变化时发出
-    void stateChanged();
-    /// @brief 状态文案变化时发出
-    void statusChanged();
-
-    /// @brief D0 气压消息：气压原始值（单位 0.01 kPa）
-    /// @param pressure_raw 气压原始值（单位 0.01 kPa）
-    void pressureReceived(int pressure_raw);
-
-    /// @brief 电量特征：0~100 的百分比
-    /// @param percent 电量百分比（0~100）
-    void batteryReceived(int percent);
-
-    /// @brief 出错时发出
-    /// @param message 错误文案
-    void errorOccurred(const QString& message);
-
 private:
-    QLowEnergyController* controller_ = nullptr;      ///< 当前蓝牙链路
-    QLowEnergyService* primary_service_ = nullptr;    ///< 0x180C 服务
-    QLowEnergyService* battery_service_ = nullptr;    ///< 0x180A 电量服务
-    std::unique_ptr<QTimer> write_timer_;             ///< 50 指令生效等待
-    std::unique_ptr<QTimer> command66_timer_;         ///< 66 指令写入等待
-    QBluetoothUuid write_char_uuid_;                  ///< 写特征 UUID（0x150A）
-    QBluetoothUuid notify_char_uuid_;                 ///< 通知特征 UUID（0x150B）
-    QBluetoothUuid battery_char_uuid_;                ///< 电量特征 UUID（0x1500）
-    QLowEnergyCharacteristic write_characteristic_;   ///< 写特征
-    QLowEnergyCharacteristic notify_characteristic_;  ///< 通知特征
-    QLowEnergyCharacteristic battery_characteristic_; ///< 电量特征
-    QString device_address_;                          ///< 已连接设备 MAC
-    QString device_label_;                            ///< 设备显示名
-    QString device_model_;                            ///< 设备型号段（47L124）
-    bool connected_ = false;                          ///< 蓝牙链路已建立
-    bool ready_ = false;                              ///< 写特征已就绪，可写 50 指令
-    bool report_acknowledged_ = false;                ///< 是否已收到首帧 D0
-    bool report_warned_ = false;                      ///< 50 指令未生效是否已记录日志
-    bool drop_warned_ = false;                        ///< 长度不足丢帧是否已记录日志
-    bool command66_pending_ = false;                  ///< 66 指令是否在等待写入回执
-    int report_attempts_ = 0;                         ///< 50 指令已写入次数
-    int command66_attempts_ = 0;                      ///< 66 指令已写入次数
-    int command66_size_ = 0;                          ///< 最近一次 66 指令的形态长度
-    int battery_ = -1;                                ///< 电量百分比（-1 未知）
-    int pressure_raw_ = 0;                            ///< 最近一帧气压原始值（0.01 kPa）
-    int dropped_reports_ = 0;                         ///< 因长度不足丢弃的 D0 帧数
-    QString status_;                                  ///< 状态文案
-
     /// @brief 控制器连接就绪后的处理
     void on_controller_connected();
     /// @brief 控制器断开后的处理
@@ -174,4 +128,49 @@ private:
     /// @brief 更新状态文案并广播
     /// @param text 新文案
     void set_status(const QString& text);
+    QLowEnergyController* controller_ = nullptr;      ///< 当前蓝牙链路
+    QLowEnergyService* primary_service_ = nullptr;    ///< 0x180C 服务
+    QLowEnergyService* battery_service_ = nullptr;    ///< 0x180A 电量服务
+    std::unique_ptr<QTimer> write_timer_;             ///< 50 指令生效等待
+    std::unique_ptr<QTimer> command66_timer_;         ///< 66 指令写入等待
+    QBluetoothUuid write_char_uuid_;                  ///< 写特征 UUID（0x150A）
+    QBluetoothUuid notify_char_uuid_;                 ///< 通知特征 UUID（0x150B）
+    QBluetoothUuid battery_char_uuid_;                ///< 电量特征 UUID（0x1500）
+    QLowEnergyCharacteristic write_characteristic_;   ///< 写特征
+    QLowEnergyCharacteristic notify_characteristic_;  ///< 通知特征
+    QLowEnergyCharacteristic battery_characteristic_; ///< 电量特征
+    QString device_address_;                          ///< 已连接设备 MAC
+    QString device_label_;                            ///< 设备显示名
+    QString device_model_;                            ///< 设备型号段（47L124）
+    bool connected_ = false;                          ///< 蓝牙链路已建立
+    bool ready_ = false;                              ///< 写特征已就绪，可写 50 指令
+    bool report_acknowledged_ = false;                ///< 是否已收到首帧 D0
+    bool report_warned_ = false;                      ///< 50 指令未生效是否已记录日志
+    bool drop_warned_ = false;                        ///< 长度不足丢帧是否已记录日志
+    bool command66_pending_ = false;                  ///< 66 指令是否在等待写入回执
+    int report_attempts_ = 0;                         ///< 50 指令已写入次数
+    int command66_attempts_ = 0;                      ///< 66 指令已写入次数
+    int command66_size_ = 0;                          ///< 最近一次 66 指令的形态长度
+    int battery_ = -1;                                ///< 电量百分比（-1 未知）
+    int pressure_raw_ = 0;                            ///< 最近一帧气压原始值（0.01 kPa）
+    int dropped_reports_ = 0;                         ///< 因长度不足丢弃的 D0 帧数
+    QString status_;                                  ///< 状态文案
+
+signals:
+    /// @brief 连接状态变化时发出
+    void stateChanged();
+    /// @brief 状态文案变化时发出
+    void statusChanged();
+
+    /// @brief D0 气压消息：气压原始值（单位 0.01 kPa）
+    /// @param pressure_raw 气压原始值（单位 0.01 kPa）
+    void pressureReceived(int pressure_raw);
+
+    /// @brief 电量特征：0~100 的百分比
+    /// @param percent 电量百分比（0~100）
+    void batteryReceived(int percent);
+
+    /// @brief 出错时发出
+    /// @param message 错误文案
+    void errorOccurred(const QString& message);
 };

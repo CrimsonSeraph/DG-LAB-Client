@@ -73,18 +73,6 @@ public:
     /// @return 可直接赋给 Image.source 的串；无图或不认识的写法返回空串
     Q_INVOKABLE QString bannerSource(const QString& file_name, const QString& banner);
 
-signals:
-    /// @brief 模块列表、周期或数值变化
-    void dataChanged();
-    /// @brief 选中模块或其数值变化
-    void selectedChanged();
-
-    /// @brief 插件启用/禁用结果（ok 为 false 时 error 为真实失败原因）
-    /// @param file 插件文件名
-    /// @param ok 是否启用成功
-    /// @param error 失败原因（成功为空串）
-    void pluginToggled(const QString& file, bool ok, const QString& error);
-
 private:
     /// @brief 远程头图的本地缓存路径（<插件扫描目录>/<dll 主干名>/<文件名>）
     /// @param file_name 插件文件名（动态库文件名）
@@ -111,4 +99,16 @@ private:
     QSet<QString> banner_cached_;                     ///< 已确认存在的缓存目标路径（命中后不再重复 stat）
     QSet<QString> banner_pending_;                    ///< 正在下载的缓存目标路径
     QSet<QString> banner_failed_;                     ///< 下载或写盘失败过的缓存目标路径（本次进程内不再重试）
+
+signals:
+    /// @brief 模块列表、周期或数值变化
+    void dataChanged();
+    /// @brief 选中模块或其数值变化
+    void selectedChanged();
+
+    /// @brief 插件启用/禁用结果（ok 为 false 时 error 为真实失败原因）
+    /// @param file 插件文件名
+    /// @param ok 是否启用成功
+    /// @param error 失败原因（成功为空串）
+    void pluginToggled(const QString& file, bool ok, const QString& error);
 };

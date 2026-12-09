@@ -5,8 +5,9 @@
 
 module;
 
-#include "core/DebugLog_macros.hpp"
 #include "core/DglabCoreHeaders.hpp"
+
+#include "core/DebugLog_macros.hpp"
 
 export module Dglab.Core:MultiConfigManager;
 
@@ -17,6 +18,8 @@ import :DebugLogUtils;
 // MultiConfigManager - 多配置管理器（单例）
 export class MultiConfigManager {
 public:
+    /// @brief 析构函数（保存所有配置并停止监控线程）
+    ~MultiConfigManager();
     // 单例
     /// @brief 获取全局唯一实例
     /// @return 单例引用
@@ -24,7 +27,6 @@ public:
         static MultiConfigManager instance;
         return instance;
     }
-
     /// @brief 注册配置文件（延迟加载）
     /// @param name 配置名称（唯一标识）
     /// @param file_path 文件路径
@@ -32,25 +34,21 @@ public:
     void register_config(const std::string& name,
         const std::string& file_path,
         bool auto_reload = false);
-
     /// @brief 获取指定名称的配置管理器
     /// @param name 配置名称
     /// @return 配置管理器指针（若未注册则抛出异常）
     std::shared_ptr<ConfigManager> get_config(const std::string& name);
-
     /// @brief 获取配置值（按优先级合并，返回最高优先级的有效值）
     /// @tparam T 值类型
     /// @param key_path 键路径
     /// @return 值的 optional，若不存在则 nullopt
     template<typename T>
     std::optional<T> get(const std::string& key_path) const;
-
     /// @brief 获取配置值（不加锁，需外部同步）
     /// @param key_path 配置键路径
     /// @return 配置值；不存在时为空
     template<typename T>
     std::optional<T> get_unsafe(const std::string& key_path) const;
-
     /// @brief 获取指定配置名称中的值
     /// @tparam T 值类型
     /// @param key_path 键路径
@@ -58,14 +56,12 @@ public:
     /// @return 配置值；不存在时为空
     template<typename T>
     std::optional<T> get_with_name(const std::string& key_path, const std::string& key_name) const;
-
     /// @brief 获取指定配置名称中的值（不加锁）
     /// @param key_path 配置键路径
     /// @param key_name 配置名称
     /// @return 配置值；不存在时为空
     template<typename T>
     std::optional<T> get_with_name_unsafe(const std::string& key_path, const std::string& key_name) const;
-
     /// @brief 设置配置值到指定优先级的配置管理器
     /// @tparam T 值类型
     /// @param key_path 键路径
@@ -75,12 +71,10 @@ public:
     template<typename T>
     bool set_with_priority(const std::string& key_path,
         const T& value, int target_priority = -1);
-
     /// @brief 设置配置值到指定优先级的配置管理器（不加锁）
     template<typename T>
     bool set_with_priority_unsafe(const std::string& key_path,
         const T& value, int target_priority);
-
     /// @brief 设置配置值到指定名称的配置管理器
     /// @tparam T 值类型
     /// @param key_path 键路径
@@ -89,67 +83,50 @@ public:
     template<typename T>
     bool set_with_name(const std::string& key_path,
         const T& value, const std::string& key_name);
-
     /// @brief 设置配置值到指定名称的配置管理器（不加锁）
     template<typename T>
     bool set_with_name_unsafe(const std::string& key_path,
         const T& value, const std::string& key_name);
-
     // 批量操作
     /// @brief 加载所有已注册的配置
     /// @return 全部成功返回 true，若有失败或优先级冲突返回 false
     bool load_all();
-
     /// @brief 保存所有配置到文件
     /// @return 全部成功返回 true
     bool save_all();
-
     /// @brief 重新加载指定配置
     /// @param name 配置名称
     /// @return 成功返回 true
     bool reload(const std::string& name);
-
     // 热重载
     /// @brief 启用/禁用文件热重载（监控文件变化自动重载）
     /// @param enabled 启用热重载
     void enable_hot_reload(bool enabled);
-
     // 查询
     /// @brief 获取所有已注册配置名称
     /// @return 配置名称列表
     std::vector<std::string> get_config_names() const;
-
     /// @brief 获取按优先级排序的配置管理器列表（加锁）
     /// @return 配置管理器列表
     std::vector<std::shared_ptr<ConfigManager>> get_sorted_configs() const;
-
     /// @brief 获取按优先级排序的配置管理器列表（不加锁，需外部同步）
     /// @return 配置管理器列表
     std::vector<std::shared_ptr<ConfigManager>> get_sorted_configs_unsafe() const;
-
     // 优先级冲突检查
     /// @brief 检查是否存在优先级冲突（加锁）
     /// @param error_msg 输出冲突详情
     /// @return 存在冲突返回 true
     bool has_priority_conflict(std::string& error_msg) const;
-
     /// @brief 检查是否存在优先级冲突（不加锁）
     /// @param error_msg 冲突描述输出
     /// @return 存在冲突返回 true
     bool has_priority_conflict_unsafe(std::string& error_msg) const;
-
     // 辅助访问
     /// @brief 获取注册表互斥锁（用于高级同步）
     /// @return 互斥锁引用
     inline std::mutex& get_registry_mutex() { return registry_mutex_; }
 
-    /// @brief 析构函数（保存所有配置并停止监控线程）
-    ~MultiConfigManager();
-
 private:
-    // 禁止外部构造（单例）
-    MultiConfigManager() = default;
-
     // 友元声明（允许 unique_ptr 删除）
     friend struct std::default_delete<MultiConfigManager>;
 
@@ -160,17 +137,8 @@ private:
         std::time_t last_mod_time;
         int priority = 0;
     };
-
-    std::unordered_map<std::string, ConfigInfo> config_registry_; ///< 配置注册表
-    mutable std::mutex registry_mutex_;                           ///< 注册表互斥锁
-    bool hot_reload_enabled_ = false;                             ///< 热重载开关
-
-    mutable std::vector<std::shared_ptr<ConfigManager>> sorted_configs_cache_; ///< 排序缓存
-    mutable bool cache_dirty_ = true;                                          ///< 缓存是否失效
-
-    std::thread file_watcher_thread_;  ///< 文件监控线程
-    std::atomic<bool> running_{false}; ///< 监控线程运行标志
-
+    // 禁止外部构造（单例）
+    MultiConfigManager() = default;
     /// @brief 启动文件监控线程
     void start_file_watcher();
     /// @brief 停止文件监控线程
@@ -181,6 +149,13 @@ private:
     /// @param path 文件路径
     /// @return 修改时间戳
     std::time_t get_file_mod_time(const std::string& path) const;
+    std::unordered_map<std::string, ConfigInfo> config_registry_;              ///< 配置注册表
+    mutable std::mutex registry_mutex_;                                        ///< 注册表互斥锁
+    bool hot_reload_enabled_ = false;                                          ///< 热重载开关
+    mutable std::vector<std::shared_ptr<ConfigManager>> sorted_configs_cache_; ///< 排序缓存
+    mutable bool cache_dirty_ = true;                                          ///< 缓存是否失效
+    std::thread file_watcher_thread_;                                          ///< 文件监控线程
+    std::atomic<bool> running_{false};                                         ///< 监控线程运行标志
 };
 
 

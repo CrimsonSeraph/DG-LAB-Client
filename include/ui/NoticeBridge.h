@@ -44,13 +44,6 @@ public:
     /// @note 由 UiConnector 在按钮点击时调用；QML 不直接连信号
     void confirm();
 
-signals:
-    /// @brief 待提示内容发生变化（加载完成、或确认后清空）
-    void notice_changed();
-
-    /// @brief 请求弹出提示对话框（UiConnector 接过来按 objectName 打开）
-    void notice_requested();
-
 private:
     /// @brief 读取资源并选出第一条未读的注意事项；任何异常都退化为「没有注意事项」
     void load();
@@ -59,4 +52,11 @@ private:
     QString title_;     ///< 标题
     QString body_text_; ///< 正文（逐行拼接）
     QString level_;     ///< 等级
+
+signals:
+    /// @brief 待提示内容发生变化（加载完成、或确认后清空）
+    void notice_changed();
+
+    /// @brief 请求弹出提示对话框（UiConnector 接过来按 objectName 打开）
+    void notice_requested();
 };
