@@ -34,6 +34,10 @@
 - **安装包命名与签名**: CPack 产物名带 `setup`，Windows 签名过滤按新文件名匹配
 - **插件安装开关**: 新增 `DGLAB_INSTALL_PLUGINS`（默认 ON），只控制安装阶段是否分发 `plugins/`
 - **CI 部署后断言**: 三平台工作流补 Qt Test 剪除与插件 SDK 的存在性断言，install 与部署日志落盘
+- **新增 UnitySDK - Unity 运行时 SDK**: 允许从 Unity 游戏中进行字段读取、对象查找操作，同时支持 `IL2CPP` 与 `Mono`
+- **UnityResolve-V3 第三方库引入**: 新增 [UnityResolve-V3](/third_party/UnityResolve/UnityResolve.hpp) 作为 `UnitySDK` 核心
+- **GLM 子模块引入**: 以 git 子模块方式引入 [GLM](https://github.com/g-truc/glm) 1.0.1（commit `0af55ccecd98d4e5a8d1fad7de25ba429d60e863`）到 `third_party/glm`，作为 UnityResolve-V3 的数学类型依赖
+- **构建标准与编码选项**: C++ 标准由 20 升到 23；MSVC 同时全局启用 `/utf-8`
 
 ### Fixed
 
