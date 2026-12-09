@@ -7,7 +7,7 @@
   <p>一个基于 Qt/QML 的 DG-LAB 桌面客户端 · 自托管 WebSocket 中转 · 郊狼 V3 蓝牙直连</p>
 </div>
 
-C++20 + Qt6/QML 的 DG-LAB 桌面客户端。插件把外部数据（游戏遥测、传感器、无线按钮）接入宿主，规则图与事件映射把数据换算成强度与波形，再经应用自托管的中转服务或蓝牙直连下发到设备。
+C++23 + Qt6/QML 的 DG-LAB 桌面客户端。插件把外部数据（游戏遥测、传感器、无线按钮）接入宿主，规则图与事件映射把数据换算成强度与波形，再经应用自托管的中转服务或蓝牙直连下发到设备。
 
 当前版本 `v2.6.0`，版本号唯一来源为 `config/main.json` 的 `app.version`；变更见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -22,7 +22,45 @@ C++20 + Qt6/QML 的 DG-LAB 桌面客户端。插件把外部数据（游戏遥�
 
 ## 快速开始
 
-1. 依赖：Qt 6.12.1（Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets、Concurrent）与支持 C++20 模块的编译器（GCC 14+ / Clang 20+ / MSVC 19.4+）。
+两种方式任选其一：普通用户推荐直接下载 Release 安装包，解压或安装即用；需要自行构建、修改代码或参与开发时再从源码编译。
+
+### 方式一：下载 Release 安装包（推荐）
+
+前往 [Releases](https://github.com/CrimsonSeraph/DG-LAB-Client/releases) 页面，按平台选择对应产物。
+
+**Windows**
+
+| 文件 | 说明 |
+| --- | --- |
+| `DG-LAB-Client-<version>-win64.exe` | 安装程序，推荐大多数用户使用。 |
+| `DG-LAB-Client-<version>-win64.zip` | 便携版，解压即用，适合免安装或多版本共存场景。 |
+| `DG-LAB-Client-<version>-windows-x64.zip` | Windows x64 便携版，与 `win64.zip` 内容相近，任选其一即可。 |
+| `DG-LAB-Client-<version>-windows-x64-without-Python.zip` | 精简便携版，不含内置 Python 环境，体积更小；适合系统已装 Python 或不需要依赖 Python 功能的用户。 |
+
+**macOS**
+
+| 文件 | 说明 |
+| --- | --- |
+| `DG-LAB-Client-<version>-macos-universal.dmg` | 推荐。通用二进制，同时支持 Intel 与 Apple Silicon。 |
+| `DG-LAB-Client-<version>-macos-universal.zip` | 同上的 ZIP 形式，供偏好免安装或自行分发时使用。 |
+
+**Linux**
+
+| 文件 | 说明 |
+| --- | --- |
+| `DG-LAB-Client-<version>-linux-x64.AppImage` | 推荐。免安装，`chmod +x` 后直接运行，兼容多数发行版。 |
+| `DG-LAB-Client-<version>-Linux.deb` | Debian / Ubuntu 系。 |
+| `DG-LAB-Client-<version>-Linux.rpm` | Fedora / RHEL / openSUSE 系。 |
+| `DG-LAB-Client-<version>-Linux.tar.gz` | 通用压缩包，含内置 Python 环境。 |
+| `DG-LAB-Client-<version>-linux-x64-without-Python.tar.gz` | 精简版，不含内置 Python 环境。 |
+
+> 带 `.asc` 后缀的文件是对应产物的 GPG 签名；`SHA256SUMS*.txt` 用于下载后校验完整性；`manifest.json` 供客户端自动更新使用，普通用户无需手动下载。
+
+### 方式二：从源码编译
+
+适用于自行构建、修改代码或参与开发的场景。
+
+1. 依赖：Qt 6.12.1（Core、Gui、Network、Qml、Quick、QuickControls2、QuickDialogs2、WebSockets、Bluetooth、Widgets、Concurrent）与支持 C++20 模块的编译器（GCC 14+ / Clang 20+ / MSVC 19.4+）；项目以 C++23 编译。
 2. 配置：`cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/path/to/qt`
 3. 编译：`cmake --build build --config Release`
 4. 运行：可执行文件在 `build/Release`，同级的 `config/`、`assets/`、`python/` 由构建自动复制。
