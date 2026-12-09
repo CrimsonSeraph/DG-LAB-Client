@@ -130,6 +130,8 @@ void unity_sdk_free_objects(USdkObjects* list);
 
 无论 `auto_attach` 取何值，**字段读取与对象查找都必须在游戏主线程调用**。后台线程直接访问托管对象可能崩溃。
 
+`unity_sdk_init` 会一次性加载全部程序集与类型（对应 V3 的 `update()` 语义），首次初始化耗时高于旧版，程序集越多越明显。建议进游戏主线程后尽早调用，并且整个进程只调用一次，把这笔开销留在启动阶段。
+
 ### 值容器与类型
 
 `USdkValue` 是定长 POD，`read` / `invoke` 通过 `USdkType` 决定使用哪个成员：
@@ -221,3 +223,4 @@ if (unity_sdk_invoke(clsSub, sub, "getTotal", USDK_INT, nullptr, 0, &count) != U
 - **线程约束**：`find_objects` 与所有 `read` / `invoke` 都必须在 Unity 主线程执行，建议挂在游戏自身的 `Update` / `LateUpdate` 等价时机上。
 - **实例缓存失效**：读档、切场景或对象被销毁后，缓存的 `void*` 会失效。若出现连续读取异常，重新执行 `find_objects` 并刷新实例指针。
 - **句柄复用**：`USdkClass` 在同一个后端会话内稳定，无需每次读取前重新 `find_class`。
+- **对象查找与 Unity 版本**：`unity_sdk_find_objects` 底层由 V3 的 `find_objects_of_type` 实现，内部使用已废弃（obsolete）的 `FindObjectsOfType`；较新的 Unity 版本会在控制台给出告警，查找行为本身仍然可用。

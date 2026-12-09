@@ -1,225 +1,166 @@
-> [!NOTE]\
-> 有新的功能建议或者Bug可以提交Issues (当然你也可以尝试自己修改代码后提交到该仓库\
-> New feature suggestions or bugs can be commit as issues. Of course, you can also try modifying the code yourself and then commit it to the repository.
-> > Dome
-> > - [Phasmophobia Cheat](https://github.com/issuimo/PhasmophobiaCheat/tree/main)
-> > - [Sausage Man](https://github.com/issuimo/SausageManCheat)
+﻿# UnityResolve-V3
 
-> 如果编译器支持请打开SEH选项 \
-> If your compiler supports it, please enable SEH option. \
-> 对于高版本安卓程序崩溃的可能问题请参阅 [link](https://github.com/issuimo/UnityResolve.hpp/issues/11) \
-> For potential issues related to crashes in higher version Android programs, please refer to the link [link](https://github.com/issuimo/UnityResolve.hpp/issues/11)
-<hr>
-<h3 align="center">简要概述 (Brief overview)</h3>
-<hr>
+UnityResolve-V3 是一个用于在 C++ 中访问 Unity C# 类、字段、方法和属性的库。它提供了一个简单的接口，使开发者能够轻松地与 Unity 的 C# 代码进行交互。
 
-# UnityResolve.hpp
-> ### 支持的平台 (Supported platforms)
-> - [X] Windows
-> - [X] Android
-> - [X] Linux
-> - [X] IOS
-> - [X] HarmonyOS
-> ### 类型 (Type)
-> - [X] Camera
-> - [X] Transform
-> - [X] Component
-> - [X] Object (Unity)
-> - [X] LayerMask
-> - [X] Rigidbody
-> - [x] MonoBehaviour
-> - [x] Renderer
-> - [x] Mesh
-> - [X] Behaviour
-> - [X] Physics
-> - [X] GameObject
-> - [X] Collider
-> - [X] Vector4
-> - [X] Vector3
-> - [X] Vector2
-> - [X] Quaternion
-> - [X] Bounds
-> - [X] Plane
-> - [X] Ray
-> - [X] Rect
-> - [X] Color
-> - [X] Matrix4x4
-> - [X] Array
-> - [x] String
-> - [x] Object (C#)
-> - [X] Type (C#)
-> - [X] List
-> - [X] Dictionary
-> - [X] Animator
-> - [X] CapsuleCollider
-> - [X] BoxCollider
-> - [X] Time
-> - [X] FieldInfo
-> - More...
-> ### 功能 (Function)
-> - [X] Mono注入 (Mono Inject)
-> - [X] DumpToFile
-> - [X] 附加线程 (Thread Attach / Detach)
-> - [X] 修改静态变量值 (Modifying the value of a static variable)
-> - [X] 获取对象 (Obtaining an instance)
-> - [X] 创建C#字符串 (Create C# String)
-> - [X] 创建C#数组 (Create C# Array)
-> - [X] 创建C#对象 (Create C# instance)
-> - [X] 世界坐标转屏幕坐标/屏幕坐标转世界坐标 (WorldToScreenPoint/ScreenToWorldPoint)
-> - [X] 获取继承子类的名称 (Get the name of the inherited subclass)
-> - [X] 获取函数地址(变量偏移) 及调用(修改/获取) (Get the function address (variable offset) and invoke (modify/get))
-> - [x] 获取Gameobject组件 (Get GameObject component)
-> - More...
-<hr>
-<h3 align="center">功能使用 (How to use)</h3>
-<hr>
+---
 
-#### 使用GLM (use glm)
-[GLM](https://github.com/g-truc/glm)
-> ``` C++
-> #define USE_GLM
-> #include "UnityResolve.hpp"
-> ```
+## 相关依赖
+- [GLM Library](https://github.com/g-truc/glm)
+---
 
-#### 更改平台 (Change platform)
-> ``` c++
-> #define WINDOWS_MODE 1 // 如果需要请改为 1 | 1 if you need
-> #define ANDROID_MODE 0
-> #define LINUX_MODE 0
-> ```
+## 使用示例
 
-#### 初始化 (Initialization)
-> ``` c++
-> UnityResolve::Init(GetModuleHandle(L"GameAssembly.dll | mono.dll"), UnityResolve::Mode::Mono);
-> // Linux or Android
-> UnityResolve::Init(dlopen(L"GameAssembly.so | mono.so", RTLD_NOW), UnityResolve::Mode::Mono);
-> ```
-> 参数1: dll句柄 \
-> Parameter 1: DLL handle \
-> 参数2: 使用模式 \
-> Parameter 2: Usage mode
-> - Mode::Il2cpp
-> - Mode::Mono
+### 初始化
+- 通过 `unity::set_params` 设置 Unity 模式和模块句柄。
+- 通过 `unity::update` 更新 UnityResolve 的状态。
+``` c++
+unity::set_params(unity::UnityMode::IL2CPP, GetModuleHandleW(L"GameAssembly.dll"));
+unity::update();
+```
+### 访问 C# 类、字段、方法和属性
 
-#### 附加线程 (Thread Attach / Detach)
-> ``` c++
-> // C# GC Attach
-> UnityResolve::ThreadAttach();
-> 
-> // C# GC Detach
-> UnityResolve::ThreadDetach();
-> ```
+#### 宏定义
 
-#### Mono注入 (Mono Inject)
-> ``` c++
-> UnityResolve::AssemblyLoad assembly("./MonoCsharp.dll");
-> UnityResolve::AssemblyLoad assembly("./MonoCsharp.dll", "MonoCsharp", "Inject", "MonoCsharp.Inject:Load()");
-> ```
+- `UTYPE(type)`：用于指定对象类型。
+- `UNITY_ACCESS`：引入 `unity::access` 命名空间。
+- `UNITY_UDL`：引入 `unity::udl` 命名空间。
 
-#### 获取函数地址(变量偏移) 及调用(修改/获取) (Get the function address (variable offset) and invoke (modify/get))
-> ``` c++
-> const auto assembly = UnityResolve::Get("assembly.dll | 程序集名称.dll");
-> const auto pClass   = assembly->Get("className | 类名称");
->                    // assembly->Get("className | 类名称", "*");
->                    // assembly->Get("className | 类名称", "namespace | 空间命名");
-> 
-> const auto field       = pClass->Get<UnityResolve::Field>("Field Name | 变量名");
-> const auto fieldOffset = pClass->Get<std::int32_t>("Field Name | 变量名");
-> const int  time        = pClass->GetValue<int>(obj Instance | 对象地址, "time");
->                       // pClass->GetValue(obj Instance*, name);
->                        = pClass->SetValue<int>(obj Instance | 对象地址, "time", 114514);
->                       // pClass->SetValue(obj Instance*, name, value);
-> const auto method      = pClass->Get<UnityResolve::Method>("Method Name | 函数名");
->                       // pClass->Get<UnityResolve::Method>("Method Name | 函数名", { "System.String" });
->                       // pClass->Get<UnityResolve::Method>("Method Name | 函数名", { "*", "System.String" });
->                       // pClass->Get<UnityResolve::Method>("Method Name | 函数名", { "*", "", "System.String" });
->                       // pClass->Get<UnityResolve::Method>("Method Name | 函数名", { "*", "System.Int32", "System.String" });
->                       // pClass->Get<UnityResolve::Method>("Method Name | 函数名", { "*", "System.Int32", "System.String", "*" });
->                       // "*" == ""
-> 
-> const auto functionPtr = method->function;
-> 
-> const auto method1 = pClass->Get<UnityResolve::Method>("method name1 | 函数名称1");
-> const auto method2 = pClass->Get<UnityResolve::Method>("method name2 | 函数名称2");
-> 
-> method1->Invoke<int>(114, 514, "114514");
-> // Invoke<return type>(args...);
->
-> // Cast<return type, args...>(void);
-> // Cast(UnityResolve::MethodPointer<return type, args...>&);
-> const UnityResolve::MethodPointer<void, int, bool> ptr = method2->Cast<void, int, bool>();
-> ptr(114514, true);
->
-> UnityResolve::MethodPointer<void, int, bool> add;
-> ptr = method1->Cast(add);
->
-> std::function<void(int, bool)> add2;
-> method->Cast(add2);
->
-> UnityResolve::Field::Variable<Vector3, Player> syncPos;
-> syncPos.Init(pClass->Get<UnityResolve::Field>("syncPos"));
-> auto pos = syncPos[playerInstance];
-> auto pos = syncPos.Get(playerInstance);
->
-> ```
+``` c++
+#define UTYPE(type) unity::util::TypeIdentity<type>{}
+#define UNITY_ACCESS using namespace unity::access;
+#define UNITY_UDL using namespace unity::udl;
+```
 
-#### 转存储到文件 (DumpToFile)
-> ``` C++
-> UnityResolve::DumpToFile("./output/");
-> ```
+#### UDL 支持
 
-#### 创建C#字符串 (Create C# String)
-> ``` c++
-> const auto str     = UnityResolve::UnityType::String::New("string | 字符串");
-> std::string cppStr = str.ToString();
-> ```
+- UDL 用于简化 C# 类和字段的访问。
+- 通过 `"_class"` 获取 C# 类。
+- 通过 `"_field"` 获取 C# 字段。
+- `:` 用于分隔程序集名称、类名称、字段名称。
 
-#### 创建C#数组 (Create C# Array)
-> ``` c++
-> const auto assembly = UnityResolve::Get("assembly.dll | 程序集名称.dll");
-> const auto pClass   = assembly->Get("className | 类名称");
-> const auto array    = UnityResolve::UnityType::Array<T>::New(pClass, size);
-> std::vector<T> cppVector = array.ToVector();
-> ```
+``` c++
+const auto class_result = "Test.dll:Player"_class;
+const auto& name_filed = "Test.dll:Player:name"_field;
+```
+> 注意：`"_class"` 和 `"_field"` 返回是 `std::optional<std::weak_ptr<T>>` 请务必检查结果是否有效。
 
-#### 创建C#对象 (Create C# instance)
-> ``` c++
-> const auto assembly = UnityResolve::Get("assembly.dll | 程序集名称.dll");
-> const auto pClass   = assembly->Get("className | 类名称");
-> const auto pGame    = pClass->New<Game*>();
-> ```
+#### 获取 C# 类
+``` c++
+const auto class_result = "Test.dll:Player"_class;
+// 等效于: unity::find_class("Test.dll", "Player");
+```
+#### 获取 C# 字段
+``` c++
+const auto& name_filed = "Test.dll:Player:name"_field;
+// 等效于: unity::find_field("Test.dll", "Player", "name");
+```
 
-#### 获取对象 (Obtaining an instance)
-> ``` c++
-> const auto assembly = UnityResolve::Get("assembly.dll | 程序集名称.dll");
-> const auto pClass   = assembly->Get("className | 类名称");
-> std::vector<Player*> playerVector = pClass->FindObjectsByType<Player*>();
-> // FindObjectsByType<return type>(void);
-> playerVector.size();
-> ```
+#### 获取 C# 方法、属性
 
-#### 世界坐标转屏幕坐标/屏幕坐标转世界坐标 (WorldToScreenPoint/ScreenToWorldPoint)
-> ``` c++
-> Camera* pCamera = UnityResolve::UnityType::Camera::GetMain();
-> Vector3 point   = pCamera->WorldToScreenPoint(Vector3, Eye::Left);
-> Vector3 world   = pCamera->ScreenToWorldPoint(point, Eye::Left);
-> ```
+- 其中 `UTYPE()` 用于指定获取的对象类型，支持以下类型：UnityMethod、 UnityField。
+- C# 属性编译后会生成 `get_xxx` 和 `set_xxx` 方法，分别用于获取和设置属性值。
+- 支持函数重载
 
-#### 获取继承子类的名称 (Get the name of the inherited subclass)
-> ``` c++
-> const auto assembly = UnityResolve::Get("UnityEngine.CoreModule.dll");
-> const auto pClass   = assembly->Get("MonoBehaviour");
-> Parent* pParent     = pClass->FindObjectsByType<Parent*>()[0];
-> std::string child   = pParent->GetType()->GetFullName();
-> ```
+``` c++
+const auto& hp_set_field = class_[UTYPE(unity::UnityMethod), "set_hp"];
+const auto& hp_set_field = class_[UTYPE(unity::UnityMethod), "hit_player", {"System.String", "System.Single"}];
+```
 
-#### 获取Gameobject组件 (Get GameObject component)
-> ``` c++
-> std::vector<T*> objs = gameobj->GetComponents<T*>(UnityResolve::Get("assembly.dll")->Get("class")));
->                     // gameobj->GetComponents<return type>(Class* component)
-> std::vector<T*> objs = gameobj->GetComponentsInChildren<T*>(UnityResolve::Get("assembly.dll")->Get("class")));
->                     // gameobj->GetComponentsInChildren<return type>(Class* component)
-> std::vector<T*> objs = gameobj->GetComponentsInParent<T*>(UnityResolve::Get("assembly.dll")->Get("class")));
->                     // gameobj->GetComponentsInParent<return type>(Class* component)
-> ```
+---
 
+### 使用访问器
+
+- 使用 `UNITY_ACCESS` 后，可以通过 `Class` 的下标运算符访问字段、方法和属性。
+
+#### 访问字段
+
+- 使用 `[offset()]` 进行字段访问器初始化。
+- 使用 `Class[]` 进行字段访问。
+- 字段访问器返回的是 `T&`，其中 `T` 是字段类型。
+
+``` c++
+Field<unity::api::csharp::String*> name;
+Player::name[name.offset()];
+
+const auto& name_value = player[name]; // T&
+```
+
+#### 访问方法
+
+- 使用 `[call()]` 进行方法访问器初始化。
+- 使用 `Class[]` 进行非静态方法访问。
+- 方法访问器返回的是 `Method<T, Args...>`，其中 `T` 是返回类型，`Args...` 是参数类型。
+- 静态方法可以直接调用，而非静态方法需要通过对象调用。
+
+``` c++
+// 非静态方法
+Method<void, Player*, int> set_hp;
+Player::set_hp[hp_set_field.call()];
+
+// 静态方法
+Method<void, int> set_hp_static;
+Player::set_hp_static[hp_static_field.call()];
+
+player[set_hp](114514); // 调用非静态方法
+set_hp_static(114514); // 调用静态方法
+```
+
+#### 访问属性
+
+- 使用 `[call()]` 进行属性访问器初始化，需要提供 getter 和 setter 方法的调用，可以只提供其中一个，但不能都省略，且不能调用未提供的方法。
+- 使用 `Class[]` 进行非静态属性访问。
+- 属性访问器返回的是 `Property<T, Class>`，其中 `T` 是属性类型，`Class` 是类类型（默认 `void`）。
+- 静态属性可以直接调用，而非静态属性需要通过对象调用。
+
+``` c++
+Property<int, Player> hp_access;
+Player::hp_access[hp_field_get.call(), hp_field_set.call()];
+
+player[hp_access] = 114514; // 设置属性值
+int hp = player[hp_access]; // 获取属性值
+```
+
+### 简单示例
+
+``` c++
+UNITY_ACCESS;
+UNITY_UDL;
+
+namespace {
+    class Player : public Class {
+    public:
+        inline static Field<unity::api::csharp::String*> name;
+        inline static Field<int> hp;
+        inline static Method<void, Player*, int> set_hp;
+        inline static Method<void, int> set_hp_static;
+        inline static Property<int, Player> hp_access;
+    };
+
+    auto use() -> void {
+        const auto class_result = "Test.dll:Player"_class;
+        const auto& class_ = *class_result->lock();
+
+        const auto& name_filed = "Test.dll:Player:name"_field;
+        const auto& hp_field = *class_[UTYPE(unity::UnityField), "hp"]->lock();
+
+        constexpr auto method = UTYPE(unity::UnityMethod);
+
+        auto& hp_set_field = *class_[method, "set_hp"]->lock();
+        auto& hp_static_field = *class_[method, "set_hp_static"]->lock();
+        auto& hp_field_set = *class_[method, "hp_access_set"]->lock();
+        auto& hp_field_get = *class_[method, "hp_access_get"]->lock();
+
+        Player::hp[hp_field.offset()];
+        Player::set_hp[hp_set_field.call()];
+        Player::set_hp_static[hp_static_field.call()];
+        Player::hp_access[hp_field_get.call(), hp_field_set.call()];
+
+        Player player;
+        player[Player::hp] = 114514;
+        player[Player::set_hp](114514);
+        Player::set_hp_static(114514);
+        player[Player::hp_access] = 114514;
+        [[maybe_unused]] int hp = player[Player::hp_access];
+    }
+} // namespace
+```

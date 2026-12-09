@@ -71,16 +71,32 @@ This product bundles the C++ implementation of the QR Code generator library, us
 
 ---
 
-## 5. UnityResolve.hpp — MIT
+## 5. UnityResolve-V3 — MIT
 
-Copyright (c) 2023 遂沫
+This product bundles `UnityResolve.hpp`, the single-header Unity runtime access layer provided by the UnityResolve-V3 project. It is licensed under the MIT License.
 
-This product bundles UnityResolve.hpp. It is licensed under the MIT License.
+- Source: [`third_party/UnityResolve/UnityResolve.hpp`](third_party/UnityResolve/UnityResolve.hpp), taken from commit `5b3cba740799aaff4acfffc569cc2a0f467efadb` (master)
+- License: [`third_party/UnityResolve/LICENSE`](third_party/UnityResolve/LICENSE)
+- Upstream: <https://github.com/1992724048/UnityResolve-V3>
+- Local modification: the redundant `explicit(false) operator const T()` overload was removed for MSVC compatibility (C2373/C2333); see the note at the top of the file.
 
-- Source: [`third_party/UnityResolve/UnityResolve.hpp`](third_party/UnityResolve/UnityResolve.hpp)
-- License: [`third_party/UnityResolve/LICENSE.MIT`](third_party/UnityResolve/LICENSE)
+The license text is shipped alongside the component in `third_party/UnityResolve/LICENSE`, keeping the upstream file name. Upstream ships that file as an unfilled MIT template with the copyright line left blank, so no copyright holder is asserted here.
 
-The MIT license text is shipped alongside the component in `third_party/UnityResolve/LICENSE`.
+---
+
+## 6. GLM — MIT
+
+Copyright (c) 2005 - G-Truc Creation
+
+This product uses OpenGL Mathematics (GLM) 1.0.1 as the math type dependency of UnityResolve-V3: `UnityResolve.hpp` does not compile without it. It is brought in as a git submodule at `third_party/glm` rather than as a vendored copy.
+
+Upstream releases GLM under a dual license, either The Happy Bunny License (a modified MIT License) or the MIT License. This product uses it under the MIT License.
+
+- Source: [`third_party/glm/`](third_party/glm/), a git submodule pinned to commit `0af55ccecd98d4e5a8d1fad7de25ba429d60e863` (tag 1.0.1)
+- License: [`third_party/glm/copying.txt`](third_party/glm/copying.txt)
+- Upstream: <https://github.com/g-truc/glm.git>
+
+Both license texts ship inside the submodule in `third_party/glm/copying.txt`, each naming the same copyright holder.
 
 ---
 
@@ -93,7 +109,8 @@ The MIT license text is shipped alongside the component in `third_party/UnityRes
 | nlohmann/json       | MIT          | `third_party/nlohmann/LICENSE.MIT`                    |
 | miniz               | MIT          | `third_party/miniz/LICENSE`                           |
 | qrcodegen           | MIT          | embedded in `qrcodegen.hpp` / `qrcodegen.cpp` headers |
-| UnityResolve.hpp    | MIT          | `third_party/UnityResolve/LICENSE`                    |
+| UnityResolve-V3     | MIT          | `third_party/UnityResolve/LICENSE`                    |
+| glm                 | MIT          | `third_party/glm/copying.txt`                         |
 
 ---
 
@@ -103,7 +120,7 @@ Each third-party component listed above is governed solely by its own license. T
 
 - The project's own code is licensed under GPL-3.0-only.
 - The Qt framework is governed by LGPLv3.
-- nlohmann/json, miniz, qrcodegen, and UnityResolve.hpp are governed by the MIT License.
+- nlohmann/json, miniz, qrcodegen, UnityResolve-V3, and glm are governed by the MIT License.
 
 You must comply with the terms of each license when distributing this software. For details, refer to the full license texts listed above.
 

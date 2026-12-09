@@ -174,7 +174,9 @@ add_library(UnityResolve INTERFACE)
 target_include_directories(UnityResolve
 	INTERFACE "${UNITY_RESOLVE_INCLUDE_DIR}"
 )
-target_compile_features(UnityResolve INTERFACE cxx_std_17)
+# UnityResolve（V3）硬依赖 glm 且要求 C++23
+target_compile_features(UnityResolve INTERFACE cxx_std_23)
+target_link_libraries(UnityResolve INTERFACE glm)
 if(NOT WIN32)
 	target_link_libraries(UnityResolve INTERFACE ${CMAKE_DL_LIBS})
 endif()
