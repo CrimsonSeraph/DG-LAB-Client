@@ -129,7 +129,7 @@ DG-LAB-Client/
 }
 ```
 
-**热重载**是「重读 + 通知」：三个文件各用 `QFileSystemWatcher` 监听文件与其所在目录，外部写入后去抖 300 ms，由同一个 `ConfigManager` 实例调 `reload()` 整体替换内存数据，再沿 listener 链下发（`notify_listeners` → `AppConfig::invalidate_caches` + `notify_config_changed("main"/"system"/"user"/"all")`）。`app.devices.<MAC>.*` 与 `app.channels.<A|B>.*` 都是普通配置键，外部手改后约 0.4 s 生效。`DeviceController` 不自带 mtime 快照与轮询定时器，`limits_for()` 直接读配置，订阅「all」变更后比对并广播通道上限。`load()` 是幂等的首次加载，`AppConfig::reload_all()` 走 `reload()` 的真重读链路。
+**热重载**是「重读 + 通知」：三个文件各用 `QFileSystemWatcher` 监听文件与其所在目录，外部写入后去抖 300 ms，由同一个 `ConfigManager` 实例调 `reload()` 整体替换内存数据，再沿 listener 链下发（`notify_listeners` → 该配置对象的 `invalidate_cache()` + `notify_config_changed("main"/"system"/"user")`；每次通知还会带发「all」桶，`save_all()` / `reload_all()` 另发一次全量）。`app.devices.<MAC>.*` 与 `app.channels.<A|B>.*` 都是普通配置键，外部手改后约 0.4 s 生效。`DeviceController` 不自带 mtime 快照与轮询定时器，`limits_for()` 直接读配置，订阅「all」变更后比对并广播通道上限。`load()` 是幂等的首次加载，`AppConfig::reload_all()` 走 `reload()` 的真重读链路。
 
 三条行为边界：
 

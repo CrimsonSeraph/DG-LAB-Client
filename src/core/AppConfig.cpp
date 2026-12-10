@@ -495,14 +495,14 @@ void AppConfig::setup_listeners() {
     }
 
     main_config_->add_listener([this](const nlohmann::json&) {
-        invalidate_caches();
+        main_config_obj_.invalidate_cache();
         notify_config_changed("main");
     });
     LOG_MODULE("AppConfig", "setup_listeners", LOG_DEBUG, "主配置监听器已添加");
 
     if (user_config_) {
         user_config_->add_listener([this](const nlohmann::json&) {
-            invalidate_caches();
+            user_config_obj_.invalidate_cache();
             notify_config_changed("user");
         });
         LOG_MODULE("AppConfig", "setup_listeners", LOG_DEBUG, "用户配置监听器已添加");
@@ -510,7 +510,7 @@ void AppConfig::setup_listeners() {
 
     if (system_config_) {
         system_config_->add_listener([this](const nlohmann::json&) {
-            invalidate_caches();
+            system_config_obj_.invalidate_cache();
             notify_config_changed("system");
         });
         LOG_MODULE("AppConfig", "setup_listeners", LOG_DEBUG, "系统配置监听器已添加");
