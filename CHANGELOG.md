@@ -20,6 +20,8 @@
 - **AppStream 元数据**: 新增 `packaging/top.crimsonseraph.dglab-client.metainfo.xml`，Linux 构建安装 `appstreamcli` 并校验元数据
 - **QML BOM 清理**: 新增 `.github/actions/strip-qml-bom` composite action，三平台统一清理 QML 文件 BOM
 - **依据标签筛选波形**: 于 `WavePage.qml` 与 `WaveSelectDialog.qml` 中新增波形筛选功能，选择筛选模式（OR / AND）并选择标签将自动刷新波形列表，同时在 `WaveLibrary.cppm/.cpp` 中实现筛选相关功能
+- **输出安全策略**: 新增输出安全策略类 `OutputSafetyPolicy` 并在 `DeviceController` 接管输出：重连后从 0 斜坡爬升；正常变化受 max_instant_delta 约束，超阈值先阶跃再按步长收敛
+- **SDK-LOG**: 新增为 SDK 与插件使用的日志函数，允许 SDK 与插件输出日志并保存
 
 ### Changed
 
@@ -38,6 +40,7 @@
 - **UnityResolve-V3 第三方库引入**: 新增 [UnityResolve-V3](/third_party/UnityResolve/UnityResolve.hpp) 作为 `UnitySDK` 核心
 - **GLM 子模块引入**: 以 git 子模块方式引入 [GLM](https://github.com/g-truc/glm) 1.0.1（commit `0af55ccecd98d4e5a8d1fad7de25ba429d60e863`）到 `third_party/glm`，作为 UnityResolve-V3 的数学类型依赖
 - **构建标准与编码选项**: C++ 标准由 20 升到 23；MSVC 同时全局启用 `/utf-8`
+- **日志优化**: 针对重复、频繁日志进行优化，同时补全各个类中日志信息
 
 ### Fixed
 
@@ -48,6 +51,8 @@
 - **Clang 模块告警**: 对 `dglab_modules` 抑制 `-Wno-include-angled-in-module-purview`
 - **CMP0177 策略**: 显式设置 CMP0177 策略，消除 CMake 兼容性告警
 - **桌面入口描述**: `.desktop` 的 `Comment` 不再与 `Name` 重复
+- **配置缓存失效判定**: 修正为分文件判定而非单文件变动全部失效
+- **补齐默认配置文件**: 依据 `DefaultConfigs` 默认配置补齐 `config/` 下配置文件各个字段
 
 ## [v2.6.0] - 2026-11-23
 
