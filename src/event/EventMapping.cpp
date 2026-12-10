@@ -489,8 +489,8 @@ EventChannelConfig read_channel_config(const std::string& channel) {
         return config;
     }
     const nlohmann::json object = read_subtree(channel_key(normalized));
-    if (object.empty()) {
-        // 全局键缺失，旧键迁移一次
+    // 判据是被迁移的字段本身是否缺失：出厂默认只写 ramp 子键，子树非空不代表 limit/safety 已迁移
+    if (!object.contains("limit") && !object.contains("safety")) {
         migrate_channel_config(normalized, config);
         return config;
     }
@@ -608,7 +608,8 @@ void write_channel_config(const std::string& channel, const EventChannelConfig& 
     if (!is_output_channel(normalized)) {
         return;
     }
-    nlohmann::json object = nlohmann::json::object();
+    // 合并写：通道子树还带 ramp 等同级键，整份替换会把它们抹掉
+    nlohmann::json object = read_subtree(channel_key(normalized));
     object["limit"] = config.limit;
     object["safety"] = config.safety;
     write_subtree(channel_key(normalized), object);

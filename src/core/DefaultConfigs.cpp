@@ -100,6 +100,29 @@ nlohmann::json DefaultConfigs::get_default_config(const std::string& config_name
                         {"export_dir", "./log/handle"}
                     }}
                 }},
+                // 下发安全策略：重连从 0 斜坡、瞬时变化阈值；DeviceController 只读，界面不写
+                {"channels", {
+                    {"A", {
+                        {"ramp", {
+                            {"enabled", true},
+                            {"reconnect_from_zero", true},
+                            {"limit_decrease", true},
+                            {"max_instant_delta", 20},
+                            {"ramp_step", 1},
+                            {"tick_ms", 50}
+                        }}
+                    }},
+                    {"B", {
+                        {"ramp", {
+                            {"enabled", true},
+                            {"reconnect_from_zero", true},
+                            {"limit_decrease", true},
+                            {"max_instant_delta", 20},
+                            {"ramp_step", 1},
+                            {"tick_ms", 50}
+                        }}
+                    }}
+                }},
                 {"output", {
                     {"default_device", ""}
                 }},

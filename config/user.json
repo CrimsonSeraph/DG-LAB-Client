@@ -3,7 +3,8 @@
     "app": {
         "ui": {
             "theme": "classic",
-            "font_size": 16
+            "font_size": 16,
+            "tray_hint_shown": false
         },
         "log": {
             "auto": {
@@ -20,6 +21,34 @@
                 "export_level_above": true,
                 "export_dir": "./log/handle"
             }
+        },
+        "channels": {
+            "A": {
+                "ramp": {
+                    "enabled": true,
+                    "reconnect_from_zero": true,
+                    "limit_decrease": true,
+                    "max_instant_delta": 20,
+                    "ramp_step": 1,
+                    "tick_ms": 50
+                }
+            },
+            "B": {
+                "ramp": {
+                    "enabled": true,
+                    "reconnect_from_zero": true,
+                    "limit_decrease": true,
+                    "max_instant_delta": 20,
+                    "ramp_step": 1,
+                    "tick_ms": 50
+                }
+            }
+        },
+        "output": {
+            "default_device": ""
+        },
+        "update": {
+            "last_check": 0
         }
     },
     "version": "1.0",

@@ -72,6 +72,7 @@
 | `__priority` | int | `2` | 配置文件优先级，固定对应 `user.json` |
 | `app.ui.theme` | string | `classic` | 界面主题 |
 | `app.ui.font_size` | int | `16` | 界面字号 |
+| `app.ui.tray_hint_shown` | bool | `false` | Windows 11 托盘折叠区提示是否已弹过 |
 | `app.log.auto.export_level` | int | `0` | 自动导出日志等级，枚举同 `console_level` |
 | `app.log.auto.export_only_level` | bool | `false` | 自动导出是否仅导出指定等级 |
 | `app.log.auto.export_level_above` | bool | `true` | 自动导出是否导出指定等级及以上 |
@@ -82,6 +83,20 @@
 | `app.log.manual.export_only_level` | bool | `false` | 手动导出是否仅导出指定等级 |
 | `app.log.manual.export_level_above` | bool | `true` | 手动导出是否导出指定等级及以上 |
 | `app.log.manual.export_dir` | string | `./log/handle` | 手动导出目录 |
+| `app.channels.A.ramp.enabled` | bool | `true` | A 通道安全策略开关，`false` 时直通目标值 |
+| `app.channels.A.ramp.reconnect_from_zero` | bool | `true` | A 通道重连后从 0 斜坡 |
+| `app.channels.A.ramp.limit_decrease` | bool | `true` | A 通道下降是否受阈值限制 |
+| `app.channels.A.ramp.max_instant_delta` | int | `20` | A 通道单次瞬时变化上限 |
+| `app.channels.A.ramp.ramp_step` | int | `1` | A 通道每个 tick 的斜坡步长 |
+| `app.channels.A.ramp.tick_ms` | int | `50` | A 通道斜坡 tick 周期（毫秒） |
+| `app.channels.B.ramp.enabled` | bool | `true` | B 通道安全策略开关，`false` 时直通目标值 |
+| `app.channels.B.ramp.reconnect_from_zero` | bool | `true` | B 通道重连后从 0 斜坡 |
+| `app.channels.B.ramp.limit_decrease` | bool | `true` | B 通道下降是否受阈值限制 |
+| `app.channels.B.ramp.max_instant_delta` | int | `20` | B 通道单次瞬时变化上限 |
+| `app.channels.B.ramp.ramp_step` | int | `1` | B 通道每个 tick 的斜坡步长 |
+| `app.channels.B.ramp.tick_ms` | int | `50` | B 通道斜坡 tick 周期（毫秒） |
+| `app.output.default_device` | string | `""` | 默认输出设备 MAC；空字符串表示自动评选 |
+| `app.update.last_check` | int | `0` | 上次检查更新的时间戳 |
 | `version` | string | `1.0` | 配置版本号，固定字段 |
 | `DGLABClient` | string | `DG-LAB-Client` | 配置归属标识，固定字段 |
 
@@ -133,6 +148,21 @@ app.channels.<A|B>.limit / safety
 ```
 
 界面展示与下发取 `min(limit, safety)`。设备管理页编辑时只写被编辑的单个键，回读走 `DeviceController::limitsFor(mac, channel)`。
+
+#### 下发安全策略
+
+`OutputSafetyPolicy` 按「端点 × 通道」维护下发状态，端点是 `ble:<归一化 MAC>` 或 `ws:app`。端点初次连接、断开重连（蓝牙链路上下线、中转客户端数 0↔N）后一律从 0 斜坡爬到目标值，不论目标值多大都不瞬间到位；连上之后的正常变化在阈值内瞬时生效，超出阈值时先阶跃「一个阈值」再按步长收敛。
+
+| 字段路径 | 类型 | 说明 |
+| --- | --: | --- |
+| `app.channels.<A\|B>.ramp.enabled` | bool | `false` 时直通目标值，不做任何限幅 |
+| `app.channels.<A\|B>.ramp.reconnect_from_zero` | bool | 重连后是否从 0 斜坡；`false` 时按阈值直接判定 |
+| `app.channels.<A\|B>.ramp.limit_decrease` | bool | `false` 时下降不受阈值限制（瞬时降低） |
+| `app.channels.<A\|B>.ramp.max_instant_delta` | int | 单次瞬时变化上限，缺省 20；`0` 表示任何变化都走斜坡 |
+| `app.channels.<A\|B>.ramp.ramp_step` | int | 每个 tick 的斜坡步长，缺省 1 |
+| `app.channels.<A\|B>.ramp.tick_ms` | int | 斜坡 tick 周期（毫秒），缺省 50 |
+
+目标 10 → 50、阈值 20 时先阶跃到 30，再按 `ramp_step` 逐 tick 爬到 50。键缺失或非法时取上表缺省值；两通道的 `tick_ms` 取较大值作为定时器周期。热重载后生效，与其它配置键相同。
 
 #### UI 与设备提示
 
