@@ -59,6 +59,8 @@ bool Module::is_mounted_on_channel(const std::string& channel) const {
 void Module::mount_channel(const std::string& channel) {
     std::string norm = normalize_channel_local(channel);
     if (norm.empty()) {
+        LOG_MODULE("Module", "mount_channel", LOG_WARN,
+            "挂载通道被忽略，通道名无效: " << channel << "，模块: " << name_);
         return;
     }
     // 避免重复挂载
@@ -68,11 +70,13 @@ void Module::mount_channel(const std::string& channel) {
         }
     }
     channels_.push_back(norm);
+    LOG_MODULE("Module", "mount_channel", LOG_INFO, "模块已挂载通道: " << name_ << " <- " << norm);
 }
 
 void Module::unmount_channel(const std::string& channel) {
     std::string norm = normalize_channel_local(channel);
     channels_.erase(std::remove(channels_.begin(), channels_.end(), norm), channels_.end());
+    LOG_MODULE("Module", "unmount_channel", LOG_DEBUG, "模块卸载通道: " << name_ << " <- " << norm);
 }
 
 int Module::get_min_period_ms() const {
@@ -89,10 +93,16 @@ int Module::get_min_period_ms() const {
 
 void Module::add_value(const ModuleValue& value) {
     values_.push_back(value);
+    LOG_MODULE("Module", "add_value", LOG_DEBUG,
+        "模块注册数值: " << name_ << "/" << value.get_id() << "，查询周期: "
+                         << query_period_to_text(value.get_query_period()));
 }
 
 void Module::set_all_values_period(QueryPeriod period) {
     for (auto& value : values_) {
         value.set_query_period(period);
     }
+    LOG_MODULE("Module", "set_all_values_period", LOG_DEBUG,
+        "模块整体调整查询周期: " << name_ << "，周期: " << query_period_to_text(period)
+                                 << "，数值数量: " << values_.size());
 }

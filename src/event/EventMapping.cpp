@@ -8,6 +8,8 @@ module;
 #include "core/DglabCoreHeaders.hpp"
 #include "event/DglabEventHeaders.hpp"
 
+#include "core/DebugLog_macros.hpp"
+
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -244,6 +246,7 @@ namespace {
     void write_subtree(const std::string& key, const nlohmann::json& value) {
         AppConfig& config = AppConfig::instance();
         if (!config.is_initialized()) {
+            LOG_MODULE("EventMapping", "write_subtree", LOG_WARN, "配置系统未初始化，映射写入已丢弃: " << key);
             return;
         }
         config.set_value_with_name<nlohmann::json>(key, value, USER_CONFIG_NAME);
@@ -364,6 +367,9 @@ namespace {
             config.limit = read_int(*entry_it, "limit", config.limit);
             config.safety = read_int(*entry_it, "safety", config.safety);
             write_channel_config(channel, config);
+            LOG_MODULE("EventMapping", "migrate_channel_config", LOG_INFO,
+                "通道配置已从旧模块键迁移: 通道 " << channel << "，limit " << config.limit << "，safety "
+                                                 << config.safety);
             return true;
         }
         return false;
@@ -613,6 +619,8 @@ void write_channel_config(const std::string& channel, const EventChannelConfig& 
     object["limit"] = config.limit;
     object["safety"] = config.safety;
     write_subtree(channel_key(normalized), object);
+    LOG_MODULE("EventMapping", "write_channel_config", LOG_INFO,
+        "通道配置已写入: 通道 " << normalized << "，limit " << config.limit << "，safety " << config.safety);
 }
 
 /// @brief 写入模块输出配置
@@ -655,6 +663,9 @@ void write_event_config(const std::string& module_name, const std::string& event
     object["frames"] = config.frames;
     object["options"] = options_object;
     write_subtree(mapping_key(module_name, "events." + event_id), object);
+    LOG_MODULE("EventMapping", "write_event_config", LOG_INFO,
+        "事件配置已写入: " << module_name << "/" << event_id << "，帧数 " << config.frames << "，子选项数 "
+                          << config.options.size());
 }
 
 void write_option_output(const std::string& module_name, const std::string& event_id,
@@ -697,6 +708,8 @@ void remove_option_output(const std::string& module_name, const std::string& eve
     }
     options_object.erase(option_id);
     write_subtree(key, options_object);
+    LOG_MODULE("EventMapping", "remove_option_output", LOG_DEBUG,
+        "子选项映射已清除: " << module_name << "/" << event_id << "." << option_id);
 }
 
 std::vector<std::string> apply_set_conflicts(const std::string& module_name, const std::string& channel,

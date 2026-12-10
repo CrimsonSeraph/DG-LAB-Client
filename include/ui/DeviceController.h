@@ -441,6 +441,7 @@ private:
     int relay_limit_b_ = 0;                              ///< 中转回执记录的 B 通道上限
     int cached_limit_a_ = -1;                            ///< 上次广播的 A 通道上限
     int cached_limit_b_ = -1;                            ///< 上次广播的 B 通道上限
+    bool reload_pending_ = false;                        ///< 是否有一次已排队的配置重载待执行（合并连续 all 派发）
     QHash<const IOutputDevice*, int> connection_order_;  ///< 设备实例 → 连接顺序序号
     int connection_seq_ = 0;                             ///< 连接顺序发号器
     const IOutputDevice* last_default_output_ = nullptr; ///< 上次评选出的默认设备（用于判定链路切换）

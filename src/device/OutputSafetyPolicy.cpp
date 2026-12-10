@@ -5,10 +5,14 @@
 
 module;
 
+#include "core/DglabCoreHeaders.hpp"
 #include "device/DglabDeviceHeaders.hpp"
+
+#include "core/DebugLog_macros.hpp"
 
 module Dglab.Device;
 
+import Dglab.Core;
 import :OutputSafetyPolicy;
 
 namespace {
@@ -19,11 +23,27 @@ namespace {
 } // namespace
 
 void OutputSafetyPolicy::set_config(Channel channel, const Config& config) {
+    // 先归一化到局部副本，参与比较的入参与最终生效值保持一致
+    Config next = config;
+    if (next.tick_ms <= 0) next.tick_ms = 50;
+    if (next.ramp_step <= 0) next.ramp_step = 1;
+    if (next.max_instant_delta < 0) next.max_instant_delta = 0;
+
     Config& target = config_ref(channel);
-    target = config;
-    if (target.tick_ms <= 0) target.tick_ms = 50;
-    if (target.ramp_step <= 0) target.ramp_step = 1;
-    if (target.max_instant_delta < 0) target.max_instant_delta = 0;
+    // 逐字段比较 Config 的全部数据成员；未变化则不记日志
+    const bool changed = target.enabled != next.enabled
+        || target.reconnect_from_zero != next.reconnect_from_zero || target.limit_decrease != next.limit_decrease
+        || target.max_instant_delta != next.max_instant_delta || target.ramp_step != next.ramp_step
+        || target.tick_ms != next.tick_ms;
+    target = next;
+    if (!changed) {
+        return;
+    }
+    LOG_MODULE("OutputSafetyPolicy", "set_config", LOG_DEBUG,
+        "下发安全策略配置已更新: 通道 " << (channel == Channel::A ? "A" : "B") << "，启用 "
+                                        << (target.enabled ? "是" : "否") << "，tick " << target.tick_ms
+                                        << "ms，ramp_step " << target.ramp_step << "，max_instant_delta "
+                                        << target.max_instant_delta);
 }
 
 void OutputSafetyPolicy::on_connected(const std::string& endpoint, Channel channel, std::int64_t now_ms) {
@@ -33,10 +53,15 @@ void OutputSafetyPolicy::on_connected(const std::string& endpoint, Channel chann
     state.ramp_target = 0;
     state.last_tick_ms = now_ms;
     state.mode = config_ref(channel).reconnect_from_zero ? State::Mode::FromZeroRamp : State::Mode::Idle;
+    LOG_MODULE("OutputSafetyPolicy", "on_connected", LOG_INFO,
+        "端点已连接，安全策略从零起算: " << endpoint << "，通道 " << (channel == Channel::A ? "A" : "B")
+                                       << "，模式 " << (state.mode == State::Mode::FromZeroRamp ? "归零斜坡" : "空闲"));
 }
 
 void OutputSafetyPolicy::on_disconnected(const std::string& endpoint, Channel channel) {
     states_.erase(std::make_pair(endpoint, static_cast<int>(channel)));
+    LOG_MODULE("OutputSafetyPolicy", "on_disconnected", LOG_INFO,
+        "端点已断开，安全策略状态已清除: " << endpoint << "，通道 " << (channel == Channel::A ? "A" : "B"));
 }
 
 void OutputSafetyPolicy::reset(const std::string& endpoint, Channel channel) {
@@ -44,6 +69,8 @@ void OutputSafetyPolicy::reset(const std::string& endpoint, Channel channel) {
     state.last_sent = 0;
     state.ramp_target = 0;
     state.mode = State::Mode::Idle;
+    LOG_MODULE("OutputSafetyPolicy", "reset", LOG_DEBUG,
+        "安全策略已重置: " << endpoint << "，通道 " << (channel == Channel::A ? "A" : "B"));
 }
 
 OutputSafetyPolicy::Result OutputSafetyPolicy::next(const std::string& endpoint, Channel channel,

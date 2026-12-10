@@ -6,7 +6,10 @@
 
 module;
 
+#include "core/DglabCoreHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
+
+#include "core/DebugLog_macros.hpp"
 
 // miniz 3.0.2（MIT，third_party/miniz）：仅使用内存 zip 读写 API
 #include <miniz.h>
@@ -20,6 +23,7 @@ module;
 module Dglab.Wave;
 
 // 主模块实现单元对分区与其它模块没有隐式可见性
+import Dglab.Core;
 import :WaveImportExport;
 import :Wave;
 
@@ -222,6 +226,8 @@ QString wave_io::build_json(const std::vector<Wave>& waves, QStringList& notes) 
             notes.append(QStringLiteral("《%1》缺少 V3 帧").arg(label));
         }
     }
+    LOG_MODULE("WaveImportExport", "build_json", LOG_DEBUG,
+        "生成导出 JSON：波形 " << waves.size() << " 个，备注 " << notes.size() << " 条");
     return QString::fromStdString(array.dump(4));
 }
 
@@ -236,6 +242,8 @@ bool wave_io::parse_json(const QString& text, std::vector<Wave>& waves, QStringL
     }
     catch (const std::exception&) {
         error = QStringLiteral("JSON 解析失败：文件不是合法的 JSON 文本");
+        LOG_MODULE("WaveImportExport", "parse_json", LOG_DEBUG,
+            "JSON 解析异常：输入 " << text.size() << " 字符");
         return false;
     }
 
@@ -268,6 +276,8 @@ bool wave_io::parse_json(const QString& text, std::vector<Wave>& waves, QStringL
         }
         waves.push_back(wave);
     }
+    LOG_MODULE("WaveImportExport", "parse_json", LOG_DEBUG,
+        "JSON 解析完成：波形 " << waves.size() << " 个，跳过 " << skipped.size() << " 条");
     return true;
 }
 
@@ -320,6 +330,8 @@ bool wave_io::parse_zip(const QByteArray& archive, std::vector<ZipEntry>& entrie
         }
         if (unsafe_entry_name(name)) {
             skipped.append(QStringLiteral("「%1」的条目名是绝对路径或含 ..，已拒绝").arg(name));
+            LOG_MODULE("WaveImportExport", "parse_zip", LOG_WARN,
+                "拒绝路径穿越条目：" << name.left(80).toStdString());
             continue;
         }
         if (static_cast<qint64>(stat.m_uncomp_size) > ZIP_MAX_ENTRY_BYTES) {
@@ -356,6 +368,9 @@ bool wave_io::parse_zip(const QByteArray& archive, std::vector<ZipEntry>& entrie
         mz_free(raw);
     }
     mz_zip_reader_end(&zip_archive);
+    LOG_MODULE("WaveImportExport", "parse_zip", LOG_DEBUG,
+        "zip 解析完成：条目 " << entries.size() << " 个，跳过 " << skipped.size() << " 条，解压总量 "
+                             << total_bytes << " 字节");
     return true;
 }
 
@@ -368,6 +383,8 @@ bool wave_io::parse_pulse(const QString& text, const QString& name, Wave& wave, 
     }
     if (!content.startsWith(QString::fromLatin1(PULSE_PREFIX))) {
         error = QStringLiteral("文件不是 .pulse 波形：内容缺少 %1 前缀").arg(QString::fromLatin1(PULSE_PREFIX));
+        LOG_MODULE("WaveImportExport", "parse_pulse", LOG_DEBUG,
+            "《" << name.toStdString() << "》缺少 .pulse 前缀，内容 " << content.size() << " 字符");
         return false;
     }
     const QString trimmed_name = name.trimmed();
@@ -434,5 +451,7 @@ bool wave_io::build_zip(const std::vector<ZipEntry>& entries, QByteArray& out, Q
     out = QByteArray(static_cast<const char*>(buffer), static_cast<qsizetype>(size));
     mz_free(buffer);
     mz_zip_writer_end(&zip_archive);
+    LOG_MODULE("WaveImportExport", "build_zip", LOG_DEBUG,
+        "zip 生成完成：条目 " << entries.size() << " 个，归档 " << out.size() << " 字节");
     return true;
 }

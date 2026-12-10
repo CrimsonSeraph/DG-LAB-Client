@@ -6,9 +6,12 @@
 
 module;
 
+#include "core/DglabCoreHeaders.hpp"
 #include "event/DglabEventHeaders.hpp"
 #include "module/DglabModuleHeaders.hpp"
 #include "wave/DglabWaveHeaders.hpp"
+
+#include "core/DebugLog_macros.hpp"
 
 #include <QString>
 #include <QStringList>
@@ -25,6 +28,7 @@ module;
 module Dglab.Event;
 
 // 主模块实现单元对分区没有隐式可见性：自己的分区与用到的兄弟分区都要显式 import
+import Dglab.Core;
 import Dglab.EventModel;
 import Dglab.Module;
 import Dglab.Wave;
@@ -120,6 +124,7 @@ void EventEngine::configure(const std::string& module_name, const std::vector<Ev
     }
     for (const EventDefinition& definition : definitions) {
         if (definition.id.empty() || definition.trigger.value_id.empty()) {
+            LOG_MODULE("EventEngine", "configure", LOG_WARN, "事件定义缺少 id 或触发值，已跳过: " << module_name);
             continue;
         }
         RuntimeEvent event;
@@ -176,6 +181,9 @@ void EventEngine::configure(const std::string& module_name, const std::vector<Ev
         }
         module.events[event.id] = event;
     }
+    LOG_MODULE("EventEngine", "configure", LOG_DEBUG,
+        "事件引擎已配置: " << module_name << "，事件数 " << module.events.size() << "，默认通道 "
+                          << module.default_channel);
     modules_[module_name] = module;
 }
 
@@ -184,6 +192,7 @@ void EventEngine::remove_module(const std::string& module_name) {
         return;
     }
     modules_.erase(module_name);
+    LOG_MODULE("EventEngine", "remove_module", LOG_DEBUG, "事件模块已注销: " << module_name);
     for (std::map<std::pair<std::string, std::string>, LastValue>::iterator value_it = last_values_.begin();
         value_it != last_values_.end();) {
         if (value_it->first.first == module_name) {
@@ -195,6 +204,7 @@ void EventEngine::remove_module(const std::string& module_name) {
 }
 
 void EventEngine::clear() {
+    LOG_MODULE("EventEngine", "clear", LOG_DEBUG, "事件引擎状态已清空，模块数 " << modules_.size());
     for (std::map<std::string, ModuleState>::iterator module_it = modules_.begin();
         module_it != modules_.end(); ++module_it) {
         for (std::map<std::string, RuntimeEvent>::iterator event_it = module_it->second.events.begin();

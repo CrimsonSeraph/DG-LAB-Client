@@ -7,6 +7,8 @@ module;
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "core/DebugLog_macros.hpp"
+
 #include <QDebug>
 #include <QProcess>
 #include <QRegularExpression>
@@ -15,11 +17,15 @@ module;
 module Dglab.Core;
 
 // 主模块实现单元对分区没有隐式可见性：自己的分区也要显式 import
+import :DebugLog;
 import :ProcessChecker;
 
 bool ProcessChecker::isRunning(const QString& processName, bool caseSensitive) {
     if (processName.isEmpty())
         return false;
+
+    LOG_MODULE("ProcessChecker", "isRunning", LOG_DEBUG,
+        "进程检测开始: " << processName.toStdString() << "，区分大小写 " << (caseSensitive ? "是" : "否"));
 
     QProcess process;
     QString output;
@@ -89,5 +95,6 @@ bool ProcessChecker::isRunning(const QString& processName, bool caseSensitive) {
 
 #endif
 
+    LOG_MODULE("ProcessChecker", "isRunning", LOG_DEBUG, "进程未运行: " << processName.toStdString());
     return false;
 }

@@ -8,6 +8,8 @@ module;
 
 #include "core/DglabCoreHeaders.hpp"
 
+#include "core/DebugLog_macros.hpp"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QStandardPaths>
@@ -17,6 +19,7 @@ module Dglab.Core;
 
 // 主模块实现单元对分区没有隐式可见性：自己的分区也要显式 import
 import :AppPaths;
+import :DebugLog;
 
 namespace {
     /// @brief 把相对路径解析到指定基准目录，绝对路径原样归一化
@@ -74,6 +77,8 @@ bool AppPaths::seed_config_dir(QString* error) {
 
     const QDir target(target_dir);
     const QStringList names = source_dir.entryList(QStringList() << "*.json", QDir::Files);
+    LOG_MODULE("AppPaths", "seed_config_dir", LOG_DEBUG,
+        "配置目录播种开始: " << target_dir.toStdString() << "，候选配置数 " << names.size());
     for (const QString& name : names) {
         const QString source_path = source_dir.filePath(name);
         const QString target_path = target.filePath(name);
@@ -87,11 +92,14 @@ bool AppPaths::seed_config_dir(QString* error) {
             }
             return false;
         }
+        LOG_MODULE("AppPaths", "seed_config_dir", LOG_INFO, "已播种配置文件: " << name.toStdString());
     }
+    LOG_MODULE("AppPaths", "seed_config_dir", LOG_INFO, "配置目录播种完成: " << target_dir.toStdString());
     return true;
 #else
     // 其他平台的配置目录就在资源目录内，无需播种
     Q_UNUSED(error);
+    LOG_MODULE("AppPaths", "seed_config_dir", LOG_DEBUG, "配置目录无需播种: " << config_dir().toStdString());
     return true;
 #endif
 }

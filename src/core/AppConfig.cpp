@@ -495,7 +495,6 @@ void AppConfig::setup_listeners() {
     }
 
     main_config_->add_listener([this](const nlohmann::json&) {
-        LOG_MODULE("AppConfig", "setup_listeners", LOG_DEBUG, "主配置变更，失效缓存并通知");
         invalidate_caches();
         notify_config_changed("main");
     });
@@ -503,7 +502,6 @@ void AppConfig::setup_listeners() {
 
     if (user_config_) {
         user_config_->add_listener([this](const nlohmann::json&) {
-            LOG_MODULE("AppConfig", "setup_listeners", LOG_DEBUG, "用户配置变更，失效缓存并通知");
             invalidate_caches();
             notify_config_changed("user");
         });
@@ -512,7 +510,6 @@ void AppConfig::setup_listeners() {
 
     if (system_config_) {
         system_config_->add_listener([this](const nlohmann::json&) {
-            LOG_MODULE("AppConfig", "setup_listeners", LOG_DEBUG, "系统配置变更，失效缓存并通知");
             invalidate_caches();
             notify_config_changed("system");
         });
@@ -539,11 +536,9 @@ void AppConfig::invalidate_caches() {
     main_config_obj_.invalidate_cache();
     system_config_obj_.invalidate_cache();
     user_config_obj_.invalidate_cache();
-    LOG_MODULE("AppConfig", "invalidate_caches", LOG_DEBUG, "缓存失效完成");
 }
 
 void AppConfig::notify_config_changed(const std::string& config_name) {
-    LOG_MODULE("AppConfig", "notify_config_changed", LOG_DEBUG, "通知配置变更: " << config_name);
     auto it = config_listeners_.find(config_name);
     if (it != config_listeners_.end()) {
         LOG_MODULE("AppConfig", "notify_config_changed", LOG_DEBUG,

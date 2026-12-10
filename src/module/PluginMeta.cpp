@@ -81,6 +81,10 @@ PluginMeta read_plugin_meta(const std::string& plugin_dir, const std::string& st
     const QDir plugin_root(QString::fromStdString(plugin_dir));
     QFile meta_file(plugin_root.filePath(QString::fromStdString(stem) + QStringLiteral("/plugin.json")));
     if (!meta_file.exists() || !meta_file.open(QIODevice::ReadOnly)) {
+        if (meta_file.exists()) {
+            LOG_MODULE("PluginMeta", "read_plugin_meta", LOG_WARN,
+                "插件元数据无法打开: " << meta_file.fileName().toStdString());
+        }
         return meta;
     }
     // 容错：坏 JSON 或顶层非对象一律视为无侧车，由调用方回退到既有展示名称
@@ -88,6 +92,10 @@ PluginMeta read_plugin_meta(const std::string& plugin_dir, const std::string& st
     const QJsonDocument document = QJsonDocument::fromJson(meta_file.readAll(), &parse_error);
     meta_file.close();
     if (parse_error.error != QJsonParseError::NoError || !document.isObject()) {
+        LOG_MODULE("PluginMeta", "read_plugin_meta", LOG_WARN,
+            "插件元数据解析失败: " << meta_file.fileName().toStdString() << "，原因: "
+                                 << parse_error.errorString().toStdString() << "，顶层为对象: "
+                                 << (document.isObject() ? "是" : "否"));
         return meta;
     }
     const QJsonObject object = document.object();
@@ -98,6 +106,13 @@ PluginMeta read_plugin_meta(const std::string& plugin_dir, const std::string& st
     meta.version = read_string_field(object, "version");
     meta.tags = read_string_list_field(object, "tags");
     meta.events = parse_event_definitions(object);
+    if (meta.display_name.empty()) {
+        LOG_MODULE("PluginMeta", "read_plugin_meta", LOG_WARN,
+            "插件元数据缺少 name 字段，回退到动态库名: " << stem);
+    }
     meta.found = true;
+    LOG_MODULE("PluginMeta", "read_plugin_meta", LOG_DEBUG,
+        "插件元数据已读取: " << stem << "，名称: " << meta.display_name
+                             << "，版本: " << meta.version);
     return meta;
 }

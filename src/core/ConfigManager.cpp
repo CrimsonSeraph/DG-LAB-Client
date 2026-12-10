@@ -157,7 +157,6 @@ static void write_default_config_to_file(const nlohmann::json& config, const std
     }
 }
 
-
 ConfigManager::ConfigManager(const std::string& path)
     : config_path_(path) {
     DebugLog::instance().set_log_level("ConfigManager", LOG_DEBUG);
@@ -244,7 +243,6 @@ bool ConfigManager::reload() {
 }
 
 bool ConfigManager::save() {
-    LOG_MODULE("ConfigManager", "save", LOG_DEBUG, "开始保存配置文件: " << config_path_);
     std::lock_guard<std::recursive_mutex> lock(mutex_);
 
     try {
@@ -274,7 +272,6 @@ bool ConfigManager::save() {
             return false;
         }
         mark_self_write(payload);
-        LOG_MODULE("ConfigManager", "save", LOG_DEBUG, "配置数据已写入文件");
 
         notify_listeners();
         LOG_MODULE("ConfigManager", "save", LOG_INFO, "配置保存成功: " << config_path_);
@@ -485,7 +482,6 @@ std::vector<std::string> ConfigManager::split_key_path(const std::string& key_pa
 }
 
 void ConfigManager::notify_listeners() const {
-    LOG_MODULE("ConfigManager", "notify_listeners", LOG_DEBUG, "开始通知配置监听器，共 " << observers_.size() << " 个");
     for (const auto& listener : observers_) {
         try {
             listener(config_);
@@ -494,7 +490,6 @@ void ConfigManager::notify_listeners() const {
             LOG_MODULE("ConfigManager", "notify_listeners", LOG_ERROR, "监听器执行异常: " << e.what());
         }
     }
-    LOG_MODULE("ConfigManager", "notify_listeners", LOG_DEBUG, "配置监听器通知完成");
 }
 
 ConfigManager::DiskReadResult ConfigManager::read_disk_config(std::string& raw, nlohmann::json& parsed) const {

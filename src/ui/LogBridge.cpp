@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "core/DglabCoreHeaders.hpp"
+#include "core/DebugLog_macros.hpp"
 
 #include "LogBridge.h"
 
@@ -69,6 +70,9 @@ void LogBridge::initialize() {
     // 底层通道级别不按 level_filter_ 限制，切回 DEBUG 时仍可回看历史日志
     DebugLog::instance().set_log_sink_level("qt_ui", LOG_DEBUG);
 
+    LOG_MODULE("LogBridge", "initialize", LOG_INFO,
+        "日志桥接初始化完成：界面级别 " << level_filter_ << "，刷新间隔 200 ms");
+
     emit levelFilterChanged();
 }
 
@@ -93,6 +97,7 @@ QString LogBridge::export_dir_config() const {
 }
 
 void LogBridge::clear() {
+    LOG_MODULE("LogBridge", "clear", LOG_DEBUG, "清空日志面板：" << all_messages_.size() << " 条");
     all_messages_.clear();
     messages_.clear();
     emit messagesChanged();
@@ -106,11 +111,14 @@ bool LogBridge::exportLogs() {
     QString error;
     const bool ok = exporter_.export_log(lines.join(QLatin1Char('\n')), &error);
     if (!ok) {
+        LOG_MODULE("LogBridge", "exportLogs", LOG_WARN, "日志导出失败：" << error.toStdString());
         emit statusMessage(QStringLiteral("日志导出失败：") + error);
         return false;
     }
     // 导出器内部按时间戳生成文件名，不回传路径：取目录中最新写入的那份作为本次结果
     last_export_path_ = newest_export_file(export_dir());
+    LOG_MODULE("LogBridge", "exportLogs", LOG_INFO,
+        "导出日志 " << lines.size() << " 行到 " << last_export_path_.toStdString());
     emit exportChanged();
     return true;
 }
@@ -135,6 +143,7 @@ void LogBridge::setLevelFilter(int level) {
     auto& config = AppConfig::instance();
     config.set_value<int>("app.log.ui_log_level", level_filter_);
     config.save_all();
+    LOG_MODULE("LogBridge", "setLevelFilter", LOG_INFO, "日志面板级别切换为 " << level_filter_);
     emit levelFilterChanged();
 
     // 切换级别后，立即重新过滤并刷新显示
@@ -146,6 +155,7 @@ void LogBridge::setExportLevel(int level) {
     settings.level = std::clamp(level, 0, 3);
     exporter_.set_manual_settings(settings);
     save_export_settings();
+    LOG_MODULE("LogBridge", "setExportLevel", LOG_DEBUG, "手动导出级别设置为 " << settings.level);
 }
 
 void LogBridge::setExportRange(int range) {
@@ -155,11 +165,14 @@ void LogBridge::setExportRange(int range) {
     settings.level_above = (clamped != 2);
     exporter_.set_manual_settings(settings);
     save_export_settings();
+    LOG_MODULE("LogBridge", "setExportRange", LOG_DEBUG,
+        "手动导出范围设置为 " << clamped << "（0 仅该级别 / 1 及以上 / 2 及以下）");
 }
 
 bool LogBridge::setExportDir(const QString& dir) {
     const QString trimmed = dir.trimmed();
     if (trimmed.isEmpty()) {
+        LOG_MODULE("LogBridge", "setExportDir", LOG_WARN, "导出目录为空，已拒绝");
         emit statusMessage(QStringLiteral("导出目录不能为空"));
         return false;
     }
@@ -169,6 +182,8 @@ bool LogBridge::setExportDir(const QString& dir) {
         target.setPath(AppPaths::resolve_app_relative(trimmed));
     }
     if (!target.exists() && !QDir().mkpath(target.absolutePath())) {
+        LOG_MODULE("LogBridge", "setExportDir", LOG_WARN,
+            "导出目录创建失败：" << target.absolutePath().toStdString());
         emit statusMessage(QStringLiteral("导出目录创建失败：") + target.absolutePath());
         return false;
     }
@@ -176,6 +191,7 @@ bool LogBridge::setExportDir(const QString& dir) {
     settings.dir = trimmed.toStdString();
     exporter_.set_manual_settings(settings);
     save_export_settings();
+    LOG_MODULE("LogBridge", "setExportDir", LOG_INFO, "日志导出目录设置为 " << settings.dir);
     return true;
 }
 

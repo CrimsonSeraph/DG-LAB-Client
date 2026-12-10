@@ -1,6 +1,7 @@
 // Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "DebugLog.h"
 #include "QrImageProvider.h"
 
 #include "qrcodegen.hpp"
@@ -12,6 +13,7 @@
 
 QrImageProvider::QrImageProvider()
     : QQuickImageProvider(QQuickImageProvider::Image) {
+    LOG_MODULE("QrImageProvider", "QrImageProvider", LOG_DEBUG, "二维码图像提供者已创建: image://dglabqr");
 }
 
 void QrImageProvider::set_text(const QString& text) {
@@ -25,6 +27,10 @@ QImage QrImageProvider::requestImage(const QString& id, QSize* size, const QSize
     const int target = (requestedSize.isValid() && requestedSize.width() > 0) ? requestedSize.width() : fallback;
 
     if (text_.isEmpty()) {
+        // 未配对时每次页面重建都会走到这里，只记首次
+        if (DebugLogUtil::should_log_once("qr:empty-text")) {
+            LOG_MODULE("QrImageProvider", "requestImage", LOG_DEBUG, "二维码文本为空，返回透明占位图");
+        }
         QImage empty(target, target, QImage::Format_ARGB32);
         empty.fill(Qt::transparent);
         if (size != nullptr) {
@@ -57,6 +63,8 @@ QImage QrImageProvider::requestImage(const QString& id, QSize* size, const QSize
         }
     }
 
+    LOG_MODULE("QrImageProvider", "requestImage", LOG_DEBUG,
+        "二维码生成完成：" << text_.size() << " 字符，模块 " << modules << "，图像 " << image_size << " px");
     if (size != nullptr) {
         *size = image.size();
     }

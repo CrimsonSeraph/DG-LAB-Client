@@ -205,12 +205,16 @@ void DeviceController::initialize() {
     });
 
     // 配置变化（外部手改文件或应用内写入）后按新上下限广播；延到事件循环再读
+    // 一次写盘会连续派发多次 all，这里只保留一次待执行的重载
     AppConfig::instance().add_config_listener("all", [self = QPointer<DeviceController>(this)]() {
-        if (self.isNull()) {
+        if (self.isNull() || self->reload_pending_) {
             return;
         }
+        self->reload_pending_ = true;
         QTimer::singleShot(0, self.data(), [self]() {
             if (!self.isNull()) {
+                // 先清零再重载：排队期间到达的配置会重新排队，执行中出异常也不会把标志卡住
+                self->reload_pending_ = false;
                 self->reload_safety_config();
                 self->refresh_limits();
             }
