@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "PythonRunner.h"
+#include "SdkLog.h"
 
 #include <QByteArray>
 #include <QChar>
@@ -11,6 +12,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 
 namespace {
@@ -85,6 +87,16 @@ namespace {
         write_buffer(buffer, capacity, message, nullptr);
     }
 
+    /// @brief 上报一条失败原因（与 out_stderr 同源，失败说明只在这一处生成）
+    /// @param level 上报级别
+    /// @param reason 失败原因
+    void report_failure(int level, const QByteArray& reason) {
+        // 原因里可能带调用方给的解释器路径，先截断成一条定长消息
+        char message[256];
+        std::snprintf(message, sizeof(message), "%s", reason.constData());
+        dglab_sdk_internal::report_log(level, "dglab_run_python", message);
+    }
+
 } // namespace
 
 int dglab_run_python(const char* interpreter, const char* script_path, const char* args, int timeout_ms,
@@ -96,8 +108,9 @@ int dglab_run_python(const char* interpreter, const char* script_path, const cha
         return DGLAB_PYTHON_ERROR_ARGUMENT;
     }
     if (script_path == nullptr || script_path[0] == '\0') {
-        write_message(out_stderr, out_stderr_cap,
-            QByteArrayLiteral("dglab_run_python: script_path 为空"));
+        const QByteArray reason = QByteArrayLiteral("dglab_run_python: script_path 为空");
+        write_message(out_stderr, out_stderr_cap, reason);
+        report_failure(DGLAB_SDK_LOG_WARN, reason);
         return DGLAB_PYTHON_ERROR_ARGUMENT;
     }
 
@@ -119,6 +132,7 @@ int dglab_run_python(const char* interpreter, const char* script_path, const cha
                                        QStringLiteral("：") + process.errorString())
                                           .toUtf8();
             write_message(out_stderr, out_stderr_cap, reason);
+            report_failure(DGLAB_SDK_LOG_ERROR, reason);
             process.kill();
             process.waitForFinished(kKillTimeoutMs);
             return DGLAB_PYTHON_ERROR_START;
@@ -134,6 +148,8 @@ int dglab_run_python(const char* interpreter, const char* script_path, const cha
             QByteArray note = QByteArrayLiteral("dglab_run_python: 超时 ");
             note += QByteArray::number(effective_timeout);
             note += QByteArrayLiteral(" ms，进程已终止");
+            // 只上报提示本身：partial_err 是子进程输出，已经写进 out_stderr，不再重复上报
+            report_failure(DGLAB_SDK_LOG_WARN, note);
             if (!partial_err.isEmpty()) {
                 note += QByteArrayLiteral("\n");
                 note += partial_err;
@@ -157,6 +173,8 @@ int dglab_run_python(const char* interpreter, const char* script_path, const cha
     catch (...) {
         write_message(out_stderr, out_stderr_cap,
             QByteArrayLiteral("dglab_run_python: SDK 内部错误"));
+        // 捕获分支里只做一次定长上报，避免再分配对象
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "dglab_run_python", "dglab_run_python: SDK 内部错误");
         return DGLAB_PYTHON_ERROR_INTERNAL;
     }
 }

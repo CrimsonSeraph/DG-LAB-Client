@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "PathFinder.h"
+#include "SdkLog.h"
 
 #include <algorithm>
 #include <cctype>
@@ -157,6 +158,9 @@ namespace {
             const std::string value = registry_string_value(HKEY_LOCAL_MACHINE, subkey, L"InstallPath");
             if (!value.empty()) return value;
         }
+        // 两个注册表视图都没登记：Steam 根只剩常见安装目录，属于关键探测失败分支（每次查找只报一条）
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_DEBUG, "registry_steam_install_path",
+            "注册表未登记 Steam 安装路径");
         return std::string();
     }
 
@@ -339,6 +343,22 @@ namespace {
         return std::strlen(path.c_str()) < kPathCapacity ? DGLAB_FIND_FOUND : DGLAB_SDK_ERROR_TRUNCATED;
     }
 
+    /// @brief 写命中结果并上报一条命中诊断
+    /// @param out 结果输出缓冲
+    /// @param path 找到的目录
+    /// @param source 结果来源
+    /// @return 结果状态码
+    /// @note 命中只在初始化或设置变更时发生，命中日志与结果写在这里，调用点不重复上报
+    int finish_result(DglabFindResult* out, const std::string& path, const char* source) {
+        const int code = write_result(out, path, source);
+        // 路径可能很长，缓冲区按定长截断
+        char message[512];
+        std::snprintf(message, sizeof(message), "命中 source=%s path=%s", source, path.c_str());
+        dglab_sdk_internal::report_log(
+            code == DGLAB_FIND_FOUND ? DGLAB_SDK_LOG_INFO : DGLAB_SDK_LOG_WARN, "dglab_find_game_dir", message);
+        return code;
+    }
+
     /// @brief manual 覆盖用的环境变量名：DGLAB_GAME_DIR_<大写下划线标识>
     /// @param game_id 游戏标识
     /// @return 环境变量名
@@ -370,23 +390,31 @@ int dglab_find_game_dir(const char* game_id, DglabFindResult* out) {
     out->source[0] = '\0';
     if (game_id == nullptr || game_id[0] == '\0') return DGLAB_SDK_ERROR_ARGUMENT;
 
+    // 入口一处：查找只在初始化与设置变更时调用，不是热路径。game_id 来自调用方，截断后上报
+    char entry_message[256];
+    std::snprintf(entry_message, sizeof(entry_message), "开始查找 game_id=%s", game_id);
+    dglab_sdk_internal::report_log(DGLAB_SDK_LOG_DEBUG, "dglab_find_game_dir", entry_message);
+
     try {
         const GameProfile* profile = find_profile(std::string(game_id));
-        if (profile == nullptr) return DGLAB_SDK_ERROR_UNKNOWN_GAME;
+        if (profile == nullptr) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "dglab_find_game_dir", "未知的 game_id，SDK 不支持该标识");
+            return DGLAB_SDK_ERROR_UNKNOWN_GAME;
+        }
 
         // 显式覆盖
         const std::string override_path = env_value(override_variable_name(profile->id).c_str());
         if (!override_path.empty() && path_is_directory(fs::path(override_path))) {
-            return write_result(out, override_path, "manual");
+            return finish_result(out, override_path, "manual");
         }
 
         // Steam，注册表与常见路径给的根优先，随后是 vdf 登记的附加库
         for (const RootCandidate& root : steam_root_candidates()) {
             const std::string hit = find_steam_game_dir(root.path, profile->steam_common);
-            if (!hit.empty()) return write_result(out, hit, root.source);
+            if (!hit.empty()) return finish_result(out, hit, root.source);
             for (const std::string& library : extra_library_folders(root.path)) {
                 const std::string library_hit = find_steam_game_dir(library, profile->steam_common);
-                if (!library_hit.empty()) return write_result(out, library_hit, "steam-vdf");
+                if (!library_hit.empty()) return finish_result(out, library_hit, "steam-vdf");
             }
         }
 
@@ -395,7 +423,7 @@ int dglab_find_game_dir(const char* game_id, DglabFindResult* out) {
             for (const std::string& base : standalone_root_candidates()) {
                 const fs::path candidate = fs::path(base) / profile->standalone_folder;
                 if (path_is_directory(candidate)) {
-                    return write_result(out, to_utf8(candidate), "known-path");
+                    return finish_result(out, to_utf8(candidate), "known-path");
                 }
             }
         }
@@ -404,7 +432,12 @@ int dglab_find_game_dir(const char* game_id, DglabFindResult* out) {
         out->found = 0;
         out->path[0] = '\0';
         out->source[0] = '\0';
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "dglab_find_game_dir", "查找过程中抛出异常，已按内部错误返回");
         return DGLAB_SDK_ERROR_INTERNAL;
     }
+    // 未找到一处：所有探测分支都没命中时才走到这里
+    char miss_message[256];
+    std::snprintf(miss_message, sizeof(miss_message), "未找到游戏目录 game_id=%s", game_id);
+    dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "dglab_find_game_dir", miss_message);
     return DGLAB_FIND_NOT_FOUND;
 }

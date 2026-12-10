@@ -348,6 +348,7 @@ set(PLUGIN_HEADERS
 	include/plugin/IPlugin.h
 	include/plugin/PluginHost.h
 	include/plugin/PluginExport.h
+	include/plugin/SdkLog.h
 )
 
 # 界面层（ui）
@@ -1081,6 +1082,7 @@ endforeach()
 add_library(dglab_plugin_sdk SHARED
 	src/plugin/PathFinder.cpp
 	src/plugin/PythonRunner.cpp
+	src/plugin/SdkLog.cpp
 	src/plugin/UnitySDK.cpp
 )
 target_compile_definitions(dglab_plugin_sdk PRIVATE DGLAB_SDK_BUILD)

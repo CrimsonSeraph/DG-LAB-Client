@@ -129,6 +129,19 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 
 > 可用 SDK 相关文档：[plugin-sdk.md](plugin-sdk.md)
 
+### SDK 诊断日志
+
+`dglab_plugin_sdk` 不依赖宿主日志系统，它通过 `include/plugin/SdkLog.h` 的 `dglab_sdk_set_log_callback` 把内部诊断交给宿主；宿主在启动时注册一次，转发成 `PluginSDK` 模块的日志。下面这些事件因此会自动出现在宿主日志页与日志文件里，插件不需要再转发一遍：
+
+- `dglab_find_game_dir()` 未找到目录、未知游戏标识、注册表未登记 Steam 安装路径；
+- `dglab_run_python()` 解释器启动失败、超时、SDK 内部异常；
+- Unity 的 `init` / `attach` / `detach` / `find_class` / `find_objects` 失败（逐帧的 `read` / `invoke` 不在其中）。
+
+两条约定：
+
+- **插件不要调用 `dglab_sdk_set_log_callback`**。那个槽位全局唯一、宿主已占用，插件注册会把它顶掉，之后所有 SDK 诊断静默消失，排查时反而更难定位。
+- 插件自己的日志仍走 `PLUGIN_LOG`（`IPlugin.h`），与 SDK 诊断是两条独立通道：前者记录插件逻辑，后者记录 SDK 内部发生了什么，出问题时两边都要看。
+
 ### 脚本目录约定
 
 | 位置 | 内容 |
@@ -145,10 +158,19 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 
 | 版本号 | 定义位置 | 管什么 |
 | --- | --- | --- |
-| `PLUGIN_API_VERSION` | `include/plugin/plugin_export.h` | 插件接口集合（`IPlugin` / `IPluginHost` 的方法集），宿主加载时校验 |
+| `PLUGIN_API_VERSION` | `include/plugin/PluginExport.h` | 插件接口集合（`IPlugin` / `IPluginHost` 的方法集），宿主加载时校验 |
 | `DGLAB_SDK_VERSION` | `include/plugin/PathFinder.h` | SDK 的 C ABI（函数签名与结果结构），`dglab_sdk_version()` 返回编译期值 |
 
-- 只有 `include/plugin/` 下的内容变化才递增 `PLUGIN_API_VERSION`；`src/**` 与其它 include 子目录的改动不构成插件 ABI 变更。
+ABI 的判定范围只到 `include/plugin/`：`src/**` 与其它 include 子目录的改动一律不构成插件 ABI 变更。
+
+版本号只在**不兼容**时才动，按变更类型区分：
+
+- **增量新增不递增**。新增导出函数、新增头文件、新增宏或枚举值，而既有签名、返回码语义与结构布局都不动 —— 两个版本号都不动。已安装的旧插件在新宿主上照常加载，无需重新编译；旧宿主也不会因为多了一个它不认识的符号而受影响。`include/plugin/SdkLog.h` 与 `dglab_sdk_set_log_callback` 属于这一类，`DGLAB_SDK_VERSION` 保持 1。
+- **破坏性变更必须递增**。改或删既有函数签名、返回码语义、既有结构体布局（加字段、改字段类型或顺序）、删枚举值，递增 `DGLAB_SDK_VERSION`；`IPlugin` / `IPluginHost` 的方法集有增删（虚函数集合变化即 vtable 布局变化），递增 `PLUGIN_API_VERSION`。两类都不兼容时两个一起动。
+- **版本号无法用来探测增量符号**。既然增量新增不递增版本号，`dglab_sdk_version()` 就回答不了「宿主有没有这个新函数」。调用方要么在运行时解析符号，要么把这个符号限制在宿主侧使用 —— `dglab_sdk_set_log_callback` 属于后者：它面向宿主注册，插件不应调用。
+
+两条与分配契约有关：
+
 - 结果结构由调用方分配、SDK 只写定长缓冲，跨 ABI 不传 STL 容器，也不要求两边分配器一致。
 - SDK 不静态链接进插件：静态链会得到第二份副本。
 

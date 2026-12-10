@@ -1,4 +1,5 @@
 #define UNITY_SDK_BUILD
+#include "SdkLog.h"
 #include "UnitySDK.h"
 
 #include <algorithm>
@@ -9,6 +10,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <functional>
 #include <list>
@@ -31,6 +33,9 @@
 #include "UnityResolve.hpp"
 
 namespace {
+
+    // 上报消息缓冲：程序集名与类名来自调用方，先截断再交给宿主日志
+    constexpr std::size_t kLogMessageCapacity = 256;
 
     // 单进程内只允许成功初始化一次
     std::atomic<bool> g_ready{false};      //> SDK 是否已成功初始化
@@ -259,8 +264,14 @@ extern "C" {
 int unity_sdk_version(void) { return USDK_VERSION; }
 
 int unity_sdk_init(void* engine_module, USdkBackend backend, int auto_attach) {
-    if (!engine_module) return USDK_ERR_ARG;
-    if (backend != USDK_MONO && backend != USDK_IL2CPP) return USDK_ERR_BACKEND;
+    if (!engine_module) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_init", "引擎模块句柄为空");
+        return USDK_ERR_ARG;
+    }
+    if (backend != USDK_MONO && backend != USDK_IL2CPP) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_init", "后端类型无效");
+        return USDK_ERR_BACKEND;
+    }
 
     // 重置状态并清理旧句柄
     g_ready.store(false);
@@ -270,14 +281,20 @@ int unity_sdk_init(void* engine_module, USdkBackend backend, int auto_attach) {
         unity::set_params(backend == USDK_MONO ? unity::UnityMode::MONO : unity::UnityMode::IL2CPP,
             engine_module);
         // 装载全部程序集
-        if (!unity::update()) return USDK_ERR_INIT;
+        if (!unity::update()) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "unity_sdk_init", "程序集加载失败");
+            return USDK_ERR_INIT;
+        }
     }
     catch (...) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "unity_sdk_init", "初始化时抛出异常");
         return USDK_ERR_INIT;
     }
 
     g_auto_attach.store(auto_attach != 0);
     g_ready.store(true);
+    dglab_sdk_internal::report_log(DGLAB_SDK_LOG_INFO, "unity_sdk_init",
+        backend == USDK_MONO ? "初始化成功 backend=mono" : "初始化成功 backend=il2cpp");
     return USDK_OK;
 }
 
@@ -290,16 +307,27 @@ void unity_sdk_shutdown(void) {
         unity::unload();
     }
     catch (...) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "unity_sdk_shutdown", "卸载时抛出异常（已忽略）");
     }
+    dglab_sdk_internal::report_log(DGLAB_SDK_LOG_INFO, "unity_sdk_shutdown", "卸载完成");
 }
 
 int unity_sdk_attach(void) {
-    if (!g_ready.load()) return USDK_ERR_INIT;
+    if (!g_ready.load()) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_attach", "SDK 未初始化，无法附加线程");
+        return USDK_ERR_INIT;
+    }
 
     try {
-        return unity::details::thread_attach() ? USDK_OK : USDK_ERR_INIT;
+        if (!unity::details::thread_attach()) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "unity_sdk_attach", "线程附加失败");
+            return USDK_ERR_INIT;
+        }
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_DEBUG, "unity_sdk_attach", "线程附加成功");
+        return USDK_OK;
     }
     catch (...) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "unity_sdk_attach", "附加线程时抛出异常");
         return USDK_ERR_INIT;
     }
 }
@@ -309,26 +337,46 @@ void unity_sdk_detach(void) {
 
     try {
         unity::details::thread_detach();
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_DEBUG, "unity_sdk_detach", "线程解附加完成");
     }
     catch (...) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "unity_sdk_detach", "解附加线程时抛出异常");
     }
 }
 
 int unity_sdk_find_class(const char* assembly_name, const char* class_name, USdkClass* out) {
-    if (!g_ready.load()) return USDK_ERR_INIT;
-    if (!assembly_name || !class_name || !out) return USDK_ERR_ARG;
+    if (!g_ready.load()) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_class", "SDK 未初始化");
+        return USDK_ERR_INIT;
+    }
+    if (!assembly_name || !class_name || !out) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_class", "参数无效");
+        return USDK_ERR_ARG;
+    }
 
     try {
         const auto found = unity::find_class(assembly_name, class_name);
-        if (!found.has_value() || found->expired()) return USDK_EMPTY;
+        if (!found.has_value() || found->expired()) {
+            char message[kLogMessageCapacity];
+            std::snprintf(message, sizeof(message), "未找到类 %s / %s", assembly_name, class_name);
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_class", message);
+            return USDK_EMPTY;
+        }
 
         const auto klass = found->lock();
-        if (!klass) return USDK_EMPTY;
+        if (!klass) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_class", "类对象已失效");
+            return USDK_EMPTY;
+        }
 
         *out = register_class(klass);
+        char message[kLogMessageCapacity];
+        std::snprintf(message, sizeof(message), "命中类 %s / %s", assembly_name, class_name);
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_DEBUG, "unity_sdk_find_class", message);
         return USDK_OK;
     }
     catch (...) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "unity_sdk_find_class", "查找类时抛出异常");
         return USDK_ERR_ARG;
     }
 }
@@ -392,40 +440,69 @@ int unity_sdk_invoke(USdkClass cls, void* obj, const char* method,
 }
 
 int unity_sdk_find_objects(USdkClass cls, USdkObjects* out) {
-    if (!g_ready.load()) return USDK_ERR_INIT;
-    if (!cls || !out) return USDK_ERR_ARG;
+    if (!g_ready.load()) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_objects", "SDK 未初始化");
+        return USDK_ERR_INIT;
+    }
+    if (!cls || !out) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_objects", "参数无效");
+        return USDK_ERR_ARG;
+    }
 
     out->items = nullptr;
     out->count = 0;
 
     try {
         const auto klass = from_handle(cls);
-        if (!klass) return USDK_ERR_ARG;
+        if (!klass) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_objects", "类句柄无效或已卸载");
+            return USDK_ERR_ARG;
+        }
 
         const auto type = klass->type().lock();
-        if (!type) return USDK_EMPTY;
+        if (!type) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_objects", "类类型已失效");
+            return USDK_EMPTY;
+        }
 
         auto* type_ptr = type->type();
-        if (!type_ptr) return USDK_EMPTY;
-        if (!has_find_objects_of_type()) return USDK_EMPTY;
+        if (!type_ptr) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_objects", "类型指针为空");
+            return USDK_EMPTY;
+        }
+        if (!has_find_objects_of_type()) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "unity_sdk_find_objects",
+                "无法解析 FindObjectsOfType(System.Type)");
+            return USDK_EMPTY;
+        }
 
         const AutoAttachScope attach;
         const auto objects = unity::api::engine::Object::find_objects_of_type<unity::api::engine::Object>(type_ptr);
-        if (objects.empty()) return USDK_EMPTY;
+        if (objects.empty()) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_DEBUG, "unity_sdk_find_objects", "未找到对象实例");
+            return USDK_EMPTY;
+        }
 
         out->items = new (std::nothrow) void*[objects.size()];
-        if (!out->items) return USDK_ERR_ARG;
+        if (!out->items) {
+            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "unity_sdk_find_objects", "对象列表分配失败");
+            return USDK_ERR_ARG;
+        }
 
         for (std::size_t i = 0; i < objects.size(); ++i) {
             out->items[i] = objects[i];
         }
         out->count = static_cast<int>(objects.size());
+        char message[kLogMessageCapacity];
+        std::snprintf(message, sizeof(message), "找到 %d 个对象实例", out->count);
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_DEBUG, "unity_sdk_find_objects", message);
         return USDK_OK;
     }
     catch (...) {
         delete[] out->items;
         out->items = nullptr;
         out->count = 0;
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "unity_sdk_find_objects", "查找对象时抛出异常");
         return USDK_ERR_ARG;
     }
 }

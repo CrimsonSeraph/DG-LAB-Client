@@ -224,3 +224,39 @@ if (unity_sdk_invoke(clsSub, sub, "getTotal", USDK_INT, nullptr, 0, &count) != U
 - **实例缓存失效**：读档、切场景或对象被销毁后，缓存的 `void*` 会失效。若出现连续读取异常，重新执行 `find_objects` 并刷新实例指针。
 - **句柄复用**：`USdkClass` 在同一个后端会话内稳定，无需每次读取前重新 `find_class`。
 - **对象查找与 Unity 版本**：`unity_sdk_find_objects` 底层由 V3 的 `find_objects_of_type` 实现，内部使用已废弃（obsolete）的 `FindObjectsOfType`；较新的 Unity 版本会在控制台给出告警，查找行为本身仍然可用。
+
+## SDK：诊断日志回调
+
+SDK 不认识宿主日志系统（`dglab_plugin_sdk` 只依赖 Qt::Core 与 UnityResolve），它把内部诊断通过一个 C 回调交给宿主；宿主在启动时注册一次，转发成 `PluginSDK` 模块的主程序日志。
+
+```cpp
+#include "SdkLog.h"
+
+typedef void (*DglabSdkLogCallback)(int level, const char* function, const char* message, void* user);
+void dglab_sdk_set_log_callback(DglabSdkLogCallback callback, void* user);
+```
+
+| 级别宏 | 值 | 宿主映射 |
+| --- | --- | --- |
+| `DGLAB_SDK_LOG_DEBUG` | 0 | `LOG_DEBUG` |
+| `DGLAB_SDK_LOG_INFO` | 1 | `LOG_INFO` |
+| `DGLAB_SDK_LOG_WARN` | 2 | `LOG_WARN` |
+| `DGLAB_SDK_LOG_ERROR` | 3 | `LOG_ERROR` |
+| `DGLAB_SDK_LOG_NONE` | 4 | `LOG_NONE`；SDK 不会上报该值，留给宿主过滤 |
+
+取值与 `IPlugin.h` 里 `PluginLogLevel` 的枚举序号一一对应，宿主按同一个整数映射，所以回调里直接传宏即可。
+
+上报时机（都不在逐帧路径上）：
+
+- **查找游戏目录**：`dglab_find_game_dir()` 的入口、未知游戏标识、注册表未登记 Steam 安装路径、四个命中分支的结果、目录不存在、最终未找到、内部异常。
+- **运行 Python 脚本**：`script_path` 为空、解释器启动失败（ERROR）、超时（WARN）、SDK 内部异常（ERROR）。子进程非 0 退出与 stdout/stderr 内容仍只走返回码与调用方缓冲，不重复上报。
+- **Unity 运行时**：`unity_sdk_init` / `shutdown` / `attach` / `detach` / `find_class` / `find_objects` 的成功与失败。逐帧的 `read` / `invoke` 一律不上报。
+
+使用约束：
+
+- 未注册回调时诊断静默丢弃，不产生任何输出，行为与没有这套机制时完全一致。
+- 回调可能在任意线程被调用（Unity 游戏线程、插件线程都可能是发起方），实现方自行保证线程安全，不要在回调里做重活。
+- `function` 与 `message` 只在回调期间有效，需要留存请自行拷贝；消息进回调前已截断到 1024 字节。
+- 全局只有一个回调槽位，后注册覆盖先注册；传空指针即注销。
+- 回调抛出的异常在 SDK 内被吞掉，不会穿过 C ABI。
+- 这是增量导出：不改变任何既有函数签名与返回码，`DGLAB_SDK_VERSION` 保持 1。

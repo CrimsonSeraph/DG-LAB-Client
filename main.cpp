@@ -20,6 +20,7 @@
 #include "ModuleBridge.h"
 #include "NoticeBridge.h"
 #include "RuleGraphBridge.h"
+#include "SdkLog.h"
 #include "ThemeManager.h"
 #include "TrayController.h"
 #include "UiConnector.h"
@@ -44,6 +45,7 @@
 #include <QTimer>
 
 #include <iostream>
+#include <string>
 
 import Dglab.Ble;
 // Console 已迁到模块 Dglab.Core（原来的控制台头文件已删除）
@@ -53,6 +55,30 @@ import Dglab.Event;
 import Dglab.Module;
 import Dglab.Rule;
 import Dglab.Wave;
+
+namespace {
+
+    /// @brief 把插件 SDK 的上报级别映射成主程序日志等级
+    /// @param level SDK 回调给的级别，取值见 DGLAB_SDK_LOG_*（与 PluginLogLevel 序号一致）
+    /// @return 主程序日志等级；取值范围外的级别按 WARN 处理
+    LogLevel map_sdk_log_level(int level) {
+        switch (level) {
+        case DGLAB_SDK_LOG_DEBUG:
+            return LOG_DEBUG;
+        case DGLAB_SDK_LOG_INFO:
+            return LOG_INFO;
+        case DGLAB_SDK_LOG_WARN:
+            return LOG_WARN;
+        case DGLAB_SDK_LOG_ERROR:
+            return LOG_ERROR;
+        case DGLAB_SDK_LOG_NONE:
+            return LOG_NONE;
+        default:
+            return LOG_WARN;
+        }
+    }
+
+} // namespace
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -162,6 +188,16 @@ int main(int argc, char* argv[]) {
             LOG_MODULE("main", "main", LOG_WARN, "文件日志启用失败，已降级为不写文件: " << file_log_dir);
         }
     }
+
+    // 插件 SDK 诊断：SDK 内部不认识主程序日志，这里把它的 C 回调转发成 LOG_MODULE。
+    // 注册点必须在控制台/文件日志配置之后、模块与插件初始化之前，全局只注册这一处。
+    dglab_sdk_set_log_callback(
+        [](int level, const char* func_name, const char* message, void*) {
+            std::string method_str = (func_name != nullptr) ? func_name : "";
+            std::string message_str = (message != nullptr) ? message : "";
+            LOG_MODULE("PluginSDK", method_str.c_str(), map_sdk_log_level(level), message_str.c_str());
+        },
+        nullptr);
 
     // 主题令牌（QML 单例 Theme）
     ThemeManager theme;
