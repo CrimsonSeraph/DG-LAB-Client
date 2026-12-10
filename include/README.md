@@ -8,10 +8,10 @@
 | --- | --- | --- |
 | GMF 头集合 `Dglab<层>Headers.hpp` | 只有 `#include`，不含声明；供模块单元的 `module;` 段与门面头前置包含 | `core` `event` `module` `rule` `wave` `ble` `net` `device` |
 | 宏头 `*_macros.hpp` | 零 include，只定义宏（宏不随模块导出） | `core` |
-| 门面头 | `#pragma once` + GMF 头集合 + `import Dglab.<层>;`，供常规 TU 使用 | `core` `event` `rule` `wave` `ble` |
+| 门面头 | `#pragma once` + GMF 头集合 + `import Dglab.<层>;`，供常规 TU 使用 | `core` `event` `rule` `wave` `ble` `device` |
 | 常驻声明头 | 直接写声明、本身就是契约，正常 `#include` | `module/ModuleValue.h` `rule/RuleExpression.hpp` `plugin/` `ui/` |
 
-门面头共 8 个：`core/DebugLog.h`、`core/LogExporter.h`、`core/UpdateManager.h`、`event/EventMath.h`、`rule/RuleGraph.h`、`wave/Wave.h`、`wave/WaveLibrary.h`、`ble/IOutputDevice.h`。
+门面头共 9 个：`core/DebugLog.h`、`core/LogExporter.h`、`core/UpdateManager.h`、`event/EventMath.h`、`rule/RuleGraph.h`、`wave/Wave.h`、`wave/WaveLibrary.h`、`ble/IOutputDevice.h`、`device/DglabDevice.h`。
 
 ## 目录结构
 
@@ -23,7 +23,7 @@ include/
 ├── rule/       # Dglab.Rule 的 GMF 头集合、门面头与求值桥 RuleExpression.hpp
 ├── wave/       # Dglab.Wave 的 GMF 头集合与两个门面头
 ├── ble/        # Dglab.Ble 的 GMF 头集合与输出设备接口门面头
-├── device/     # Dglab.Device 的复合 GMF 头集合
+├── device/     # Dglab.Device 的复合 GMF 头集合与门面头
 ├── net/        # Dglab.Net 的 GMF 头集合
 ├── plugin/     # 插件契约头（常驻声明头，宿主与插件共用）
 ├── ui/         # 界面桥接头（常驻声明头，Q_OBJECT）
@@ -79,7 +79,8 @@ include/
 | 文件 | 形态 | 内容 |
 | --- | --- | --- |
 | `net/DglabNetHeaders.hpp` | GMF 头集合 | QtWebSockets（`QWebSocketServer` / `QWebSocket`）、QNetworkInterface |
-| `device/DglabDeviceHeaders.hpp` | 复合 GMF 头集合 | 串上 `ble` + `event` + `module` 三个 GMF 头集合：数值桥同时用到输入设备信号与数值接口 |
+| `device/DglabDeviceHeaders.hpp` | 复合 GMF 头集合 | 串上 `ble` + `event` + `module` 三个 GMF 头集合：数值桥用到输入设备信号与数值接口，安全策略用到 `<array>` / `<map>` |
+| `device/DglabDevice.h` | 门面头 | `import Dglab.Device;`（`DeviceValueBridge` 与 `OutputSafetyPolicy` 两个分区）；被 `include/ui/DeviceController.h` 使用，模块单元的 GMF 不 include 它 |
 
 ## 七、plugin/
 

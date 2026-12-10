@@ -220,61 +220,79 @@ public:
     }
     /// @brief 注入事件运行时：内置声明在 initialize() 注册、shutdown() 注销（不接管生命周期）
     /// @param runtime 事件运行时，可为空
-    void attach_event_runtime(EventRuntime* runtime) { event_runtime_ = runtime; }
+    inline void attach_event_runtime(EventRuntime* runtime) { event_runtime_ = runtime; }
+
     /// @brief 迁移旧配置映射、注册实例数值、写入初始基线、注册内置声明并连接驱动信号
     void initialize();
+
     /// @brief 注销实例数值模块与内置事件声明（引擎运行期状态一并清掉），重复调用无副作用
     void shutdown();
+
     /// @brief 实例数值模块名（同时是内置事件声明的模块标识）
     /// @return 模块名引用
-    const std::string& module_name() const { return module_name_; }
+    inline const std::string& module_name() const { return module_name_; }
+
     /// @brief 实例显示名（如 爪印 430C）
     /// @return 显示名引用
-    const std::string& display_name() const { return display_name_; }
+    inline const std::string& display_name() const { return display_name_; }
+
     /// @brief 是否已注销
     /// @return 已注销返回 true
-    bool shut_down() const { return shut_down_; }
+    inline bool shut_down() const { return shut_down_; }
+
     /// @brief D0 物理数据是否写入数值（配置 app.devices.paw.d0_values，缺省 false）
     /// @return 写入返回 true
-    bool d0_values_enabled() const { return d0_values_; }
+    inline bool d0_values_enabled() const { return d0_values_; }
+
     /// @brief 气压落值阈值（配置 app.devices.civet.pressure_epsilon，缺省 10，单位 0.01 kPa）
     /// @return 阈值（单位 0.01 kPa）
-    int civet_epsilon() const { return civet_epsilon_; }
+    inline int civet_epsilon() const { return civet_epsilon_; }
+
     /// @brief 因未达阈值被丢弃的气压上报数
     /// @return 上报数
-    int civet_suppressed() const { return civet_suppressed_; }
+    inline int civet_suppressed() const { return civet_suppressed_; }
 
 private:
     /// @brief 接入爪印驱动并订阅其信号
     void initialize_paw();
+
     /// @brief 接入灵猫驱动并订阅其信号
     void initialize_civet();
+
     /// @brief 注册内置事件声明
     void register_builtin_events();
+
     /// @brief 迁移旧版数值映射配置
     void migrate_legacy_mapping();
+
     /// @brief 取爪印驱动实例（未接入时为空）
     /// @return 驱动实例
     PawPrintsBleController* paw_driver() const;
+
     /// @brief 取灵猫驱动实例（未接入时为空）
     /// @return 驱动实例
     CivetBleController* civet_driver() const;
+
     /// @brief 处理设备信息上报
     /// @param indicator_color 指示灯颜色
     /// @param device_type 设备类型
     /// @param battery 电量百分比
     void on_device_info(int indicator_color, int device_type, int battery);
+
     /// @brief 处理触发开始上报
     /// @param event_id 事件 ID
     /// @param param 触发参数
     void on_trigger_started(int event_id, int param);
+
     /// @brief 处理触发取消上报
     /// @param event_id 事件 ID
     void on_trigger_cancelled(int event_id);
+
     /// @brief 处理触发参数变化上报
     /// @param event_id 事件 ID
     /// @param param 触发参数
     void on_param_changed(int event_id, int param);
+
     /// @brief 处理 D0 物理数据上报
     /// @param pressed 是否按下
     /// @param accel 加速度值
@@ -283,16 +301,20 @@ private:
     /// @param angle_z Z 轴角度
     /// @param voltage 外部电压
     void on_physical_data(int pressed, int accel, int angle_x, int angle_y, int angle_z, int voltage);
+
     /// @brief 写入数值并广播变化
     /// @param value_id 数值 ID
     /// @param value 数值
     void set_value(const char* value_id, int value);
+
     /// @brief 处理气压上报（按阈值落值）
     /// @param pressure_raw 气压原始值（单位 0.01 kPa）
     void on_civet_pressure(int pressure_raw);
+
     /// @brief 处理灵猫电量上报
     /// @param percent 电量百分比
     void on_civet_battery(int percent);
+
     /// @brief 写入灵猫数值并广播变化
     /// @param value_id 数值 ID
     /// @param value 数值

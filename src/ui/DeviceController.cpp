@@ -113,14 +113,30 @@ namespace {
         return (channel == 1 || channel == 2) ? channel : 1;
     }
 
+    /// @brief 通道索引转安全策略的通道枚举
+    /// @param index 通道索引（0=A，1=B）
+    /// @return 通道枚举
+    OutputSafetyPolicy::Channel channel_enum(int index) {
+        return index == 1 ? OutputSafetyPolicy::Channel::B : OutputSafetyPolicy::Channel::A;
+    }
+
 } // namespace
 
 DeviceController::DeviceController(QObject* parent)
     : QObject(parent)
     , ip_selector_(new IpSelector(this)) {
+    safety_clock_.start(); // 斜坡时间基准，必须在任何 on_endpoint_* / tick 之前启动
+    safety_timer_.setTimerType(Qt::PreciseTimer);
+    safety_timer_.setInterval(50); // 默认 50ms，reload_safety_config() 按配置覆盖
+    connect(&safety_timer_, &QTimer::timeout, this, &DeviceController::tick_output_safety);
+    safety_timer_.start();
 }
 
-DeviceController::~DeviceController() = default;
+DeviceController::~DeviceController() {
+    safety_timer_.stop();
+    last_target_.clear();
+    last_dispatched_.clear();
+}
 
 void DeviceController::initialize() {
     qr_provider_ = new QrImageProvider();
@@ -140,7 +156,20 @@ void DeviceController::initialize() {
             }
         });
     connect(relay_, &DglabRelayServer::deviceFeedback, this, &DeviceController::deviceFeedback);
-    connect(relay_, &DglabRelayServer::clientCountChanged, this, &DeviceController::appClientCountChanged);
+    // 信号无参：现读客户端数，0↔N 即中转端点上下线
+    connect(relay_, &DglabRelayServer::clientCountChanged, this, [this]() {
+        emit appClientCountChanged();
+        const bool was_active = ws_endpoint_active_;
+        const bool now_active = relay_ != nullptr && relay_->client_count() > 0;
+        if (now_active && !was_active) {
+            ws_endpoint_active_ = true;
+            on_endpoint_connected("ws:app");
+        }
+        else if (!now_active && was_active) {
+            ws_endpoint_active_ = false;
+            on_endpoint_disconnected("ws:app");
+        }
+    });
     connect(relay_, &DglabRelayServer::pairingChanged, this, [this]() {
         update_pairing_url();
         emit pairingChanged();
@@ -182,11 +211,13 @@ void DeviceController::initialize() {
         }
         QTimer::singleShot(0, self.data(), [self]() {
             if (!self.isNull()) {
+                self->reload_safety_config();
                 self->refresh_limits();
             }
         });
     });
     refresh_limits();
+    reload_safety_config();
 
     // 规则引擎命令统一经本类下发（规则层只依赖本类接口）
     connect(&RuleManager::instance(), &RuleManager::rule_command_ready,
@@ -205,15 +236,38 @@ void DeviceController::attach_output(IOutputDevice* output) {
     connect(output, &QObject::destroyed, this, [this, output]() {
         outputs_.removeAll(output);
         connection_order_.remove(output);
+        connected_outputs_.remove(output);
+        const auto it = endpoint_of_.constFind(output);
+        if (it != endpoint_of_.constEnd()) {
+            on_endpoint_disconnected(it.value());
+            endpoint_of_.remove(output);
+        }
         if (last_default_output_ == output) {
             last_default_output_ = nullptr;
         }
     });
     connect(output, &IOutputDevice::outputStateChanged, this, [this, output]() {
+        const bool now_connected = output->connected();
+        const bool was_connected = connected_outputs_.contains(output);
+        if (now_connected && !was_connected) {
+            connected_outputs_.insert(output);
+            endpoint_of_.insert(output, endpoint_for_address(output->device_address()));
+        }
+        else if (!now_connected && was_connected) {
+            connected_outputs_.remove(output);
+            const auto it = endpoint_of_.constFind(output);
+            if (it != endpoint_of_.constEnd()) {
+                on_endpoint_disconnected(it.value());
+                endpoint_of_.remove(output);
+            }
+        }
         if (output->connected()) {
             // 连接顺序用于同类型多台设备时「先连接的优先」评选
             if (!connection_order_.contains(output)) {
                 connection_order_.insert(output, ++connection_seq_);
+            }
+            if (now_connected && !was_connected) {
+                on_endpoint_connected(endpoint_of_.value(output));
             }
             notify_experimental_device(output);
         }
@@ -259,6 +313,12 @@ void DeviceController::detach_output(IOutputDevice* output) {
     }
     outputs_.removeAll(output);
     connection_order_.remove(output);
+    connected_outputs_.remove(output);
+    const auto it = endpoint_of_.constFind(output);
+    if (it != endpoint_of_.constEnd()) {
+        on_endpoint_disconnected(it.value());
+        endpoint_of_.remove(output);
+    }
     if (last_default_output_ == output) {
         last_default_output_ = nullptr;
     }
@@ -524,10 +584,10 @@ QString DeviceController::send_device_strength(const QString& target_device, con
     const int limit = std::min(std::clamp(config.limit, 0, MAX_STRENGTH),
         std::clamp(config.safety, 0, MAX_STRENGTH));
     const int clamped = std::clamp(value, 0, limit);
-    device->set_strength(index + 1, MODE_SET, clamped);
+    route_channel_target(index, endpoint_for_address(target.mac), clamped);
     LOG_MODULE("DeviceController", "send_device_strength", LOG_INFO,
         "通道 " << channel_name_of(index).toStdString() << " 目标设备 " << target.mac.toStdString()
-                << " 下发强度 " << clamped);
+                << " 登记强度 " << clamped << "（安全策略下发）");
     return target.mac;
 }
 
@@ -635,6 +695,10 @@ void DeviceController::disconnectDevice() {
         return;
     }
     relay_->stop();
+    if (ws_endpoint_active_) {
+        ws_endpoint_active_ = false;
+        on_endpoint_disconnected("ws:app");
+    }
     connected_ = false;
     pairing_url_.clear();
     pairing_url_text_.clear();
@@ -933,15 +997,17 @@ void DeviceController::update_channel_output(int index) {
     if (!state.take_output(channel_limit(channel), value)) {
         return;
     }
-    if (!output_target_ready()) {
-        // 无输出目标：不触达下发链路，连接后按当前强度重发
+    const std::string endpoint = endpoint_for_channel(index);
+    if (!output_target_ready() || endpoint.empty()) {
+        // 无可用端点：摘掉该通道的旧端点（否则 tick 会继续驱动它）并记住目标，重连后按当前强度重发
+        route_channel_target(index, std::string(), value);
         state.reset_output();
         return;
     }
+    route_channel_target(index, endpoint, value);
     LOG_MODULE("DeviceController", "update_channel_output", LOG_DEBUG,
         "通道" << channel.toStdString() << " 事件 " << state.event_value << " / 规则 " << state.rule_value
                << " → 最终 " << value);
-    dispatch_strength(index + 1, MODE_SET, value);
 }
 
 void DeviceController::dispatch_strength(int channel, int mode, int value) {
@@ -1127,6 +1193,141 @@ int DeviceController::take_event_wave_writes(int index) {
     const int writes = event_wave_writes_[index];
     event_wave_writes_[index] = 0;
     return writes;
+}
+
+std::string DeviceController::endpoint_for_address(const QString& address) const {
+    return "ble:" + rule_graph_normalize_device(address).toStdString();
+}
+
+std::string DeviceController::endpoint_for_channel(int index) const {
+    if (index < 0 || index > 1) {
+        return {};
+    }
+    // 每通道单选目标：本版唯一目标 coyote 对应默认输出设备，其次是内置中转
+    if (IOutputDevice* device = active_output(index)) {
+        return endpoint_for_address(device->device_address());
+    }
+    if (relay_ != nullptr && relay_->client_count() > 0) {
+        return "ws:app";
+    }
+    return {};
+}
+
+void DeviceController::route_channel_target(int index, const std::string& endpoint, int target) {
+    for (auto it = last_target_.begin(); it != last_target_.end();) {
+        if (it->first.second == index && it->first.first != endpoint) {
+            // 摘掉旧端点时连策略状态一起清：它再接手同一通道时重新从 0 斜坡起
+            safety_.on_disconnected(it->first.first, channel_enum(index));
+            last_dispatched_.erase(it->first);
+            it = last_target_.erase(it);
+        }
+        else {
+            ++it;
+        }
+    }
+    channel_target_[index] = target;
+    if (!endpoint.empty()) {
+        last_target_[{endpoint, index}] = target;
+    }
+}
+
+void DeviceController::on_endpoint_connected(const std::string& endpoint) {
+    const auto now = static_cast<std::int64_t>(safety_clock_.elapsed());
+    for (int channel = 0; channel < 2; ++channel) {
+        safety_.on_connected(endpoint, channel_enum(channel), now);
+        // 丢掉已下发快照，让策略第一条「0」真正发到设备
+        last_dispatched_.erase({endpoint, channel});
+        // 只给当前承载该通道的端点设目标；其它设备保持空闲，
+        // 等它接手时由 route_channel_target 重新登记，并按从 0 斜坡起
+        if (endpoint_for_channel(channel) == endpoint) {
+            last_target_[{endpoint, channel}] = channel_target_[channel];
+        }
+    }
+}
+
+void DeviceController::on_endpoint_disconnected(const std::string& endpoint) {
+    for (int channel = 0; channel < 2; ++channel) {
+        safety_.on_disconnected(endpoint, channel_enum(channel));
+        last_target_.erase({endpoint, channel});
+        last_dispatched_.erase({endpoint, channel});
+    }
+}
+
+std::vector<std::string> DeviceController::active_endpoints() const {
+    std::vector<std::string> endpoints;
+    for (const IOutputDevice* device : online_outputs()) {
+        endpoints.push_back(endpoint_for_address(device->device_address()));
+    }
+    if (relay_ != nullptr && relay_->client_count() > 0) {
+        endpoints.push_back("ws:app");
+    }
+    return endpoints;
+}
+
+void DeviceController::reload_safety_config() {
+    const auto& app = AppConfig::instance();
+    auto read = [&app](const char* prefix) {
+        OutputSafetyPolicy::Config config;
+        config.enabled = app.get_value<bool>(std::string(prefix) + ".enabled", true);
+        config.reconnect_from_zero = app.get_value<bool>(std::string(prefix) + ".reconnect_from_zero", true);
+        config.limit_decrease = app.get_value<bool>(std::string(prefix) + ".limit_decrease", true);
+        config.max_instant_delta = app.get_value<int>(std::string(prefix) + ".max_instant_delta", 20);
+        config.ramp_step = app.get_value<int>(std::string(prefix) + ".ramp_step", 1);
+        config.tick_ms = app.get_value<int>(std::string(prefix) + ".tick_ms", 50);
+        return config;
+    };
+    const auto config_a = read("app.channels.A.ramp");
+    const auto config_b = read("app.channels.B.ramp");
+    safety_.set_config(OutputSafetyPolicy::Channel::A, config_a);
+    safety_.set_config(OutputSafetyPolicy::Channel::B, config_b);
+    // tick 周期取两者较大值，保证慢的一侧不跳步
+    const int tick_ms = std::max(config_a.tick_ms, config_b.tick_ms);
+    if (safety_timer_.interval() != tick_ms) {
+        safety_timer_.setInterval(tick_ms);
+    }
+}
+
+void DeviceController::tick_output_safety() {
+    const auto now = static_cast<std::int64_t>(safety_clock_.elapsed());
+    // 快照：dispatch 会触达设备驱动，同步回调可能改动 last_target_
+    const auto targets = last_target_;
+    for (const auto& [key, target] : targets) {
+        const auto& endpoint = key.first;
+        const int channel = key.second;
+        const auto result = safety_.next(endpoint, channel_enum(channel), target, now);
+        if (!result.changed) {
+            continue;
+        }
+        if (last_target_.find(key) == last_target_.end()) {
+            continue; // 本轮已被摘除
+        }
+        auto it = last_dispatched_.find(key);
+        if (it != last_dispatched_.end() && it->second == result.value) {
+            continue;
+        }
+        dispatch_channel_value(endpoint, channel, result.value);
+        last_dispatched_[key] = result.value;
+    }
+}
+
+void DeviceController::dispatch_channel_value(const std::string& endpoint, int channel, int value) {
+    const QString text = QString::fromStdString(endpoint);
+    if (text.startsWith(QStringLiteral("ble:"))) {
+        // 按端点整串匹配而不是走 active_output()：通道目标可以指向非默认设备
+        for (IOutputDevice* candidate : outputs_) {
+            if (!candidate->connected() || !candidate->output_capable()) {
+                continue;
+            }
+            if (endpoint_for_address(candidate->device_address()) == endpoint) {
+                candidate->set_strength(channel + 1, MODE_SET, value);
+                return;
+            }
+        }
+        return;
+    }
+    if (text.startsWith(QStringLiteral("ws:")) && relay_ != nullptr && relay_->client_count() > 0) {
+        relay_->send_strength(channel + 1, MODE_SET, value);
+    }
 }
 
 // moc -i 的原始输出：元对象定义

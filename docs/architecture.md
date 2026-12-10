@@ -24,10 +24,10 @@ DG-LAB-Client 是单体桌面应用，C++23 + Qt6/QML，按层划分目录、依
 | `Dglab.Rule` | 2：Rule、RuleManager | 规则与规则图 |
 | `Dglab.Wave` | 5：TagCatalog、TagRule、Wave、WaveImportExport、WaveLibrary | 波形库与标签 |
 | `Dglab.Ble` | 8：BleDeviceManager、CivetBleController、CivetFrames、IOutputDevice、OpossumBleController、OpossumFrames、PawFrames、PawPrintsBleController | 蓝牙驱动，`Qt::Bluetooth` 为 PUBLIC 链接 |
-| `Dglab.Device` | 1：DeviceValueBridge | 设备数值桥 |
+| `Dglab.Device` | 2：DeviceValueBridge、OutputSafetyPolicy | 设备数值桥与下发安全策略 |
 | `Dglab.Net` | 2：DglabRelayServer、IpSelector | 中转服务与网卡地址选择，`Qt::WebSockets` 为 PUBLIC 链接 |
 
-共 40 个分区，其中 14 个是 Q_OBJECT 分区。模块间依赖边与分区名单见 [module-graph.json](module-graph.json)：`modules[]` 给模块名与分区，`edges[]` 给依赖（仅实现级依赖标 `kind: impl`），另有排除项、长期保留项与已知问题三个短块。
+共 41 个分区，其中 14 个是 Q_OBJECT 分区。模块间依赖边与分区名单见 [module-graph.json](module-graph.json)：`modules[]` 给模块名与分区，`edges[]` 给依赖（仅实现级依赖标 `kind: impl`），另有排除项、长期保留项与已知问题三个短块。
 
 文件布局：
 
@@ -41,7 +41,7 @@ DG-LAB-Client 是单体桌面应用，C++23 + Qt6/QML，按层划分目录、依
 - **Ui 层 16 个桥接类**：常规头 + 常规 TU，`Dglab.Ui` 不建立。含 AppBridge、EventBridge、LogBridge、NoticeBridge、ThemeManager、UpdateBridge、MarketBridge、ModuleBridge、ModuleBannerImageProvider 等。
 - **`ModuleValue`**：`include/module/ModuleValue.h` 与 `src/module/ModuleValue.cpp` 随每个插件一起编译，插件侧构造数值要用它。
 - **`RuleExpression`**：`include/rule/RuleExpression.hpp` 与 `src/rule/RuleExpression.cpp`，常规 TU。
-- **门面头**：`DebugLog.h`、`LogExporter.h`、`UpdateManager.h`、`RuleGraph.h`、`Wave.h`、`WaveLibrary.h`、`EventMath.h`、`IOutputDevice.h` 的包含者是 Ui 层头 / 源与测试。门面头内容是「GMF 头集合 include → `import Dglab.<层>;`」，任何模块单元的 GMF 都不 include 它。
+- **门面头**：`DebugLog.h`、`LogExporter.h`、`UpdateManager.h`、`RuleGraph.h`、`Wave.h`、`WaveLibrary.h`、`EventMath.h`、`IOutputDevice.h`、`device/DglabDevice.h` 的包含者是 Ui 层头 / 源与测试。门面头内容是「GMF 头集合 include → `import Dglab.<层>;`」，任何模块单元的 GMF 都不 include 它。
 
 桥接：
 
@@ -94,8 +94,9 @@ DG-LAB-Client/
 2. **数值**：`ModuleManager` 按查询周期调度，变化时发 `value_changed`，写入自动钳制到数值声明的范围。
 3. **计算**：规则引擎（`RuleManager` / `RuleGraph`）与事件引擎（`EventEngine` + `EventRuntime`）订阅数值变化，分别产出通道命令与每帧强度，两者都不反向依赖 UI。
 4. **合并**：`DeviceController` 用 `ChannelOutputState` 取规则最近值与事件输出的较大值，按 `min(limit, safety)` 钳制，相同值不重复下发。
-5. **输出**：所有已连接设备同时收到命令——蓝牙 `IOutputDevice` 实现（郊狼 / 负鼠），或内置中转服务 `DglabRelayServer` 转给 DG-LAB APP。
-6. **呈现**：`UiConnector` 按 `objectName` 把 QML 控件连到桥接对象。
+5. **安全策略**：合并结果不直接下发，先登记为目标值，由 `OutputSafetyPolicy` 按「端点 × 通道」推进后再出手——端点初次连接与断开重连后从 0 斜坡爬到目标值，正常变化受 `max_instant_delta` 限制（超阈值先阶跃一个阈值，再斜坡收敛），见下文「下发安全策略」。
+6. **输出**：所有已连接设备同时收到命令——蓝牙 `IOutputDevice` 实现（郊狼 / 负鼠），或内置中转服务 `DglabRelayServer` 转给 DG-LAB APP。
+7. **呈现**：`UiConnector` 按 `objectName` 把 QML 控件连到桥接对象。
 
 `main.cpp` 是组合根：装配配置、日志、模块管理器、事件运行时、设备控制器与桥接对象，事件层因此不需要认识界面层。
 
@@ -144,6 +145,7 @@ DG-LAB-Client/
 - **插件侧车元数据**：展示元数据在 `<exe>/plugins/<dll 主干名>/plugin.json`（源码侧 `plugins/<name>/meta/`，经 `dgl_add_plugin(META_DIR ...)` 部署）。展示名与模块标识分离，`IPlugin::name()` 是模块标识，规则引用依赖它。
 - **事件模型**：声明在侧车 `events`，触发由宿主按「已注册数值 + compare」判定，映射存 `user.json`；事件只产出数值，走向与强度由规则决定；事件不落 `enabled`，只由级联决定；`dataType` 取 strength / percent / wave；无子选项事件用隐式子选项 id `default`。见 [reference.md](reference.md#事件声明与映射)。
 - **通道上限**：`app.channels.<A|B>.{limit,safety}` 是通道级全局配置，首次读取从旧 per-plugin 值迁移一次；界面显示与下发都取 `min(limit, safety)`。
+- **下发安全策略**：`OutputSafetyPolicy`（`Dglab.Device` 的分区 `:OutputSafetyPolicy`，纯计算、不依赖 Qt）按「端点 × 通道」维护下发状态，端点标识是 `ble:<归一化 MAC>` 或 `ws:app`。合并后的强度不再直接下发，而是登记为目标值，由 50 ms tick 的 `DeviceController::tick_output_safety()` 推进，`dispatch_channel_value()` 是唯一出口。端点初次连接、断开重连（蓝牙链路上下线、中转客户端数 0↔N）后一律从 0 斜坡爬到目标值，不论目标值多大都不瞬间到位；连上之后的正常变化在阈值内瞬时生效，超出 `max_instant_delta` 时先阶跃「阈值」再按 `ramp_step` 收敛——10 → 50 且阈值 20 时先到 30，再逐格升到 50。配置键 `app.channels.<A|B>.ramp.{enabled,reconnect_from_zero,limit_decrease,max_instant_delta,ramp_step,tick_ms}`，缺省 `true / true / true / 20 / 1 / 50`；`limit_decrease=false` 时下降不受阈值限制，`enabled=false` 时直通。定时器周期取两通道 `tick_ms` 的较大值。
 - **规则图**：插件级规则图存 `config/rules/plugin_<插件标识>.json`，总图存 `config/rules/rules.json` 的 `graph` 字段；节点类型 `pluginOutput`（仅总图）与 `defaultOutput`（每插件图唯一，不可增删）；求值先插件图后总图；启用级联按 `channel:A/B` 与 `graph:top|plugin:<id>` 生效。见 [reference.md](reference.md#规则图)。
 - **设备分发**：应用只做收集、处理与分发，向所有已连接设备同时下发，插件配置不选设备。蓝牙输出按「扫描入口 + 链路管理」两段组织：`CoyoteBleController` 只做发现与型号识别（按 MAC 去重），`BleDeviceManager` 按型号为每台设备创建驱动实例（郊狼 `CoyoteBleDevice` / 负鼠 `OpossumBleController`）并以 MAC 为键登记；任意数量可同时在线，断开只销毁该 MAC 的实例。每台设备的连接状态、电量、强度回执与波形进度都是实例自己的状态，界面读默认设备的一份只读快照。
 - **连接状态口径**：蓝牙链路数加 App WebSocket 在线客户端数（`DglabRelayServer::client_count()` → `DeviceController::appClientCount`），任一连接即「已连接设备 ×N」。多台蓝牙设备同时在线时界面仍按 1 计，按台计数在设备管理页（`ble.connectedLinks` 给全部已连接设备）。
@@ -231,7 +233,7 @@ cmake --build build --config Release
 ctest -C Release --output-on-failure --test-dir build
 ```
 
-16 个目标：`event_engine` / `rule_graph_eval` / `event_engine_module` / `event_merge` / `event_wave` / `opossum_frames` / `device_link` / `paw_device` / `civet_device` / `input_link` / `model_recognition` / `wave_library` / `wave_import_export` / `wave_zip` / `wave_tag` / `config_reload`。未启用测试时 `ctest` 报 `No tests were found`。Windows 上加载 Qt DLL 所需的环境变量由 CMake 从 `Qt6::Core` 的导入位置推导后写进 `ctest` 环境。三个平台的 CI 都带 `-DDGLAB_BUILD_TESTS=ON` 构建并执行 `ctest`，测试失败即工作流失败。
+17 个目标：`event_engine` / `rule_graph_eval` / `event_engine_module` / `event_merge` / `event_wave` / `opossum_frames` / `output_safety` / `device_link` / `paw_device` / `civet_device` / `input_link` / `model_recognition` / `wave_library` / `wave_import_export` / `wave_zip` / `wave_tag` / `config_reload`。未启用测试时 `ctest` 报 `No tests were found`。Windows 上加载 Qt DLL 所需的环境变量由 CMake 从 `Qt6::Core` 的导入位置推导后写进 `ctest` 环境。三个平台的 CI 都带 `-DDGLAB_BUILD_TESTS=ON` 构建并执行 `ctest`，测试失败即工作流失败。
 
 ## 插件构建
 
@@ -264,7 +266,7 @@ GitHub Actions 在推送到 `main` 或创建 `v` 开头的标签时，于 Ubuntu
 
 提交前核对：
 
-1. `cmake --build build --config Release` 0 error；带 `-DDGLAB_BUILD_TESTS=ON` 配置时 `ctest -C Release --test-dir build` 16/16 全绿。
+1. `cmake --build build --config Release` 0 error；带 `-DDGLAB_BUILD_TESTS=ON` 配置时 `ctest -C Release --test-dir build` 17/17 全绿。
 2. 以 `QT_FORCE_STDERR_LOGGING=1 QT_ASSUME_STDERR_HAS_CONSOLE=1` 启动，`err.txt` 与 `out.txt` 均 0 字节。
 3. 文档同步项已更新（接口、字段、objectName、节点表）。
 4. 数据落盘位置正确（`user.json` 的 `app.channels.*`、`app.plugins.<模块>.events.*`、`config/rules/*.json`）。

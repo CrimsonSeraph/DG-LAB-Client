@@ -322,6 +322,7 @@ set(BLE
 # 设备数值桥已迁到模块 Dglab.Device，只留 GMF 头集合。
 set(DEVICE
 	# 头文件
+	include/device/DglabDevice.h
 	include/device/DglabDeviceHeaders.hpp
 )
 
@@ -867,6 +868,7 @@ target_sources(dglab_modules
 	modules/ble/BleDeviceManager.cppm
 	modules/device/Dglab.Device.cppm
 	modules/device/DeviceValueBridge.cppm
+	modules/device/OutputSafetyPolicy.cppm
 	modules/net/Dglab.Net.cppm
 	modules/net/DglabRelayServer.cppm
 	modules/net/IpSelector.cppm
@@ -909,6 +911,7 @@ target_sources(dglab_modules
 		src/ble/OpossumBleController.cpp
 		src/ble/PawPrintsBleController.cpp
 		src/device/DeviceValueBridge.cpp
+		src/device/OutputSafetyPolicy.cpp
 		src/net/DglabRelayServer.cpp
 		src/net/IpSelector.cpp
 )
@@ -1261,6 +1264,20 @@ if(DGLAB_BUILD_TESTS)
 	)
 	add_test(NAME opossum_frames_test COMMAND opossum_frames_test)
 
+	# 输出下发安全策略
+	add_executable(output_safety_test
+		tests/output_safety_test.cpp
+	)
+	target_link_libraries(output_safety_test
+		PRIVATE
+			Qt::Core
+			dglab_modules
+	)
+	target_include_directories(output_safety_test
+		PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+	)
+	add_test(NAME output_safety_test COMMAND output_safety_test)
+
 	# 多链路设备登记与默认设备评选
 	add_executable(device_link_test
 		tests/device_link_test.cpp
@@ -1598,6 +1615,7 @@ if(DGLAB_BUILD_TESTS)
 		event_merge_test
 		event_wave_test
 		opossum_frames_test
+		output_safety_test
 		device_link_test
 		paw_device_test
 		civet_device_test

@@ -7,23 +7,31 @@
 #include "net/DglabNetHeaders.hpp"
 
 #include "EventMath.h"
+#include "device/DglabDevice.h"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
+
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
 
 import Dglab.Ble;
 import Dglab.Net;
 
 class QrImageProvider;
 class QQuickImageProvider;
-class QTimer;
 
 // DeviceController - 设备控制桥接（QML 上下文属性 device）
 class DeviceController : public QObject {
@@ -371,6 +379,48 @@ private:
     /// @return 写入帧数；无蓝牙回执时按每帧一次返回 1
     int take_event_wave_writes(int index);
 
+    // 端点
+    /// @brief 设备地址对应的端点标识
+    /// @param address 设备地址（蓝牙 MAC）
+    /// @return "ble:" + 归一化 MAC
+    std::string endpoint_for_address(const QString& address) const;
+
+    /// @brief 通道当前应下发的端点标识
+    /// @param index 通道索引（0=A，1=B）
+    /// @return 端点标识；该通道没有可用目标时为空
+    std::string endpoint_for_channel(int index) const;
+
+    /// @brief 端点连接：该端点各通道归零，重新从 0 斜坡
+    /// @param endpoint 已连接的端点标识
+    void on_endpoint_connected(const std::string& endpoint);
+
+    /// @brief 端点断开：删除该端点各通道的策略状态
+    /// @param endpoint 已断开的端点标识
+    void on_endpoint_disconnected(const std::string& endpoint);
+
+    /// @brief 当前在线端点列表
+    /// @return 端点标识列表（蓝牙在线设备 + 有客户端的中转）
+    std::vector<std::string> active_endpoints() const;
+
+    // 安全策略
+    /// @brief 重新加载安全策略配置（app.channels.<A|B>.ramp.*）
+    void reload_safety_config();
+
+    /// @brief 推进一个 tick：算出各端点的应下发值并下发
+    void tick_output_safety();
+
+    /// @brief 把通道目标路由到指定端点，并摘掉该通道的其它端点
+    /// @param index 通道索引（0=A，1=B）
+    /// @param endpoint 目标端点标识；为空时只摘除其它端点、不设新目标
+    /// @param target 目标值，同时写入通道级目标缓存
+    void route_channel_target(int index, const std::string& endpoint, int target);
+
+    /// @brief 按端点标识下发一次强度
+    /// @param endpoint 端点标识
+    /// @param channel 通道号（1=A，2=B）
+    /// @param value 强度值
+    void dispatch_channel_value(const std::string& endpoint, int channel, int value);
+
     DglabRelayServer* relay_ = nullptr;
     QrImageProvider* qr_provider_ = nullptr;
     QList<IOutputDevice*> outputs_;      ///< 注入的蓝牙输出设备（郊狼 / 负鼠可同时接入；设备销毁时自动移出）
@@ -400,6 +450,15 @@ private:
     RuleWaveState rule_wave_[2];                         ///< A/B 通道规则侧波形状态（0=A，1=B）
     QString last_refused_wave_[2];                       ///< 最近一次缺帧拒绝的波形名（0=A，1=B，避免重复提示）
     int event_wave_writes_[2] = {0, 0};                  ///< 蓝牙 B0 写入计数（0=A，1=B，事件波形播完的判据）
+    OutputSafetyPolicy safety_;
+    QTimer safety_timer_;
+    QElapsedTimer safety_clock_;
+    std::map<std::pair<std::string, int>, int> last_target_;     ///< 端点×通道 → 合并钳制后的目标
+    std::map<std::pair<std::string, int>, int> last_dispatched_; ///< 已下发值
+    int channel_target_[2] = {0, 0};                             ///< 通道级目标缓存
+    QSet<IOutputDevice*> connected_outputs_;                     ///< 已登记端点的蓝牙设备
+    QHash<IOutputDevice*, std::string> endpoint_of_;             ///< 设备 → endpoint 字符串
+    bool ws_endpoint_active_ = false;                            ///< ws 聚合端点是否在线
 
 signals:
     /// @brief 中转服务连接状态变化

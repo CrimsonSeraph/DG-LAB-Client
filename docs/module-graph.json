@@ -39,7 +39,7 @@
         {
             "name": "Dglab.Device",
             "layer": "device",
-            "partitions": ["DeviceValueBridge"]
+            "partitions": ["DeviceValueBridge", "OutputSafetyPolicy"]
         },
         {
             "name": "Dglab.Event",

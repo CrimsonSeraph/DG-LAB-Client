@@ -9,3 +9,4 @@ module;
 export module Dglab.Device;
 
 export import :DeviceValueBridge;
+export import :OutputSafetyPolicy;

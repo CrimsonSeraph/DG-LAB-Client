@@ -2,7 +2,7 @@
 
 本目录的 `.cpp` 分两类，写新文件前先确认属于哪一类：
 
-- **模块实现单元**（36 个）：以 `module Dglab.<层>;` 开头，配 `import :<分区>;` 取本分区声明，末尾 `#include "moc_<Name>.inc"` 接 `Q_OBJECT` 的元对象。声明在同名 `.cppm`，见 [modules/README.md](../modules/README.md)。
+- **模块实现单元**（37 个）：以 `module Dglab.<层>;` 开头，配 `import :<分区>;` 取本分区声明，末尾 `#include "moc_<Name>.inc"` 接 `Q_OBJECT` 的元对象。声明在同名 `.cppm`，见 [modules/README.md](../modules/README.md)。
 - **常规 TU**（21 个）：`ui/` 的 16 个桥接、`plugin/` 的 3 个 C ABI 实现，以及 `module/ModuleValue.cpp`、`rule/RuleExpression.cpp` 两个常驻声明头的实现。
 
 程序入口 `main.cpp` 位于仓库根目录。头文件形态见 [include/README.md](../include/README.md)。
@@ -39,7 +39,7 @@
 | `DefaultConfigs.cpp` | `main` / `system` / `user` 三份默认配置 |
 | `LogExporter.cpp` | 自动日志分片轮转与手动导出，设置持久化到 `user.json` |
 | `MultiConfigManager.cpp` | 多配置文件按 `__priority` 合并、优先级冲突检测、热重载 |
-| `ProcessChecker.cpp` | 跨平台进程存在性检查（供 GSI 插件判断游戏是否运行） |
+| `ProcessChecker.cpp` | 跨平台进程存在性检查 |
 | `UpdateManager.cpp` | 更新清单拉取、点分段版本比较、按平台选包下载、SHA256 校验、生成并执行更新脚本 |
 
 ## 二、event/ —— 5 个实现单元
@@ -94,11 +94,12 @@
 | `PawPrintsBleController.cpp` | 爪印无线按钮传感器 V1.1 输入侧（50 指令与回执，转成触发/参数/物理量信号） |
 | `CivetBleController.cpp` | 灵猫边缘控制传感器 V1 输入侧（50 指令开气压上报、D0 解析与气压归零） |
 
-## 七、device/ 与 net/ —— 3 个实现单元
+## 七、device/ 与 net/ —— 4 个实现单元
 
 | 文件 | 职责 |
 | --- | --- |
 | `DeviceValueBridge.cpp` | 设备数值桥：注册 `paw` / `civet` 数值与内置事件，输入设备信号经 `ModuleManager::set_value` 写成数值 |
+| `OutputSafetyPolicy.cpp` | 输出下发安全策略：按「端点 × 通道」维护下发状态，重连从 0 斜坡、变化阈值判定与斜坡推进；纯计算，不依赖 Qt 与配置 |
 | `DglabRelayServer.cpp` | 应用内托管的 V3 / V4 中转服务：clientId 分配、配对、心跳、指令与回传解析、`device.op` 下发 |
 | `IpSelector.cpp` | 局域网地址选择器：候选网卡枚举、黑白名单、手动选中，持久化到 `app.network.*` |
 
@@ -118,7 +119,7 @@ C++ 侧提供桥接对象与连接集中点，QML 只做绑定与渲染。
 | --- | --- |
 | `ThemeManager.cpp` | 主题令牌，注册为 QML 单例 `Theme`（令牌与预设见 [docs/theme.md](../docs/theme.md)） |
 | `AppBridge.cpp` | 应用信息、页面导航与状态栏文本 |
-| `DeviceController.cpp` | 启停内置中转服务、配对载荷与展示文本、强度/波形/清除下发与回传转发；规则命令按通道合并 |
+| `DeviceController.cpp` | 启停内置中转服务、配对载荷与展示文本、强度/波形/清除下发与回传转发；规则命令按通道合并，并登记目标值交给安全策略在 tick 里推进后下发 |
 | `HomeBridge.cpp` | 首页 A/B 通道强度、上限、启用状态、模块与规则摘要 |
 | `ModuleBridge.cpp` | 模块页卡片、统一查询周期、选中模块数值 |
 | `WaveBridge.cpp` | 波形库、A/B 当前波形与预览点、编辑器草稿；按 `app.wave.protocol` 取 V2 / V3 帧，缺帧时写 `lastError` 并拒发 |

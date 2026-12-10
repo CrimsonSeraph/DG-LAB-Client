@@ -23,7 +23,7 @@ modules/
 ├── rule/       # Dglab.Rule，2 个分区
 ├── wave/       # Dglab.Wave，5 个分区
 ├── ble/        # Dglab.Ble，8 个分区
-├── device/     # Dglab.Device，1 个分区
+├── device/     # Dglab.Device，2 个分区
 ├── net/        # Dglab.Net，2 个分区
 └── README.md   # 本说明文件
 ```
@@ -41,7 +41,7 @@ modules/
 | `rule/Dglab.Rule.cppm` | 2 | 规则图声明在 `:RuleManager` 里 |
 | `wave/Dglab.Wave.cppm` | 5 | 汇总本层全部分区 |
 | `ble/Dglab.Ble.cppm` | 8 | 汇总本层全部分区 |
-| `device/Dglab.Device.cppm` | 1 | 单分区 |
+| `device/Dglab.Device.cppm` | 2 | 汇总本层全部分区 |
 | `net/Dglab.Net.cppm` | 2 | 两个分区都是 Q_OBJECT |
 
 ## 一、core/ —— Dglab.Core
@@ -128,6 +128,7 @@ modules/
 | 模块 | 分区单元 | 导出 |
 | --- | --- | --- |
 | Dglab.Device | `DeviceValueBridge.cppm` | `DeviceValueBridge`（Q_OBJECT）、命名空间 `paw_values` / `civet_values`（数值与内置事件声明） |
+| Dglab.Device | `OutputSafetyPolicy.cppm` | `OutputSafetyPolicy`：下发安全策略的纯计算类（`Config` / `Channel` / `Result`，重连归零斜坡与瞬时变化阈值），不 import 其它模块 |
 | Dglab.Net | `DglabRelayServer.cppm` | `DglabRelayServer`（Q_OBJECT，应用内 V3 / V4 中转服务） |
 | Dglab.Net | `IpSelector.cppm` | `IpSelector`（Q_OBJECT，网卡候选与黑白名单） |
 
