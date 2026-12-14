@@ -74,9 +74,9 @@ USDK_EXPORT int unity_sdk_attach(void);
 /// @brief 显式将当前线程从 C# GC 分离。仅在 auto_attach = 0 时需要手动调用
 USDK_EXPORT void unity_sdk_detach(void);
 
-/// @brief 按程序集名和类全名解析类，返回不透明句柄供后续 read/invoke/find_objects 使用
+/// @brief 按程序集名和类名解析类，返回不透明句柄供后续 read/invoke/find_objects 使用
 /// @param assembly 程序集文件名，如 "Assembly-CSharp.dll"
-/// @param cls 类的完整名称（含命名空间），如 "nel.PRNoel"
+/// @param cls 类名，不含命名空间，如 "PRNoel"
 /// @param out 输出类句柄。调用方负责保存，SDK 内部不管理其生命周期
 /// @return USDK_OK 成功，USDK_EMPTY 未找到，USDK_ERR_INIT/USDK_ERR_ARG 错误
 USDK_EXPORT int unity_sdk_find_class(const char* assembly, const char* cls, USdkClass* out);

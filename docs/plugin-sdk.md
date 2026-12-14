@@ -6,7 +6,7 @@
 int dglab_find_game_dir(const char* game_id, DglabFindResult* out);
 ```
 
-结果结构由调用方分配，SDK 只写定长成员：`int found` 是命中标志，`path[1024]` 与 `source[64]` 是 UTF-8 且 NUL 结尾的定长缓冲。支持的标识见 `src/plugin/PathFinder.cpp` 的 `kGameProfiles`：`cs2`、`csgo`（按 Steam 目录名 `Counter-Strike Global Offensive` 查找）、`warthunder`、`war-thunder`（`War Thunder`）。
+结果结构由调用方分配，SDK 只写定长成员：`int found` 是命中标志，`path[1024]` 与 `source[64]` 是 UTF-8 且 NUL 结尾的定长缓冲。支持的标识见 `src/plugin/PathFinder.cpp` 的 `kGameProfiles`：`cs2`、`csgo`（按 Steam 目录名 `Counter-Strike Global Offensive` 查找）、`warthunder`、`war-thunder`（`War Thunder`）、`aliceincradle`（`Alice in Cradle`，非 Steam 常见目录 `AliceInCradle`）。
 
 | 返回码 | 值 | 含义 |
 | --- | --- | --- |
@@ -219,6 +219,7 @@ if (unity_sdk_invoke(clsSub, sub, "getTotal", USDK_INT, nullptr, 0, &count) != U
 
 ### 使用注意事项
 
+- **类名写法**：`unity_sdk_find_class` 的类名不含命名空间，传 `PRNoel` 而不是 `nel.PRNoel`：类表以 `class_get_name` 的短名建键，重名类会互相覆盖。字段与方法查找只覆盖该类自身声明，继承来的字段要用声明该字段的类的句柄配合派生类实例读取。
 - **初始化顺序**：`unity_sdk_init` → `find_class` → `find_objects` → 逐帧 `read` / `invoke`。`find_class` 与 `find_objects` 在初始化阶段各做一次，把句柄和实例指针缓存下来，不要每帧重复调用。
 - **线程约束**：`find_objects` 与所有 `read` / `invoke` 都必须在 Unity 主线程执行，建议挂在游戏自身的 `Update` / `LateUpdate` 等价时机上。
 - **实例缓存失效**：读档、切场景或对象被销毁后，缓存的 `void*` 会失效。若出现连续读取异常，重新执行 `find_objects` 并刷新实例指针。

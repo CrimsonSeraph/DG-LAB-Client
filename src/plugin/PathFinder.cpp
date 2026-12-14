@@ -49,6 +49,7 @@ namespace {
         {"csgo", "Counter-Strike Global Offensive", nullptr},
         {"warthunder", "War Thunder", "War Thunder"},
         {"war-thunder", "War Thunder", "War Thunder"},
+        {"aliceincradle", "Alice in Cradle", "AliceInCradle"},
     };
 
     // RootCandidate - 一个 Steam 根目录候选以及它的来源标签

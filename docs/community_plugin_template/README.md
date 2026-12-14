@@ -124,7 +124,7 @@ if (code == DGLAB_FIND_FOUND) {
 }
 ```
 
-支持的标识（`cs2`、`csgo`、`warthunder`、`war-thunder`）、全部返回码与 `source` 含义见 [插件开发](../plugin-development.md) 的「插件可用的 C++ 能力」。
+支持的标识（`cs2`、`csgo`、`warthunder`、`war-thunder`、`aliceincradle`）、全部返回码与 `source` 含义见 [插件开发](../plugin-development.md) 的「插件可用的 C++ 能力」。
 
 ### 运行自带的 Python 脚本
 
