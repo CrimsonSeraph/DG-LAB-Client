@@ -103,9 +103,9 @@ app 构建固定 `-DDGLAB_BUILD_PLUGINS=OFF`，产物里的 `Contents/MacOS/` �
 
 资源根与可写配置根的分界由 `Dglab.Core:AppPaths`（`modules/core/AppPaths.cppm`）给出：
 
-| 用途 | macOS | Windows / Linux |
-| --- | --- | --- |
-| 资源根 `resource_root()` | `Contents/Resources` | 可执行文件目录 |
+| 用途                      | macOS                               | Windows / Linux             |
+| ------------------------- | ----------------------------------- | --------------------------- |
+| 资源根 `resource_root()`  | `Contents/Resources`                | 可执行文件目录              |
 | 可写配置根 `config_dir()` | `QStandardPaths::AppConfigLocation` | 可执行文件目录下的 `config` |
 
 - macOS 首次启动把包内 `Resources/config/*.json` 复制到可写配置目录，已存在的文件不覆盖（`seed_config_dir`）；取不到 `AppConfigLocation` 时回退到资源根下的 `config`。
@@ -171,9 +171,9 @@ binding = "ASSETS"
 1. 在 `plugins/<插件>/` 下写源码，侧车目录放 `plugin.json`，在该目录的 `CMakeLists.txt` 里用 `dgl_add_plugin(dgl_<插件>_plugin ... META_DIR meta)` 注册；用到 SDK 就补 `target_link_libraries(<目标名> PRIVATE dglab_plugin_sdk)`；Python 脚本放 `plugins/<插件>/meta/python/`。
 2. 侧车 `id` 与 `plugins/` 下的目录名一致，`version` 与本轮输入的版本一致。
 3. 封面图片传到插件仓库 `banners/`，侧车 `banner` 填其绝对 https URL。
-4. 先本地确认可编译：`cmake --build build --target dgl_<插件>_plugin --config Release`；同步更新 `CHANGELOG.md` 与 [release-notes.md](release-notes.md) 的对应小节。
+4. 先本地确认可编译：`cmake --build build --target dgl_<插件>_plugin --config Release`；同步更新 `plugins/<插件>/CHANGELOG.md` 与 `plugins/<插件>/docs/release-notes.md` 的对应版本小节（与侧车 `version` 同名）。
 5. 推送代码，在 GitHub Actions 里手动触发 `plugin-release.yml`，填入插件名与本轮版本。
-6. 等 `plugin-release.yml` 绿灯：Release 上有四份 `<插件>-<版本>-<平台>.zip`，`publish` job 重新生成 `registry.json` 并部署 Worker。
+6. 等 `plugin-release.yml` 绿灯：Release 正文取自 `plugins/<插件>/docs/release-notes.md` 的当前版本小节（未命中回退 `CHANGELOG.md`，再未命中用元信息与安装说明）；Release 上有四份 `<插件>-<版本>-<平台>.zip`，`publish` job 重新生成 `registry.json` 并部署 Worker。
 7. 只改插件、不改应用版本时不碰 `config/main.json` 的 `app.version`，也不打 `v*` 标签。
 
 输入版本填错需重建时，先在插件仓库删掉对应 Release 与标签（标签由工作流建在插件仓库，主仓库没有可删的标签），再重新触发 `plugin-release.yml`：

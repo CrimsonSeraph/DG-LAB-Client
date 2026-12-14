@@ -49,6 +49,8 @@ plugins/
 | `XxxPlugin.cpp` | 实现 + `extern "C"` 导出三件套（`get_plugin_api_version`/`create_plugin`/`destroy_plugin`） |
 | `meta/plugin.json` | 展示元数据侧车（可选） |
 | `README.md` | 插件自身说明（可选） |
+| `CHANGELOG.md` | 插件版本变更记录（`## [版本] - 日期` 分节，发布时按侧车 `version` 抽取） |
+| `docs/release-notes.md` | 插件面向用户的更新摘要（`## 版本 - 日期` 分节；发布 Release 正文优先取这里，未命中回退 `CHANGELOG.md`） |
 
 - **插件名即模块标识**：`IPlugin::name()` 返回纯 ASCII 模块标识（如 `warthunder`），供规则引用与模块查询；展示名（可为中文）放侧车 `plugin.json` 的 `name` 字段，两者解耦。
 - **CMake 目标名**：`dgl_<插件名>_plugin`；`dgl_add_plugin` 会设置 `PREFIX ""`，使动态库主干名等于目标名（Windows/Linux 都不带 `lib` 前缀）。

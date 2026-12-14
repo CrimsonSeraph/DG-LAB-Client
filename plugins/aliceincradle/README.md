@@ -62,7 +62,7 @@
 
 ## 构建
 
-- 宿主插件与读取端随 CMake 构建（`DGLAB_BUILD_PLUGINS=ON`）；读取端目标 `aliceincradle_reader` 只在 Windows 下定义。
+- 宿主插件与读取端随 CMake 构建（`DGLAB_BUILD_PLUGINS=ON`）；读取端目标 `aliceincradle_reader` 只在 Windows 下定义：源码用 Winsock 与 Win32 模块 API（`GetModuleHandleW`）。
 - shim 独立构建：
 
 ```text

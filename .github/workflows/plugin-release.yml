@@ -13,6 +13,8 @@
 # 产物形态（与宿主端契约一致）：
 #   zip 根就是 <目标名>/ 子目录，内含动态库与 plugin.json，
 #   解压目标为 <程序目录>/plugins/
+# Release 正文：从 plugins/<插件>/docs/release-notes.md 抽取当前版本章节，
+#   未命中回退 plugins/<插件>/CHANGELOG.md，再未命中用元信息与安装说明
 #
 # 需要的 secrets：
 #   PAT_PLUGIN_RELEASE    —— 插件仓库的写权限 token，用于创建 Release 与上传资产
@@ -426,6 +428,71 @@ jobs:
           print()
           print("安装：把 zip 解压到程序目录的 plugins/ 下，保持 " + target + "/ 目录名不变")
           PY
+          cat "$RUNNER_TEMP/notes.md"
+
+      # 查插件 docs/release-notes.md，未找到则回退 CHANGELOG.md
+      # 命中版本章节时用它替换 Release 正文，并在末尾保留元信息与安装说明
+      - name: 从插件 release-notes.md 提取发布说明
+        shell: bash
+        env:
+          PLUGIN: ${{ needs.resolve.outputs.plugin }}
+          TARGET: ${{ needs.resolve.outputs.target }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          DOC_DIR="plugins/${PLUGIN}"
+          META_NOTES="$RUNNER_TEMP/notes-meta.md"
+          cp "$RUNNER_TEMP/notes.md" "$META_NOTES"
+          NOTES=""
+          SOURCE=""
+
+          for f in "${DOC_DIR}/docs/release-notes.md" "${DOC_DIR}/CHANGELOG.md"; do
+            [ -f "$f" ] || continue
+            NOTES="$(awk -v tag="$VERSION" '
+              BEGIN { bracket = "[" tag "]"; vbracket = "[v" tag "]"; vtag = "v" tag }
+              /^## / {
+                line = $0
+                sub(/^##[[:space:]]+/, "", line)
+                target = 0
+                if (substr(line, 1, length(bracket)) == bracket) {
+                  target = 1
+                } else if (substr(line, 1, length(vbracket)) == vbracket) {
+                  target = 1
+                } else if (substr(line, 1, length(tag)) == tag) {
+                  nextch = substr(line, length(tag) + 1, 1)
+                  if (nextch == "" || nextch == " " || nextch == "\t") target = 1
+                } else if (substr(line, 1, length(vtag)) == vtag) {
+                  nextch = substr(line, length(vtag) + 1, 1)
+                  if (nextch == "" || nextch == " " || nextch == "\t") target = 1
+                }
+                if (target) printing = 1
+                else if (printing) printing = 0
+              }
+              printing { print }
+            ' "$f")"
+            if [ -n "$NOTES" ]; then
+              SOURCE="$f"
+              break
+            fi
+          done
+
+          if [ -z "$NOTES" ]; then
+            echo "::warning title=未找到 ${PLUGIN} ${VERSION} 的发布说明::${DOC_DIR}/docs/release-notes.md 与 ${DOC_DIR}/CHANGELOG.md 均未命中，使用元信息与安装说明"
+            exit 0
+          fi
+
+          {
+            printf '%s\n' "$NOTES"
+            if [ "$SOURCE" = "${DOC_DIR}/docs/release-notes.md" ]; then
+              printf '\n---\n\n完整技术变更见 [CHANGELOG.md](https://github.com/%s/blob/%s/%s/CHANGELOG.md)。\n' \
+                "$REPO" "$SOURCE_COMMIT" "$DOC_DIR"
+            fi
+            printf '\n---\n\n'
+            cat "$META_NOTES"
+          } > "$RUNNER_TEMP/notes.md"
+          echo "发布说明来源：$SOURCE"
           cat "$RUNNER_TEMP/notes.md"
 
       - name: 创建或更新插件仓库 Release
