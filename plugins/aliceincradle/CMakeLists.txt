@@ -1,3 +1,6 @@
+# Copyright (c) 2026 CrimsonSeraph(ltyy.leoyu@gmail.com)
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Alice in Cradle 数据插件：宿主插件与游戏内读取端
 # 默认不参与 app 构建，只在 -DDGLAB_BUILD_PLUGINS=ON 时由根 CMakeLists.txt 扫描加入；
 # 单独发布走 .github/workflows/plugin-release.yml（同样打开该开关）
