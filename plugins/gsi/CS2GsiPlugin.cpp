@@ -24,8 +24,6 @@ namespace {
             return "参数无效";
         case DGLAB_SDK_ERROR_TRUNCATED:
             return "路径超出结果容量";
-        case DGLAB_SDK_ERROR_UNKNOWN_GAME:
-            return "SDK 不支持该游戏标识";
         case DGLAB_SDK_ERROR_INTERNAL:
             return "SDK 内部错误";
         default:
@@ -272,8 +270,15 @@ void CS2GsiPlugin::update_team_values(const QJsonObject& data) {
 // 路径与配置（private）
 
 QString CS2GsiPlugin::find_cs_directory() {
+    const char* const exes[] = {"cs2.exe"};
+    DglabSearchProfile profile{};
+    profile.steam_name = "Counter-Strike Global Offensive";
+    profile.exe_names = exes;
+    profile.exe_count = 1;
+    profile.prefer_steam = 1;
+
     DglabFindResult found{};
-    const int code = dglab_find_game_dir("cs2", &found);
+    const int code = dglab_find_program(&profile, &found);
     if (code == DGLAB_FIND_FOUND) {
         const QString result = QDir::cleanPath(QString::fromUtf8(found.path));
         if (QDir(result).exists()) {

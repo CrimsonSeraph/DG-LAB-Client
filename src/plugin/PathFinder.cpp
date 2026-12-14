@@ -13,6 +13,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #if defined(_WIN32)
@@ -33,24 +34,8 @@ namespace {
     // 写入用的容量上限，直接取自结果结构的字段大小
     constexpr std::size_t kPathCapacity = sizeof(DglabFindResult::path);
     constexpr std::size_t kSourceCapacity = sizeof(DglabFindResult::source);
-
-    // GameProfile - 一个游戏标识对应的查找参数
-    struct GameProfile {
-        // 对外暴露的 game_id
-        const char* id;
-        // Steam 库 steamapps/common 下的目录名
-        const char* steam_common;
-        // 非 Steam 安装时的常见目录名，没有就传空
-        const char* standalone_folder;
-    };
-
-    const GameProfile kGameProfiles[] = {
-        {"cs2", "Counter-Strike Global Offensive", nullptr},
-        {"csgo", "Counter-Strike Global Offensive", nullptr},
-        {"warthunder", "War Thunder", "War Thunder"},
-        {"war-thunder", "War Thunder", "War Thunder"},
-        {"aliceincradle", "Alice in Cradle", "AliceInCradle"},
-    };
+    // 目录内查找最多访问的目录数，避免用户选定大目录时长时间扫描
+    constexpr std::size_t kMaxScanDirectories = 4096;
 
     // RootCandidate - 一个 Steam 根目录候选以及它的来源标签
     struct RootCandidate {
@@ -77,6 +62,17 @@ namespace {
         return std::string(text.begin(), text.end());
 #else
         return path.u8string();
+#endif
+    }
+
+    /// @brief UTF-8 文本转文件系统路径
+    /// @param text UTF-8 文本
+    /// @return 文件系统路径
+    fs::path path_from_utf8(const std::string& text) {
+#if defined(__cpp_lib_char8_t)
+        return fs::path(std::u8string(text.begin(), text.end()));
+#else
+        return fs::u8path(text);
 #endif
     }
 
@@ -271,7 +267,7 @@ namespace {
         return tokens;
     }
 
-    /// @brief 解析 libraryfolders.vdf 里登记的库路径，与脚本一样只取 "path" 的值
+    /// @brief 解析 libraryfolders.vdf 里登记的库路径，只取 "path" 的值
     /// @param vdf_path 库目录配置文件路径
     /// @return 库目录列表
     std::vector<std::string> parse_library_paths(const fs::path& vdf_path) {
@@ -296,7 +292,7 @@ namespace {
         const std::string root_lower = to_lower_ascii(steam_root);
         for (const std::string& entry : declared) {
             if (entry.empty() || to_lower_ascii(entry) == root_lower) continue;
-            if (!path_is_directory(fs::path(entry))) continue;
+            if (!path_is_directory(path_from_utf8(entry))) continue;
             libraries.push_back(entry);
         }
         return libraries;
@@ -321,15 +317,116 @@ namespace {
         return std::string();
     }
 
-    /// @brief 按标识查游戏档案
-    /// @param game_id 游戏标识
-    /// @return 游戏档案；未知标识返回 nullptr
-    const GameProfile* find_profile(const std::string& game_id) {
-        const std::string wanted = to_lower_ascii(game_id);
-        for (const GameProfile& profile : kGameProfiles) {
-            if (wanted == profile.id) return &profile;
+    /// @brief 文件名是否命中 exe_names（不区分大小写）
+    /// @param file 文件路径
+    /// @param profile 查找线索
+    /// @return 命中返回 true
+    bool file_name_matches(const fs::path& file, const DglabSearchProfile& profile) {
+        if (profile.exe_count <= 0 || profile.exe_names == nullptr) return false;
+        const std::string name = to_lower_ascii(to_utf8(file.filename()));
+        for (int i = 0; i < profile.exe_count; ++i) {
+            if (profile.exe_names[i] != nullptr && name == to_lower_ascii(profile.exe_names[i])) {
+                return true;
+            }
         }
-        return nullptr;
+        return false;
+    }
+
+    /// @brief 目录（含不超过 max_depth 的子目录）里是否有 exe_names 指定的可执行文件
+    /// @param root 起始目录
+    /// @param profile 查找线索；未给 exe_names 时任意存在的目录都算命中
+    /// @param max_depth 向下层数，0 只查本层
+    /// @return 命中返回 true
+    bool dir_contains_exe(const fs::path& root, const DglabSearchProfile& profile, int max_depth) {
+        if (profile.exe_count <= 0 || profile.exe_names == nullptr) {
+            return path_is_directory(root);
+        }
+        if (!path_is_directory(root)) return false;
+
+        std::vector<std::pair<fs::path, int>> pending;
+        pending.emplace_back(root, 0);
+        std::size_t visited = 0;
+        while (!pending.empty() && visited < kMaxScanDirectories) {
+            const fs::path dir = pending.back().first;
+            const int depth = pending.back().second;
+            pending.pop_back();
+            ++visited;
+
+            std::error_code ec;
+            fs::directory_iterator iterator(dir, ec);
+            if (ec) continue;
+            for (const fs::directory_iterator end; iterator != end; iterator.increment(ec)) {
+                if (ec) break;
+                const fs::directory_entry& entry = *iterator;
+                if (entry.is_regular_file(ec)) {
+                    if (file_name_matches(entry.path(), profile)) return true;
+                }
+                else if (depth < max_depth && entry.is_directory(ec)) {
+                    pending.emplace_back(entry.path(), depth + 1);
+                }
+            }
+        }
+        return false;
+    }
+
+    /// @brief 在用户给定目录内浅层查找所需程序
+    /// @param root 用户选定目录
+    /// @param profile 查找线索
+    /// @param hit 命中目录输出
+    /// @return 命中返回 true
+    bool find_in_given_dir(const fs::path& root, const DglabSearchProfile& profile, std::string* hit) {
+        if (!path_is_directory(root)) return false;
+
+        std::vector<fs::path> candidates;
+        candidates.push_back(root);
+        if (profile.steam_name != nullptr && profile.steam_name[0] != '\0') {
+            candidates.push_back(root / path_from_utf8(profile.steam_name));
+        }
+        if (profile.dir_names != nullptr) {
+            for (int i = 0; i < profile.dir_count; ++i) {
+                if (profile.dir_names[i] != nullptr && profile.dir_names[i][0] != '\0') {
+                    candidates.push_back(root / path_from_utf8(profile.dir_names[i]));
+                }
+            }
+        }
+        std::error_code ec;
+        fs::directory_iterator iterator(root, ec);
+        if (!ec) {
+            for (const fs::directory_iterator end; iterator != end; iterator.increment(ec)) {
+                if (ec) break;
+                if (iterator->is_directory(ec)) {
+                    candidates.push_back(iterator->path());
+                }
+            }
+        }
+
+        const bool needs_exe = profile.exe_count > 0 && profile.exe_names != nullptr;
+        for (const fs::path& candidate : candidates) {
+            if (!path_is_directory(candidate)) continue;
+            if (!needs_exe || dir_contains_exe(candidate, profile, 3)) {
+                *hit = to_utf8(candidate);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// @brief 清空结果结构
+    /// @param out 结果结构
+    void clear_result(DglabFindResult* out) {
+        out->found = 0;
+        out->path[0] = '\0';
+        out->source[0] = '\0';
+    }
+
+    /// @brief 查找线索是否至少给出 steam_name 或 dir_names 之一
+    /// @param profile 查找线索
+    /// @return 有效返回 true
+    bool profile_valid(const DglabSearchProfile* profile) {
+        if (profile == nullptr) return false;
+        const bool has_steam = profile->steam_name != nullptr && profile->steam_name[0] != '\0';
+        const bool has_dirs = profile->dir_names != nullptr && profile->dir_count > 0;
+        return has_steam || has_dirs;
     }
 
     /// @brief 把命中结果写进调用方结构，路径过长时截断并给出可识别码
@@ -348,28 +445,70 @@ namespace {
     /// @param out 结果输出缓冲
     /// @param path 找到的目录
     /// @param source 结果来源
+    /// @param function 上报用的函数名
     /// @return 结果状态码
-    /// @note 命中只在初始化或设置变更时发生，命中日志与结果写在这里，调用点不重复上报
-    int finish_result(DglabFindResult* out, const std::string& path, const char* source) {
+    int finish_result(DglabFindResult* out, const std::string& path, const char* source, const char* function) {
         const int code = write_result(out, path, source);
-        // 路径可能很长，缓冲区按定长截断
         char message[512];
         std::snprintf(message, sizeof(message), "命中 source=%s path=%s", source, path.c_str());
         dglab_sdk_internal::report_log(
-            code == DGLAB_FIND_FOUND ? DGLAB_SDK_LOG_INFO : DGLAB_SDK_LOG_WARN, "dglab_find_game_dir", message);
+            code == DGLAB_FIND_FOUND ? DGLAB_SDK_LOG_INFO : DGLAB_SDK_LOG_WARN, function, message);
         return code;
     }
 
-    /// @brief manual 覆盖用的环境变量名：DGLAB_GAME_DIR_<大写下划线标识>
-    /// @param game_id 游戏标识
-    /// @return 环境变量名
-    std::string override_variable_name(const char* game_id) {
-        std::string name = "DGLAB_GAME_DIR_";
-        for (const char* ch = game_id; ch != nullptr && *ch != '\0'; ++ch) {
-            const unsigned char value = static_cast<unsigned char>(*ch);
-            name.push_back(std::isalnum(value) ? static_cast<char>(std::toupper(value)) : '_');
+    /// @brief 未命中的统一上报
+    /// @param function 上报用的函数名
+    /// @param message 诊断文本
+    /// @return DGLAB_FIND_NOT_FOUND
+    int miss_result(const char* function, const char* message) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, function, message);
+        return DGLAB_FIND_NOT_FOUND;
+    }
+
+    /// @brief 在 Steam 库中按 steam_name 找目录
+    /// @param profile 查找线索
+    /// @param path 命中目录输出
+    /// @param source 命中来源输出
+    /// @return 命中返回 true
+    bool lookup_steam(const DglabSearchProfile& profile, std::string* path, const char** source) {
+        if (profile.steam_name == nullptr || profile.steam_name[0] == '\0') return false;
+        for (const RootCandidate& root : steam_root_candidates()) {
+            const std::string hit = find_steam_game_dir(root.path, profile.steam_name);
+            if (!hit.empty()) {
+                *path = hit;
+                *source = std::strcmp(root.source, "registry") == 0 ? "steam-registry" : "steam-known";
+                return true;
+            }
+            for (const std::string& library : extra_library_folders(root.path)) {
+                const std::string library_hit = find_steam_game_dir(library, profile.steam_name);
+                if (!library_hit.empty()) {
+                    *path = library_hit;
+                    *source = "steam-vdf";
+                    return true;
+                }
+            }
         }
-        return name;
+        return false;
+    }
+
+    /// @brief 在非 Steam 安装根下按 dir_names 找目录
+    /// @param profile 查找线索
+    /// @param path 命中目录输出
+    /// @return 命中返回 true
+    bool lookup_standalone(const DglabSearchProfile& profile, std::string* path, const char** source) {
+        if (profile.dir_names == nullptr || profile.dir_count <= 0) return false;
+        for (const std::string& base : standalone_root_candidates()) {
+            for (int i = 0; i < profile.dir_count; ++i) {
+                if (profile.dir_names[i] == nullptr || profile.dir_names[i][0] == '\0') continue;
+                const fs::path candidate = path_from_utf8(base) / path_from_utf8(profile.dir_names[i]);
+                if (path_is_directory(candidate)) {
+                    *path = to_utf8(candidate);
+                    *source = "known-path";
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
 } // namespace
@@ -380,65 +519,102 @@ const char* dglab_sdk_version(void) {
     return DGLAB_SDK_VERSION;
 }
 
-/// @brief 查找游戏的安装目录
-/// @param game_id 游戏标识
+/// @brief 按插件声明的线索查找程序目录
+/// @param profile 查找线索
 /// @param out 结果输出缓冲
 /// @return 结果状态码
-int dglab_find_game_dir(const char* game_id, DglabFindResult* out) {
+int dglab_find_program(const DglabSearchProfile* profile, DglabFindResult* out) {
     if (out == nullptr) return DGLAB_SDK_ERROR_ARGUMENT;
-    out->found = 0;
-    out->path[0] = '\0';
-    out->source[0] = '\0';
-    if (game_id == nullptr || game_id[0] == '\0') return DGLAB_SDK_ERROR_ARGUMENT;
-
-    // 入口一处：查找只在初始化与设置变更时调用，不是热路径。game_id 来自调用方，截断后上报
-    char entry_message[256];
-    std::snprintf(entry_message, sizeof(entry_message), "开始查找 game_id=%s", game_id);
-    dglab_sdk_internal::report_log(DGLAB_SDK_LOG_DEBUG, "dglab_find_game_dir", entry_message);
+    clear_result(out);
+    if (!profile_valid(profile)) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "dglab_find_program", "查找线索为空");
+        return DGLAB_SDK_ERROR_ARGUMENT;
+    }
 
     try {
-        const GameProfile* profile = find_profile(std::string(game_id));
-        if (profile == nullptr) {
-            dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "dglab_find_game_dir", "未知的 game_id，SDK 不支持该标识");
-            return DGLAB_SDK_ERROR_UNKNOWN_GAME;
+        std::string path;
+        const char* source = nullptr;
+        const bool steam_first = profile->prefer_steam != 0;
+        bool hit = false;
+        if (steam_first) {
+            hit = lookup_steam(*profile, &path, &source) || lookup_standalone(*profile, &path, &source);
         }
-
-        // 显式覆盖
-        const std::string override_path = env_value(override_variable_name(profile->id).c_str());
-        if (!override_path.empty() && path_is_directory(fs::path(override_path))) {
-            return finish_result(out, override_path, "manual");
+        else {
+            hit = lookup_standalone(*profile, &path, &source) || lookup_steam(*profile, &path, &source);
         }
-
-        // Steam，注册表与常见路径给的根优先，随后是 vdf 登记的附加库
-        for (const RootCandidate& root : steam_root_candidates()) {
-            const std::string hit = find_steam_game_dir(root.path, profile->steam_common);
-            if (!hit.empty()) return finish_result(out, hit, root.source);
-            for (const std::string& library : extra_library_folders(root.path)) {
-                const std::string library_hit = find_steam_game_dir(library, profile->steam_common);
-                if (!library_hit.empty()) return finish_result(out, library_hit, "steam-vdf");
-            }
+        if (hit) {
+            return finish_result(out, path, source, "dglab_find_program");
         }
-
-        // 非 Steam 安装，传统安装根下的同名目录
-        if (profile->standalone_folder != nullptr) {
-            for (const std::string& base : standalone_root_candidates()) {
-                const fs::path candidate = fs::path(base) / profile->standalone_folder;
-                if (path_is_directory(candidate)) {
-                    return finish_result(out, to_utf8(candidate), "known-path");
-                }
-            }
-        }
+        return miss_result("dglab_find_program", "未找到所需程序目录");
     }
     catch (...) {
-        out->found = 0;
-        out->path[0] = '\0';
-        out->source[0] = '\0';
-        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "dglab_find_game_dir", "查找过程中抛出异常，已按内部错误返回");
+        clear_result(out);
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "dglab_find_program", "查找过程中抛出异常，已按内部错误返回");
         return DGLAB_SDK_ERROR_INTERNAL;
     }
-    // 未找到一处：所有探测分支都没命中时才走到这里
-    char miss_message[256];
-    std::snprintf(miss_message, sizeof(miss_message), "未找到游戏目录 game_id=%s", game_id);
-    dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "dglab_find_game_dir", miss_message);
-    return DGLAB_FIND_NOT_FOUND;
+}
+
+/// @brief 在指定目录内查找所需程序
+/// @param root 起始目录
+/// @param profile 查找线索
+/// @param out 结果输出缓冲
+/// @return 结果状态码
+int dglab_find_program_in(const char* root, const DglabSearchProfile* profile, DglabFindResult* out) {
+    if (out == nullptr) return DGLAB_SDK_ERROR_ARGUMENT;
+    clear_result(out);
+    if (root == nullptr || root[0] == '\0' || !profile_valid(profile)) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "dglab_find_program_in", "参数无效");
+        return DGLAB_SDK_ERROR_ARGUMENT;
+    }
+
+    try {
+        std::string hit;
+        if (!find_in_given_dir(path_from_utf8(root), *profile, &hit)) {
+            return miss_result("dglab_find_program_in", "指定目录下未找到所需程序");
+        }
+        return finish_result(out, hit, "given-dir", "dglab_find_program_in");
+    }
+    catch (...) {
+        clear_result(out);
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "dglab_find_program_in", "查找过程中抛出异常，已按内部错误返回");
+        return DGLAB_SDK_ERROR_INTERNAL;
+    }
+}
+
+/// @brief 校验用户选定的文件或目录
+/// @param path 用户选定的路径
+/// @param profile 查找线索
+/// @param out 结果输出缓冲
+/// @return 结果状态码
+int dglab_probe_program(const char* path, const DglabSearchProfile* profile, DglabFindResult* out) {
+    if (out == nullptr) return DGLAB_SDK_ERROR_ARGUMENT;
+    clear_result(out);
+    if (path == nullptr || path[0] == '\0' || !profile_valid(profile)) {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "dglab_probe_program", "参数无效");
+        return DGLAB_SDK_ERROR_ARGUMENT;
+    }
+
+    try {
+        const fs::path target = path_from_utf8(path);
+        std::error_code ec;
+        if (fs::is_regular_file(target, ec) && !ec) {
+            if (!file_name_matches(target, *profile)) {
+                return miss_result("dglab_probe_program", "所选文件不是插件所需程序");
+            }
+            return finish_result(out, to_utf8(target), "given-file", "dglab_probe_program");
+        }
+        if (path_is_directory(target)) {
+            std::string hit;
+            if (!find_in_given_dir(target, *profile, &hit)) {
+                return miss_result("dglab_probe_program", "所选目录下未找到插件所需程序");
+            }
+            return finish_result(out, hit, "given-dir", "dglab_probe_program");
+        }
+        return miss_result("dglab_probe_program", "所选路径不存在");
+    }
+    catch (...) {
+        clear_result(out);
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "dglab_probe_program", "校验过程中抛出异常，已按内部错误返回");
+        return DGLAB_SDK_ERROR_INTERNAL;
+    }
 }

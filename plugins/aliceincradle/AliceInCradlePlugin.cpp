@@ -16,8 +16,7 @@
 
 namespace {
 
-    // 游戏标识与配置键
-    constexpr const char* k_game_id = "aliceincradle";
+    // 配置键
     constexpr const char* k_game_dir_key = "app.aliceincradle.game_dir";
     constexpr const char* k_port_key = "app.aliceincradle.port";
 
@@ -137,8 +136,18 @@ void AliceInCradlePlugin::resolve_game_dir() {
         return;
     }
 
+    const char* const dirs[] = {"AliceInCradle"};
+    const char* const exes[] = {"AliceInCradle.exe"};
+    DglabSearchProfile profile{};
+    profile.steam_name = "Alice in Cradle";
+    profile.dir_names = dirs;
+    profile.dir_count = 1;
+    profile.exe_names = exes;
+    profile.exe_count = 1;
+    profile.prefer_steam = 1;
+
     DglabFindResult found{};
-    const int code = dglab_find_game_dir(k_game_id, &found);
+    const int code = dglab_find_program(&profile, &found);
     if (code == DGLAB_FIND_FOUND && found.found != 0 && QDir(QString::fromUtf8(found.path)).exists()) {
         game_dir_ = found.path;
         // 自动命中即回写配置，后续启动不再重复查找

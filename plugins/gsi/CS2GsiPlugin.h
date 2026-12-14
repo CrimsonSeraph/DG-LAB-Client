@@ -106,7 +106,7 @@ private:
     /// @param data GSI 完整数据
     void update_team_values(const QJsonObject& data);
     // 路径与配置
-    /// @brief 通过插件 SDK 的 dglab_find_game_dir 查找 CS 游戏目录
+    /// @brief 通过插件 SDK 的 dglab_find_program 查找 CS 游戏目录
     /// @return CS 目录绝对路径，未找到或 SDK 报错返回空字符串
     QString find_cs_directory();
     /// @brief 生成（或更新）GSI 配置文件（随机端口，buffer/throttle 由最小查询周期决定）
