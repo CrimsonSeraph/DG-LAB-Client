@@ -180,10 +180,14 @@ app.channels.<A|B>.limit / safety
 | `app.devices.civet.pressure_epsilon` | int | 灵猫气压落值阈值，单位 0.01 kPa；缺省 `10` 即 0.1 kPa。只有与上一次落值差达到阈值才写实例模块 `civet_<MAC 后四位>` 的 `pressure` / `raw`；`0` 或负值表示与原值不同即落值。多台灵猫共用该阈值 |
 | `app.plugins.<模块>.module_migrated_to` | string | 旧模块名 `paw` / `civet` 的事件映射已迁移到哪个实例模块名，如 `paw_430C`；由 `DeviceValueBridge::migrate_legacy_mapping()` 在第一台实例连上时写一次并保存 |
 
-#### CS2 GSI
+#### 插件配置（config/plugins）
 
-| 字段路径 | 类型 | 说明 |
-| --- | --: | --- |
-| `app.gsi.cs_dir` | string | CS2 GSI 插件记录的 CS 游戏目录；先用 `dglab_find_game_dir` 自动查找，未命中时回落到这里 |
-| `app.gsi.config_path` | string | CS2 GSI 插件生成的 `gamestate_integration_dglab.cfg` 完整路径 |
-| `app.gsi.port` | int | CS2 GSI 插件当前监听端口；端口被占用时自动重选并更新 |
+每个插件一份 `<配置目录>/plugins/<插件id>.json`，扁平键值对象（键到字符串），宿主写入、插件经 `IPluginHost::get_config_value/set_config_value` 用短键读写；`app.` 前缀键仍走 user.json。旧版 user.json 里的插件键在插件首次读取时迁入，原键保留：
+
+| 插件 | 新键 ← 旧键 |
+| --- | --- |
+| gsi | `paths.cs_dir` ← `app.gsi.cs_dir`，`config_path` ← `app.gsi.config_path`，`port` ← `app.gsi.port` |
+| warthunder | `endpoint` ← `app.module.warthunder.endpoint`，`period_ms` ← `app.module.warthunder.period_ms` |
+| aliceincradle | `paths.game_dir` ← `app.aliceincradle.game_dir`，`port` ← `app.aliceincradle.port` |
+
+`paths.<路径id>` 与侧车 `requires.paths[].id` 同名，由插件面板的路径输入框写入；插件卸载不删除该文件。

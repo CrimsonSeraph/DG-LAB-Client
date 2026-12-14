@@ -6,6 +6,23 @@
     "description": "一句话说明插件输出的数值",
     "banner": "",
     "tags": ["示例", "模板"],
+    "sdk": "2.0.x",
+    "requires": {
+        "paths": [
+            {
+                "id": "game_dir",
+                "label": "游戏目录",
+                "kind": "dir",
+                "find": {
+                    "steam": "Example Game",
+                    "dirs": ["ExampleGame"],
+                    "exe": ["example.exe"],
+                    "prefer_steam": true
+                }
+            }
+        ]
+    },
+    "config": [{ "id": "value", "label": "初始数值", "type": "int", "default": 42 }],
     "events": [
         {
             "id": "manual_change",

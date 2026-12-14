@@ -21,8 +21,8 @@ PluginError ExamplePlugin::initialize() {
     values.emplace_back("example_value", "示例数值", QueryPeriod::SECOND, "example_field", 0, 200);
     host_->register_module_values(name(), values, {"A", "B"});
 
-    // 读取宿主配置（多配置合并后的最终值，缺省值即默认行为）
-    const std::string text = host_->get_config_value("app.module.example.value", "42");
+    // 读取插件配置（短键落在 <配置目录>/plugins/<插件id>.json，缺省值即默认行为）
+    const std::string text = host_->get_config_value("value", "42");
     bool ok = false;
     const int initial = QString::fromStdString(text).trimmed().toInt(&ok);
     // 写入数值：变化会触发规则计算与界面刷新

@@ -22,6 +22,12 @@
 - **依据标签筛选波形**: 于 `WavePage.qml` 与 `WaveSelectDialog.qml` 中新增波形筛选功能，选择筛选模式（OR / AND）并选择标签将自动刷新波形列表，同时在 `WaveLibrary.cppm/.cpp` 中实现筛选相关功能
 - **输出安全策略**: 新增输出安全策略类 `OutputSafetyPolicy` 并在 `DeviceController` 接管输出：重连后从 0 斜坡爬升；正常变化受 max_instant_delta 约束，超阈值先阶跃再按步长收敛
 - **SDK-LOG**: 新增为 SDK 与插件使用的日志函数，允许 SDK 与插件输出日志并保存
+- **SDK 版本兼容判定**: 新增 `PluginVersion.h` 的 `dglab_version_compatible()` 与 `dglab_sdk_satisfies()`，判定规则为 major 相等且 minor 不小于要求、patch 忽略
+- **SDK 路径查找与校验**: 新增 `DglabSearchProfile` 与 `dglab_find_program()` / `dglab_find_program_in()` / `dglab_probe_program()`，查找线索由侧车 `requires.paths` 声明，替换内建游戏表
+- **插件独立配置**: 每个插件一份 `<配置目录>/plugins/<插件id>.json`，宿主为每个插件建立独立 `IPluginHost` 代理，短键读写该文件；`IPlugin` 新增 `on_config_changed()` 通知
+- **插件元数据扩展**: 侧车 `plugin.json` 新增 `sdk`（所需 SDK 版本）、`requires.paths`（所需外部程序与查找线索）与 `config`（配置默认值）字段
+- **插件路径输入框**: 插件中心卡片与详情页按 `requires.paths` 显示路径输入框（占位显示当前路径或「请输入插件所需程序路径」），「选择…」菜单可选目录或程序并校验后写入；多条路径收进「编辑插件所需文件路径」对话框
+- **SDK 版本门禁与市场提示**: 侧车 `sdk` 不满足宿主时插件标记「已禁用」并显示原因、启用被拒；市场卡片提示不兼容并在安装前弹确认
 
 ### Changed
 
@@ -41,6 +47,8 @@
 - **GLM 子模块引入**: 以 git 子模块方式引入 [GLM](https://github.com/g-truc/glm) 1.0.1（commit `0af55ccecd98d4e5a8d1fad7de25ba429d60e863`）到 `third_party/glm`，作为 UnityResolve-V3 的数学类型依赖
 - **构建标准与编码选项**: C++ 标准由 20 升到 23；MSVC 同时全局启用 `/utf-8`
 - **日志优化**: 针对重复、频繁日志进行优化，同时补全各个类中日志信息
+- **SDK 版本号改为三段语义版本**: `DGLAB_SDK_VERSION` 与 `PLUGIN_API_VERSION` 改为 `"2.0.0"`；`dglab_sdk_version()`、`get_plugin_api_version()` 返回 `const char*`，`IPlugin::api_version()` 返回 `std::string`
+- **PathFinder 移除内建游戏表**: 删除 `dglab_find_game_dir()`、`kGameProfiles` 与环境变量目录覆盖，查找改由插件侧车线索驱动
 
 ### Fixed
 

@@ -1,49 +1,74 @@
 # 插件可用 SDK
 
-## SDK：查找游戏目录
+## SDK：查找程序目录与路径校验
 
-```cpp
-int dglab_find_game_dir(const char* game_id, DglabFindResult* out);
+```c
+typedef struct DglabSearchProfile {
+    const char* steam_name;          // Steam steamapps/common 下的目录名，NULL 或空串不查 Steam
+    const char* const* dir_names;    // 非 Steam 安装根下的常见目录名
+    int dir_count;
+    const char* const* exe_names;    // 可执行文件名（含扩展名），不区分大小写
+    int exe_count;
+    int prefer_steam;                // 1 先 Steam 后本地目录，0 反之
+} DglabSearchProfile;
+
+int dglab_find_program(const DglabSearchProfile* profile, DglabFindResult* out);
+int dglab_find_program_in(const char* root, const DglabSearchProfile* profile, DglabFindResult* out);
+int dglab_probe_program(const char* path, const DglabSearchProfile* profile, DglabFindResult* out);
 ```
 
-结果结构由调用方分配，SDK 只写定长成员：`int found` 是命中标志，`path[1024]` 与 `source[64]` 是 UTF-8 且 NUL 结尾的定长缓冲。支持的标识见 `src/plugin/PathFinder.cpp` 的 `kGameProfiles`：`cs2`、`csgo`（按 Steam 目录名 `Counter-Strike Global Offensive` 查找）、`warthunder`、`war-thunder`（`War Thunder`）、`aliceincradle`（`Alice in Cradle`，非 Steam 常见目录 `AliceInCradle`）。
+查找线索由插件侧车 `requires.paths[].find` 声明，插件读侧车后组装 `DglabSearchProfile` 调用；SDK 不再内建游戏表。
 
-| 返回码 | 值 | 含义 |
-| --- | --- | --- |
-| `DGLAB_FIND_FOUND` | 1 | 命中，`path` 与 `source` 已填写 |
-| `DGLAB_FIND_NOT_FOUND` | 0 | 未命中，`found` 为 0 |
-| `DGLAB_SDK_ERROR_ARGUMENT` | -1 | 参数无效（`out` 为空指针、`game_id` 为空） |
-| `DGLAB_SDK_ERROR_TRUNCATED` | -2 | 路径超出 `path[1024]`，已按容量截断写入，此时 `found` 仍为 1 |
-| `DGLAB_SDK_ERROR_UNKNOWN_GAME` | -3 | `game_id` 不在支持表内 |
-| `DGLAB_SDK_ERROR_INTERNAL` | -4 | SDK 内部错误（异常已捕获，不穿过 ABI） |
-
-`source` 说明路径的命中档位，SDK 按下列优先级逐档尝试：
-
-| source | 命中档位 |
+| 函数 | 用途 |
 | --- | --- |
-| `manual` | 显式覆盖：环境变量 `DGLAB_GAME_DIR_<大写下划线标识>`（如 `DGLAB_GAME_DIR_CS2`、`DGLAB_GAME_DIR_WAR_THUNDER`）指向存在的目录 |
-| `registry` | Steam 安装根的注册表/常见位置 |
-| `steam-vdf` | Steam 的 `libraryfolders.vdf` 登记的附加库 |
-| `known-path` | 非 Steam 安装的常见安装根 |
+| `dglab_find_program` | 按 `prefer_steam` 顺序：Steam（注册表 → 常见路径 → `libraryfolders.vdf` 附加库）按 `steam_name` 找 `steamapps/common/<名>`；本地按 `dir_names` 在安装根下找同名目录 |
+| `dglab_find_program_in` | 在指定目录内查找：目录本身、`<根>/<steam_name>`、`<根>/<dir_names>` 与一级子目录；给了 `exe_names` 时须在其中找到其一（向下最多 3 层，扫描上限 4096 个目录） |
+| `dglab_probe_program` | 校验用户选定路径：文件按 `exe_names` 不区分大小写比对（命中写文件路径），目录走 `dglab_find_program_in` 的查找（命中写找到的目录） |
 
-最小用法（截断码下 `path` 是裁过的，命中后确认目录仍存在）：
+`DglabFindResult` 由调用方分配：`int found`、`path[1024]`、`source[64]`（UTF-8 且 NUL 结尾）。
+
+| 返回码                      | 值  | 含义                                                         |
+| --------------------------- | --- | ------------------------------------------------------------ |
+| `DGLAB_FIND_FOUND`          | 1   | 命中，`path` 与 `source` 已填写                              |
+| `DGLAB_FIND_NOT_FOUND`      | 0   | 未命中，`found` 为 0                                         |
+| `DGLAB_SDK_ERROR_ARGUMENT`  | -1  | 参数无效（`out` 为空、线索为空、或 `root`/`path` 为空）      |
+| `DGLAB_SDK_ERROR_TRUNCATED` | -2  | 路径超出 `path[1024]`，已按容量截断写入，此时 `found` 仍为 1 |
+| `DGLAB_SDK_ERROR_INTERNAL`  | -4  | SDK 内部错误（异常已捕获，不穿过 ABI）                       |
+
+`source` 取值：`steam-registry`、`steam-known`、`steam-vdf`、`known-path`、`given-dir`、`given-file`。
+
+最小用法：
 
 ```cpp
 #include "PathFinder.h"
 
+const char* const exes[] = {"cs2.exe"};
+DglabSearchProfile profile{};
+profile.steam_name = "Counter-Strike Global Offensive";
+profile.exe_names = exes;
+profile.exe_count = 1;
+profile.prefer_steam = 1;
+
 DglabFindResult found{};
-const int code = dglab_find_game_dir("cs2", &found);
-if (code < 0 || found.found == 0) {
-    PLUGIN_LOG(this, PluginLogLevel::Warn, "查找游戏目录失败，错误码 " << code);
+const int code = dglab_find_program(&profile, &found);
+if (found.found == 0) {
+    PLUGIN_LOG(this, PluginLogLevel::Warn, "未找到游戏目录，错误码 " << code);
     return QString();
 }
 const QString path = QDir::cleanPath(QString::fromUtf8(found.path));
-if (!QDir(path).exists()) {
-    PLUGIN_LOG(this, PluginLogLevel::Warn, "SDK 返回的目录已不存在");
-    return QString();
-}
-return path;
 ```
+
+## SDK：版本与兼容判定
+
+```c
+const char* dglab_sdk_version(void);              // SDK 版本，当前 "2.0.0"
+int dglab_version_compatible(const char* host, const char* required);
+int dglab_sdk_satisfies(const char* required);
+```
+
+- 三段语义版本：major 相等且 minor 不小于要求，patch 忽略；`required` 可写 `2.0.x`、`2.0`、`2.0.5`。
+- `dglab_version_compatible(host, required)`：`host` 是否满足 `required`，满足返回 1，格式非法返回 0。
+- `dglab_sdk_satisfies(required)`：本 SDK 是否满足 `required`。
 
 ## SDK：运行 Python 脚本
 
@@ -237,19 +262,19 @@ typedef void (*DglabSdkLogCallback)(int level, const char* function, const char*
 void dglab_sdk_set_log_callback(DglabSdkLogCallback callback, void* user);
 ```
 
-| 级别宏 | 值 | 宿主映射 |
-| --- | --- | --- |
-| `DGLAB_SDK_LOG_DEBUG` | 0 | `LOG_DEBUG` |
-| `DGLAB_SDK_LOG_INFO` | 1 | `LOG_INFO` |
-| `DGLAB_SDK_LOG_WARN` | 2 | `LOG_WARN` |
-| `DGLAB_SDK_LOG_ERROR` | 3 | `LOG_ERROR` |
-| `DGLAB_SDK_LOG_NONE` | 4 | `LOG_NONE`；SDK 不会上报该值，留给宿主过滤 |
+| 级别宏                | 值  | 宿主映射                                   |
+| --------------------- | --- | ------------------------------------------ |
+| `DGLAB_SDK_LOG_DEBUG` | 0   | `LOG_DEBUG`                                |
+| `DGLAB_SDK_LOG_INFO`  | 1   | `LOG_INFO`                                 |
+| `DGLAB_SDK_LOG_WARN`  | 2   | `LOG_WARN`                                 |
+| `DGLAB_SDK_LOG_ERROR` | 3   | `LOG_ERROR`                                |
+| `DGLAB_SDK_LOG_NONE`  | 4   | `LOG_NONE`；SDK 不会上报该值，留给宿主过滤 |
 
 取值与 `IPlugin.h` 里 `PluginLogLevel` 的枚举序号一一对应，宿主按同一个整数映射，所以回调里直接传宏即可。
 
 上报时机（都不在逐帧路径上）：
 
-- **查找游戏目录**：`dglab_find_game_dir()` 的入口、未知游戏标识、注册表未登记 Steam 安装路径、四个命中分支的结果、目录不存在、最终未找到、内部异常。
+- **查找程序目录**：`dglab_find_program()` / `dglab_find_program_in()` / `dglab_probe_program()` 的参数无效、注册表未登记 Steam 安装路径、命中结果、未命中与内部异常。
 - **运行 Python 脚本**：`script_path` 为空、解释器启动失败（ERROR）、超时（WARN）、SDK 内部异常（ERROR）。子进程非 0 退出与 stdout/stderr 内容仍只走返回码与调用方缓冲，不重复上报。
 - **Unity 运行时**：`unity_sdk_init` / `shutdown` / `attach` / `detach` / `find_class` / `find_objects` 的成功与失败。逐帧的 `read` / `invoke` 一律不上报。
 
@@ -260,4 +285,4 @@ void dglab_sdk_set_log_callback(DglabSdkLogCallback callback, void* user);
 - `function` 与 `message` 只在回调期间有效，需要留存请自行拷贝；消息进回调前已截断到 1024 字节。
 - 全局只有一个回调槽位，后注册覆盖先注册；传空指针即注销。
 - 回调抛出的异常在 SDK 内被吞掉，不会穿过 C ABI。
-- 这是增量导出：不改变任何既有函数签名与返回码，`DGLAB_SDK_VERSION` 保持 1。
+- 这是增量导出：不改变任何既有函数签名与返回码。

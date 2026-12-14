@@ -1,6 +1,6 @@
 # 反恐精英 2 插件（gsi）
 
-通过 CS2 官方 Game State Integration 读取对局数据：插件经插件 SDK 的 `dglab_find_game_dir` 定位游戏目录、生成 `gamestate_integration_dglab.cfg`、监听本机端口接收游戏推送，把玩家、队伍、地图与炸弹状态写成 `CS2 GSI 模块` 的数值，供规则引擎与事件引擎引用。
+通过 CS2 官方 Game State Integration 读取对局数据：插件按侧车 `requires.paths` 的线索经插件 SDK 的 `dglab_find_program` 定位游戏目录、生成 `gamestate_integration_dglab.cfg`、监听本机端口接收游戏推送，把玩家、队伍、地图与炸弹状态写成 `CS2 GSI 模块` 的数值，供规则引擎与事件引擎引用。
 
 侧车 `meta/plugin.json` 声明 31 个事件，全部引用本插件真实注册的数值 ID。
 
@@ -14,13 +14,13 @@
 
 ## 配置项
 
-插件通过宿主配置接口读写 `user.json` 的 `app.gsi` 分组：
+插件配置在 `<配置目录>/plugins/gsi.json`，经 `host_->get_config_value/set_config_value` 以短键读写；旧 `user.json` 的 `app.gsi.*` 首次读取时迁入：
 
-| 配置键 | 说明 |
-| --- | --- |
-| `app.gsi.cs_dir` | 已定位的 CS 游戏目录；目录失效时下次启动重新查找 |
-| `app.gsi.config_path` | 生成/复用的 GSI 配置文件绝对路径 |
-| `app.gsi.port` | 监听端口（20000–60000 随机，端口被占用时重新随机并重写配置，最多重试 5 次） |
+| 配置键         | 说明                                                                        |
+| -------------- | --------------------------------------------------------------------------- |
+| `paths.cs_dir` | 已定位的 CS 游戏目录（面板路径输入框写入）；目录失效时下次启动重新查找      |
+| `config_path`  | 生成/复用的 GSI 配置文件绝对路径                                            |
+| `port`         | 监听端口（20000–60000 随机，端口被占用时重新随机并重写配置，最多重试 5 次） |
 
 ## 数值
 

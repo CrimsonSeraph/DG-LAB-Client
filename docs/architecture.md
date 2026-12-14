@@ -45,7 +45,7 @@ DG-LAB-Client 是单体桌面应用，C++23 + Qt6/QML，按层划分目录、依
 
 桥接：
 
-- **插件 C ABI 头**：`include/plugin/*.h` 与 `plugin_export.h` 是宿主与插件之间的二进制接口，插件由第三方独立编译，不随模块化改动。
+- **插件 C ABI 头**：`include/plugin/*.h` 与 `PluginExport.h` 是宿主与插件之间的二进制接口，插件由第三方独立编译，不随模块化改动。
 - **宏**：`LOG_MODULE(...)` 只在 `include/core/DebugLog_macros.hpp` 定义（该头不含 include），`BEGIN_FIELD_MAP` / `FIELD` / `END_FIELD_MAP` 在 `AppConfig_utils.hpp`。宏不随模块导出，靠 `#include` 取得；模块实现单元在 GMF 里 include 它。
 - **Qt 与第三方头**：nlohmann/json、miniz、qrcodegen 与 Qt 头都写在 `.cppm` 的 global module fragment 里 `#include`；本仓库不提供 `import Qt6.Core` 或 `import std`。
 - **导出接口暴露外部类型**：导出声明里出现 Qt 或 nlohmann 类型时，消费方自行 include 同版本头文件。`include/core/DglabCoreHeaders.hpp` 是 `Dglab.Core` 的 GMF 头集合（含 `<nlohmann/json.hpp>`），任何 import `Dglab.Core` 的编译单元先 include 它再 import。
@@ -142,7 +142,9 @@ DG-LAB-Client/
 ## 关键架构决策
 
 - **主题与令牌**：默认 `classic`（DefaultConfigs、出厂 `config/user.json` 与 ThemeManager 回退值三处一致）。颜色只走 `Theme` 令牌，QML 不出现颜色字面量；令牌清单见 [theme.md](theme.md)。
-- **插件侧车元数据**：展示元数据在 `<exe>/plugins/<dll 主干名>/plugin.json`（源码侧 `plugins/<name>/meta/`，经 `dgl_add_plugin(META_DIR ...)` 部署）。展示名与模块标识分离，`IPlugin::name()` 是模块标识，规则引用依赖它。
+- **插件侧车元数据**：展示元数据在 `<exe>/plugins/<dll 主干名>/plugin.json`（源码侧 `plugins/<name>/meta/`，经 `dgl_add_plugin(META_DIR ...)` 部署）。展示名与模块标识分离，`IPlugin::name()` 是模块标识，规则引用依赖它。侧车另含 `sdk`（所需 SDK 版本，缺失按不兼容处理）、`requires.paths`（所需外部程序与查找线索，驱动插件面板的路径输入框）与 `config`（配置默认值）。
+- **SDK 版本门禁**：`DGLAB_SDK_VERSION` 与 `PLUGIN_API_VERSION` 都是三段语义版本，判定为 major 相等且 minor 不小于要求、patch 忽略（`dglab_version_compatible` / `dglab_sdk_satisfies`）。侧车 `sdk` 不满足时 `ModuleManager` 把插件置为 `Disabled` 并记录原因，启用被拒且不加载动态库；市场清单的 `sdk` 不兼容时卡片提示、安装前确认，安装后仍由本地门禁禁用。
+- **插件配置**：每个插件一份 `<配置目录>/plugins/<插件id>.json`（扁平键值对象，`QSaveFile` 原子写）。`ModuleManager` 为每个插件建立独立 `IPluginHost` 代理：`app.` 前缀键仍走宿主 `AppConfig`，其余短键（`paths.game_dir`、`port` 等）读写该文件；写后由 `plugin_config_notify` 调 `IPlugin::on_config_changed(key)`。旧 `user.json` 中的插件键由插件首次读取时迁入。
 - **事件模型**：声明在侧车 `events`，触发由宿主按「已注册数值 + compare」判定，映射存 `user.json`；事件只产出数值，走向与强度由规则决定；事件不落 `enabled`，只由级联决定；`dataType` 取 strength / percent / wave；无子选项事件用隐式子选项 id `default`。见 [reference.md](reference.md#事件声明与映射)。
 - **通道上限**：`app.channels.<A|B>.{limit,safety}` 是通道级全局配置，首次读取从旧 per-plugin 值迁移一次；界面显示与下发都取 `min(limit, safety)`。
 - **下发安全策略**：`OutputSafetyPolicy`（`Dglab.Device` 的分区 `:OutputSafetyPolicy`，纯计算、不依赖 Qt）按「端点 × 通道」维护下发状态，端点标识是 `ble:<归一化 MAC>` 或 `ws:app`。合并后的强度不再直接下发，而是登记为目标值，由 50 ms tick 的 `DeviceController::tick_output_safety()` 推进，`dispatch_channel_value()` 是唯一出口。端点初次连接、断开重连（蓝牙链路上下线、中转客户端数 0↔N）后一律从 0 斜坡爬到目标值，不论目标值多大都不瞬间到位；连上之后的正常变化在阈值内瞬时生效，超出 `max_instant_delta` 时先阶跃「阈值」再按 `ramp_step` 收敛——10 → 50 且阈值 20 时先到 30，再逐格升到 50。配置键 `app.channels.<A|B>.ramp.{enabled,reconnect_from_zero,limit_decrease,max_instant_delta,ramp_step,tick_ms}`，缺省 `true / true / true / 20 / 1 / 50`；`limit_decrease=false` 时下降不受阈值限制，`enabled=false` 时直通。定时器周期取两通道 `tick_ms` 的较大值。

@@ -111,20 +111,29 @@ target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 
 `dgl_add_plugin` 已经把 `include/plugin` 放进包含路径，源码里直接 `#include "PathFinder.h"` / `#include "PythonRunner.h"`。
 
-### 查找游戏安装目录
+### 查找程序目录
+
+查找线索写在侧车 `requires.paths[].find`，插件读侧车后组装 `DglabSearchProfile` 调 SDK：
 
 ```cpp
 #include "PathFinder.h"
 
+const char* const exes[] = {"example.exe"};
+DglabSearchProfile profile{};
+profile.steam_name = "Example Game";
+profile.exe_names = exes;
+profile.exe_count = 1;
+profile.prefer_steam = 1;
+
 DglabFindResult found{};
-const int code = dglab_find_game_dir("cs2", &found);
-if (code == DGLAB_FIND_FOUND) {
-    // found.path 是游戏安装目录，found.source 是命中来源
-    // 来源取 manual / registry / steam-vdf / known-path 之一
+const int code = dglab_find_program(&profile, &found);
+if (found.found != 0) {
+    // found.path 是找到的目录，found.source 是命中来源
+    // 来源取 steam-registry / steam-known / steam-vdf / known-path 之一
 }
 ```
 
-支持的标识（`cs2`、`csgo`、`warthunder`、`war-thunder`、`aliceincradle`）、全部返回码与 `source` 含义见 [插件开发](../plugin-development.md) 的「插件可用的 C++ 能力」。
+用户选定路径后的校验用 `dglab_probe_program(path, &profile, &found)`，只在给定目录内查找用 `dglab_find_program_in(root, &profile, &found)`；全部返回码与 `source` 含义见 [plugin-sdk.md](../plugin-sdk.md)。
 
 ### 运行自带的 Python 脚本
 

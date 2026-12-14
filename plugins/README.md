@@ -67,6 +67,9 @@ plugins/
 | `description` | string | 一句话简介 |
 | `banner` | string | 头图：纯文件名（文件与该插件的侧车同目录）或绝对 http(s) URL，留空则不显示；文件名由宿主按 `image://modulebanner/<插件文件名>/<banner>` 读取，URL 直接交给 `Image` 加载 |
 | `tags` | string[] | 标签 |
+| `sdk` | string | 所需 SDK 版本（如 `2.0.x`）：major 相等且 minor 不小于要求，patch 忽略；缺失按不兼容处理，插件显示「已禁用」且启用被拒 |
+| `requires` | object | `{"paths": [{id, label, kind, find{steam, dirs, exe, prefer_steam}}]}`；插件面板按它显示路径输入框，值存插件配置 `paths.<id>`（`kind` 取 `dir` 或 `exe`） |
+| `config` | object[] | `[{id, label, type, default}]` 插件配置键默认值（短键，存 `<配置目录>/plugins/<插件id>.json`） |
 
 侧车随插件在插件自己的 `CMakeLists.txt` 中注册，`META_DIR` 必须指向 **侧车子目录**（不是插件源码目录），路径相对插件自身目录解析：
 
@@ -123,7 +126,7 @@ dgl_add_plugin(dgl_warthunder_plugin
 
 - **插件接口**: `include/plugin/IPlugin.h` —— 生命周期（`initialize`/`uninitialize`/`cleanup`/`can_unload`）、自描述（`name`/`version`/`api_version`/`capabilities`/`dependencies`）、线程安全声明、`on_host_period_changed` 周期通知。
 - **宿主上下文**: `include/plugin/PluginHost.h` —— `IPluginHost` 提供数值注册/写入、数据接收（`listen_data`/`register_data_handler`）、配置读写（`get_config_value`/`set_config_value`）、基础周期与用户通知（`notify`）。
-- **导出宏**: `include/plugin/plugin_export.h` —— `PLUGIN_EXPORT`/`PLUGIN_API` 与 `PLUGIN_API_VERSION`。
+- **导出宏**: `include/plugin/PluginExport.h` —— `PLUGIN_EXPORT`/`PLUGIN_API` 与 `PLUGIN_API_VERSION`。
 
 ### 最小示例（骨架）
 
@@ -152,7 +155,7 @@ PluginError MyPlugin::initialize() {
 }
 
 extern "C" {
-PLUGIN_EXPORT int get_plugin_api_version() { return PLUGIN_API_VERSION; }
+PLUGIN_EXPORT const char* get_plugin_api_version() { return PLUGIN_API_VERSION; }
 PLUGIN_EXPORT IPlugin* create_plugin() { return new MyPlugin(); }
 PLUGIN_EXPORT void destroy_plugin(IPlugin* plugin) { delete plugin; }
 }
@@ -192,7 +195,8 @@ target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 - **内存隔离**: 插件实例在插件内 `new`，宿主仅调用 `destroy_plugin`；禁止跨模块 `new`/`delete`、禁止静态全局变量。
 - **错误处理**: 失败操作返回 `PluginError` 错误码，不抛异常。
 - **ABI 兼容**: 必须与主程序使用同一工具链（MinGW g++ + Qt）构建。
-- **API 版本**: 接口变更时递增 `PLUGIN_API_VERSION`。
+- **API 版本**: `PLUGIN_API_VERSION` 为三段语义版本，破坏性变更递增 major，新增接口递增 minor，修复递增 patch；侧车 `sdk` 声明所需 SDK 版本。
+- **插件配置**: 短键读写 `<配置目录>/plugins/<插件id>.json`（经 `host_->get_config_value/set_config_value`）；`app.` 前缀键仍读写宿主 user 配置。
 
 ## 详细说明
 

@@ -103,13 +103,15 @@
 | `DglabRelayServer.cpp` | 应用内托管的 V3 / V4 中转服务：clientId 分配、配对、心跳、指令与回传解析、`device.op` 下发 |
 | `IpSelector.cpp` | 局域网地址选择器：候选网卡枚举、黑白名单、手动选中，持久化到 `app.network.*` |
 
-## 八、plugin/ —— 3 个常规 TU（C ABI）
+## 八、plugin/ —— 5 个常规 TU（C ABI）
 
-| 文件               | 职责                                                                     |
-| ------------------ | ------------------------------------------------------------------------ |
-| `PathFinder.cpp`   | `dglab_sdk_version()` 与 `dglab_find_game_dir()`：按游戏标识查找安装目录 |
-| `PythonRunner.cpp` | `dglab_run_python()`：用调用方提供的解释器运行脚本并回收输出             |
-| `UnitySDK.cpp`     | `unity_sdk_*`：Unity 引擎侧的类/字段/对象访问入口                        |
+| 文件 | 职责 |
+| --- | --- |
+| `PathFinder.cpp` | `dglab_sdk_version()` 与 `dglab_find_program()` / `dglab_find_program_in()` / `dglab_probe_program()`：按插件提供的线索查找程序目录与校验路径 |
+| `PluginVersion.cpp` | `dglab_version_compatible()` 与 `dglab_sdk_satisfies()`：三段语义版本兼容判定 |
+| `PythonRunner.cpp` | `dglab_run_python()`：用调用方提供的解释器运行脚本并回收输出 |
+| `SdkLog.cpp` | `dglab_sdk_set_log_callback()`：SDK 诊断回调注册与上报 |
+| `UnitySDK.cpp` | `unity_sdk_*`：Unity 引擎侧的类/字段/对象访问入口 |
 
 ## 九、ui/ —— 16 个桥接 + QML
 

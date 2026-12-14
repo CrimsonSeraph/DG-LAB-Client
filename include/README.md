@@ -91,7 +91,8 @@ include/
 | `IPlugin.h` | `PluginLogLevel` / `PluginError` / `PluginCapability` / `PluginThreadSafety` 枚举与 `IPlugin` 纯虚基类 |
 | `PluginHost.h` | `IPluginHost`：数值注册、数据接收、配置读写、通知与调度基准周期 |
 | `PluginExport.h` | `PLUGIN_API_VERSION`、`PLUGIN_EXPORT`、`PLUGIN_API` 导出宏 |
-| `PathFinder.h` | 游戏目录查找 SDK 的 C ABI：`DGLAB_SDK_VERSION`、`dglab_sdk_version()`、`dglab_find_game_dir()` 与返回码 |
+| `PluginVersion.h` | 版本兼容判定 C ABI：`dglab_version_compatible()`、`dglab_sdk_satisfies()` |
+| `PathFinder.h` | 程序目录查找 SDK 的 C ABI：`DGLAB_SDK_VERSION`、`dglab_sdk_version()`、`DglabSearchProfile`、`dglab_find_program()` / `dglab_find_program_in()` / `dglab_probe_program()` 与返回码 |
 | `PythonRunner.h` | Python 脚本调用 SDK 的 C ABI：`dglab_run_python()` |
 | `UnitySDK.h` | Unity 引擎侧 SDK 的 C ABI：`USdkBackend`、类/字段/对象句柄与 `unity_sdk_*` 入口 |
 

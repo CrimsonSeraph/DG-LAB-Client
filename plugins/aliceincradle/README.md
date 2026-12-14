@@ -44,12 +44,14 @@
 
 ## 配置项
 
+插件配置在 `<配置目录>/plugins/aliceincradle.json`，经 `host_->get_config_value/set_config_value` 以短键读写；旧 `app.aliceincradle.*` 首次读取时迁入：
+
 | 配置键 | 默认 | 说明 |
 | --- | --- | --- |
-| `app.aliceincradle.game_dir` | 空 | 游戏安装目录；空时用 `dglab_find_game_dir("aliceincradle")` 自动查找，命中后回写 |
-| `app.aliceincradle.port` | 随机 | 宿主监听端口；部署时写入游戏目录的 `port.txt` |
+| `paths.game_dir` | 空 | 游戏安装目录（面板路径输入框写入）；空时按侧车 `requires.paths` 的线索用 `dglab_find_program` 自动查找，命中后回写 |
+| `port` | 随机 | 宿主监听端口；部署时写入游戏目录的 `port.txt` |
 
-手动指定目录也可设环境变量 `DGLAB_GAME_DIR_ALICEINCRADLE`（PathFinder 的 manual 档）。
+侧车另声明 `"sdk": "2.0.x"` 与 `requires.paths[0]`（id `game_dir`，Steam 目录名 `Alice in Cradle`，常见目录 `AliceInCradle`，可执行文件 `AliceInCradle.exe`），供插件面板生成路径输入框与宿主做 SDK 版本门禁。
 
 ## 安装与启用
 
@@ -73,5 +75,5 @@ dotnet build -c Release -p:GameDir=G:\AliceInCradle -p:DeployDir=<程序目录>\
 
 - 读写与对象查找都在游戏主线程（shim 的 `Update`）执行。
 - 未装 BepInEx 时宿主通知并跳过部署。
-- 读不到值：先确认 `port.txt` 与 `app.aliceincradle.port` 一致，再看宿主 `PluginSDK` 日志里的 `unity_sdk_find_class` 结果。
+- 读不到值：先确认 `port.txt` 与插件配置的 `port` 一致，再看宿主 `PluginSDK` 日志里的 `unity_sdk_find_class` 结果。
 - 类、字段、方法名参考 [sllying/AliceInCradle_X_DGLAB](https://github.com/sllying/AliceInCradle_X_DGLAB)（MIT，Copyright (c) 2025 SLLYING）。

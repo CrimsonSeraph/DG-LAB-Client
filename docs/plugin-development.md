@@ -43,17 +43,18 @@ include 路径（`include/plugin`、`include/module`）、`PLUGIN_BUILD` 编译�
 | 生命周期 | `uninitialize()` | 注销数值与处理器、停止服务 |
 | 生命周期 | `cleanup()` / `can_unload()` | 资源清理 / 卸载前检查（拒绝时保持已加载） |
 | 周期通知 | `on_host_period_changed()` | 宿主查询周期变化时调用（可选实现） |
+| 配置通知 | `on_config_changed(key)` | 宿主修改插件配置（含面板路径输入）后调用（可选实现） |
 | 日志 | `set_log_callback()` / `log()` | 日志回调注入，插件用 `PLUGIN_LOG(this, level, ...)` 上报 |
 
 数值由 `ModuleValue` 构造，可带可选的最小/最大值：`ModuleValue("health", "当前血量", QueryPeriod::QUARTER_SECOND, "m_iHealth", 0, 100)`（空表示无上下限）。插件详情的「数值」页签按 `最小值 ~ 最大值` 显示，两端都没配置显示「范围未知」，单端缺失显示 —；写入时自动钳制到范围。
 
 ### 动态库导出
 
-通过 `extern "C"` 导出三个符号（`include/plugin/plugin_export.h` 提供 `PLUGIN_EXPORT` 宏）：
+通过 `extern "C"` 导出三个符号（`include/plugin/PluginExport.h` 提供 `PLUGIN_EXPORT` 宏）：
 
 ```cpp
 extern "C" {
-PLUGIN_EXPORT int get_plugin_api_version();  // 返回 PLUGIN_API_VERSION，宿主加载时校验
+PLUGIN_EXPORT const char* get_plugin_api_version();  // 返回 PLUGIN_API_VERSION，宿主按 major 相等且 minor 达标校验
 PLUGIN_EXPORT IPlugin* create_plugin();      // 创建实例（插件内部 new）
 PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 delete）
 }
@@ -67,7 +68,7 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 | --- | --- | --- |
 | 数值 | `register_module_values()` / `unregister_module()` / `set_value()` | 注册/注销模块、写入数值（变化触发规则计算） |
 | 数据接收 | `listen_data()` / `register_data_handler()` / `unregister_data_handler()` / `stop_listening_data()` | 共享 `DataListener`：监听端口、按 (source, type) 注册处理器 |
-| 配置 | `get_config_value()` / `set_config_value()` | 读写宿主合并配置，写入持久化到 user 配置（如 GSI 插件的 `app.gsi.*`） |
+| 配置 | `get_config_value()` / `set_config_value()` | 短键读写插件配置文件 `<配置目录>/plugins/<插件id>.json`（如 `paths.game_dir`、`port`）；`app.` 前缀键仍读写宿主 user 配置 |
 | 基础信息 | `base_period_ms()` | 当前调度基准周期（用于 throttle 等计算） |
 | 通知 | `notify()` | 用户可见通知（宿主弹窗，如「需重启游戏」） |
 
@@ -80,11 +81,11 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 - 错误处理：可能失败的操作返回 `PluginError` 错误码，不抛异常穿过接口。
 - 命名：插件类名以 `Plugin` 结尾（如 `CS2GsiPlugin`），导出函数使用上面三个固定名。
 - ABI：插件与主程序使用同一工具链与同一 Qt 版本构建。
-- API 版本：接口不兼容变更时递增 `PLUGIN_API_VERSION`，宿主加载时校验。
+- API 版本：`PLUGIN_API_VERSION` 为三段语义版本，破坏性变更递增 major，新增接口递增 minor，修复递增 patch；宿主按 major 相等且 minor 不小于要求判定。
 
 ## 侧车 plugin.json
 
-侧车随动态库放在 `plugins/<目标名>/plugin.json`，字段均可选，缺失时回退到插件自描述的名称：
+侧车随动态库放在 `plugins/<目标名>/plugin.json`，展示字段均可选，缺失时回退到插件自描述的名称：
 
 ```json
 {
@@ -94,9 +95,37 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
     "author": "你的 GitHub 名字",
     "description": "一句话说明插件输出的数值",
     "banner": "",
-    "tags": ["示例"]
+    "tags": ["示例"],
+    "sdk": "2.0.x",
+    "requires": {
+        "paths": [
+            {
+                "id": "game_dir",
+                "label": "游戏目录",
+                "kind": "dir",
+                "find": {
+                    "steam": "Alice in Cradle",
+                    "dirs": ["AliceInCradle"],
+                    "exe": ["AliceInCradle.exe"],
+                    "prefer_steam": true
+                }
+            }
+        ]
+    },
+    "config": [{ "id": "port", "label": "监听端口", "type": "int", "default": 0 }]
 }
 ```
+
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 插件标识，缺省为动态库主干名；插件配置文件名 `<配置目录>/plugins/<id>.json` 与路径键 `paths.<路径id>` 都按它定位 |
+| `sdk` | 所需 SDK 版本，形如 `2.0.x`；缺失按不兼容处理：扫描即标记「已禁用」并显示原因，启用被拒 |
+| `requires.paths[]` | 插件需要的外部程序：`id`、`label`、`kind`（`dir` 或 `exe`）、`find{steam, dirs, exe, prefer_steam}` |
+| `config[]` | 配置键默认值：`id`（短键）、`label`、`type`、`default` |
+| `events` | 事件声明，语义见 [reference.md](reference.md#事件声明与映射) |
+
+- 插件中心卡片与详情页按 `requires.paths` 显示路径输入框：一条直接内嵌，多条收进「编辑插件所需文件路径」对话框；没有 `requires` 的插件不显示输入框。
+- 路径输入框占位文本为当前已保存路径，空时显示「请输入插件所需程序路径」；「选择…」菜单可选目录或程序，选中后经 SDK 校验（目录内自动查找所需程序、文件按 `exe` 名单校验），通过即写入 `paths.<id>` 并通知插件 `on_config_changed`。
 
 `banner` 有两种写法：
 
@@ -109,14 +138,14 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 
 ## 加载与卸载
 
-1. 扫描：主程序启动时扫描插件目录（`*.dll` / `*.so` / `*.dylib`），默认只扫描不加载，插件中心卡片显示「未启用」；`app.module.scan_load=true` 时扫描即加载。
-2. 加载：`QLibrary` 动态加载 → `get_plugin_api_version` 校验 → 依赖校验 → `create_plugin` → `attach_host` + `set_log_callback` → `initialize()`（插件在此注册数值与数据处理器）。
+1. 扫描：主程序启动时扫描插件目录（`*.dll` / `*.so` / `*.dylib`），默认只扫描不加载，插件中心卡片显示「未启用」；`app.module.scan_load=true` 时扫描即加载。侧车 `sdk` 与宿主 `DGLAB_SDK_VERSION` 不兼容的插件在扫描阶段即标记「已禁用」并记录原因。
+2. 加载：侧车 `sdk` 门禁 → `QLibrary` 动态加载 → `get_plugin_api_version` 兼容校验 → 依赖校验 → `create_plugin` → `attach_host`（每插件一份宿主上下文，配置读写落在插件配置文件）+ `set_log_callback` → `initialize()`（插件在此注册数值与数据处理器）。
 3. 卸载：`can_unload()` → `uninitialize()` → `cleanup()` → `destroy_plugin()` → `QLibrary::unload`。
-4. 加载失败时记录原因，卡片显示「加载失败」。
+4. 未启用、已禁用、加载失败三种状态分别显示在卡片与详情页；已禁用时显示 `sdk` 不满足的原因，点击启用被拒。
 
 ## 插件可用的 C++ 面
 
-插件可用的头文件只有 `include/plugin/`：`IPlugin`、`IPluginHost`、`plugin_export.h`，以及共享库 `dglab_plugin_sdk` 的 C ABI 入口。这一层是稳定 ABI；其余头文件与 `src/**` 是宿主内部实现。
+插件可用的头文件只有 `include/plugin/`：`IPlugin`、`IPluginHost`、`PluginExport.h`，以及共享库 `dglab_plugin_sdk` 的 C ABI 入口。这一层是稳定 ABI；其余头文件与 `src/**` 是宿主内部实现。
 
 | 目录 | 归属 | 插件可否使用 |
 | --- | --- | --- |
@@ -133,7 +162,7 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 
 `dglab_plugin_sdk` 不依赖宿主日志系统，它通过 `include/plugin/SdkLog.h` 的 `dglab_sdk_set_log_callback` 把内部诊断交给宿主；宿主在启动时注册一次，转发成 `PluginSDK` 模块的日志。下面这些事件因此会自动出现在宿主日志页与日志文件里，插件不需要再转发一遍：
 
-- `dglab_find_game_dir()` 未找到目录、未知游戏标识、注册表未登记 Steam 安装路径；
+- `dglab_find_program()` / `dglab_find_program_in()` / `dglab_probe_program()` 未命中、参数无效、注册表未登记 Steam 安装路径；
 - `dglab_run_python()` 解释器启动失败、超时、SDK 内部异常；
 - Unity 的 `init` / `attach` / `detach` / `find_class` / `find_objects` 失败（逐帧的 `read` / `invoke` 不在其中）。
 
@@ -154,23 +183,19 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 
 ## 版本与 ABI
 
-两个版本号各管一段：
+两个版本号都是三段语义版本（主.次.修订）：
 
 | 版本号 | 定义位置 | 管什么 |
 | --- | --- | --- |
-| `PLUGIN_API_VERSION` | `include/plugin/PluginExport.h` | 插件接口集合（`IPlugin` / `IPluginHost` 的方法集），宿主加载时校验 |
-| `DGLAB_SDK_VERSION` | `include/plugin/PathFinder.h` | SDK 的 C ABI（函数签名与结果结构），`dglab_sdk_version()` 返回编译期值 |
+| `PLUGIN_API_VERSION` | `include/plugin/PluginExport.h` | 插件接口集合（`IPlugin` / `IPluginHost` 的方法集），`get_plugin_api_version()` 返回值，宿主加载时校验 |
+| `DGLAB_SDK_VERSION` | `include/plugin/PathFinder.h` | SDK 的 C ABI（函数签名与结果结构），`dglab_sdk_version()` 返回值 |
 
-ABI 的判定范围只到 `include/plugin/`：`src/**` 与其它 include 子目录的改动一律不构成插件 ABI 变更。
-
-版本号只在**不兼容**时才动，按变更类型区分：
-
-- **增量新增不递增**。新增导出函数、新增头文件、新增宏或枚举值，而既有签名、返回码语义与结构布局都不动 —— 两个版本号都不动。已安装的旧插件在新宿主上照常加载，无需重新编译；旧宿主也不会因为多了一个它不认识的符号而受影响。`include/plugin/SdkLog.h` 与 `dglab_sdk_set_log_callback` 属于这一类，`DGLAB_SDK_VERSION` 保持 1。
-- **破坏性变更必须递增**。改或删既有函数签名、返回码语义、既有结构体布局（加字段、改字段类型或顺序）、删枚举值，递增 `DGLAB_SDK_VERSION`；`IPlugin` / `IPluginHost` 的方法集有增删（虚函数集合变化即 vtable 布局变化），递增 `PLUGIN_API_VERSION`。两类都不兼容时两个一起动。
-- **版本号无法用来探测增量符号**。既然增量新增不递增版本号，`dglab_sdk_version()` 就回答不了「宿主有没有这个新函数」。调用方要么在运行时解析符号，要么把这个符号限制在宿主侧使用 —— `dglab_sdk_set_log_callback` 属于后者：它面向宿主注册，插件不应调用。
-
-两条与分配契约有关：
-
+- **兼容判定**：major 必须相等，minor 不小于插件要求，patch 忽略。例：插件要求 `2.0.x`，宿主 `2.0.0`、`2.1.3` 可加载，`1.9.0` 不可。判定函数为 `dglab_version_compatible(host, required)` 与 `dglab_sdk_satisfies(required)`。
+- **递增规则**：破坏性变更递增 major（`1.x` 与 `2.x` 互不兼容）；新增函数、头文件或枚举值递增 minor；修复递增 patch，兼容判定不看 patch。
+- **插件声明**：侧车 `sdk` 写所需 SDK 版本（如 `2.0.x`），缺失按不兼容处理；宿主扫描时判定，不满足即标记「已禁用」并显示原因，启用被拒且不加载动态库。
+- **市场**：清单条目的 `sdk` 取自侧车同名字段；不兼容时卡片提示「需要 SDK x，当前 y」，安装前弹确认（可取消）；安装后仍按本地门禁禁用。
+- **版本号无法用来探测增量符号**：调用方要么在运行时解析符号，要么把该符号限制在宿主侧使用（如 `dglab_sdk_set_log_callback`）。
+- ABI 的判定范围只到 `include/plugin/`；`src/**` 与其它 include 子目录的改动不构成插件 ABI 变更。
 - 结果结构由调用方分配、SDK 只写定长缓冲，跨 ABI 不传 STL 容器，也不要求两边分配器一致。
 - SDK 不静态链接进插件：静态链会得到第二份副本。
 

@@ -16,12 +16,13 @@
 - **UnitySDK · IL2CPP `method_address` 为 0**：在 IL2CPP 游戏上列出某类全部方法，对照被跳过的那些。完成判据：被跳过的方法确属不可调用，且没有丢掉可用方法；否则调整跳过条件。
 - **Alice in Cradle 插件 · 真机读取**：游戏目录装 BepInEx 5，宿主启用 `dgl_aliceincradle_plugin` 后启动游戏。完成判据：`hp/maxhp/mp/maxmp/ep/orgasm` 与游戏画面一致，高潮后 `orgasm` +1，掉血触发 `hp_down`；若 `find_class` 失败，按 `unity_sdk_find_class` 日志与短类名排查。
 - **Alice in Cradle 插件 · 部署与回环**：同机观察 `<游戏目录>/BepInEx/plugins/AliceInCradleDglab/` 三份产物与 BepInEx 日志。完成判据：shim 日志出现 `aliceincradle reader started`，宿主 `PluginSDK` 日志无 `unity_sdk_find_objects` 失败，数值随游戏变化。
+- **插件路径字段与校验**：在插件中心与详情页对 gsi / aliceincradle 各操作一次单路径输入框（选择目录、选择程序、手输回车）。完成判据：选对目录时自动找到并回写 `paths.<id>`，选错文件/目录时出现「所选路径不是插件所需程序」类提示且不覆盖原值；有多个路径要求的插件（可临时造一份侧车）显示「编辑插件所需文件路径」按钮与对话框。
+- **SDK 版本门禁与市场确认**：改一份侧车 `sdk` 为 `1.0.0` 后重扫，另在清单里把某项 `sdk` 设为不兼容值。完成判据：插件显示「已禁用：插件需要 SDK 1.0.0，当前 SDK 2.0.0」且启用被拒；市场卡片显示「需要 SDK …，当前 2.0.0」，点安装弹确认、取消不下载。
 
 ## 功能完善
 
 - **自动日志的保留份数清理**：把 `app.log.auto.export_retain_count` 接到清理调用。完成判据：自动日志超过保留份数后旧文件被删除，界面与日志各留一条计数记录。
 - **`dataType` 折算接线**：事件强度合成按 `strength` / `percent` / `wave` 折算，而不只落盘与只读暴露。完成判据：三种取值的折算结果可从 `EventBridge` 读到并与合成结果一致，`event_merge` 测试覆盖三种取值。
-- **插件设置界面 · 游戏目录输入框**：给 `app.aliceincradle.game_dir`（以及 `app.gsi.cs_dir` 同类键）在插件详情页加输入框，宿主 `HasSettingsUi` 目前无消费者。完成判据：界面上能查看并改写该键，保存后插件重新解析目录。
 - **官方标签清单**：把 `TagCatalog::builtin_categories()` 各分类下的内置标签与 `builtin_tags_of_official_wave()` 的挂载表按官方 App 清单补齐。完成判据：两张表非空且与官方 App 一致，`wave_tag` 测试覆盖新增条目。
 - **官方 App 的 zip 互操作**：用官方 App 实际导出的 zip 导入一次。完成判据：store 与 deflate 两种压缩方式的归档都能导入，`index.json` 存在或缺失都还原出正确名称。
 - **爪印参数映射**：确认 `0x0F`（外部电压）的参数映射公式与 `F1` 的 `/2` 取整规则。完成判据：公式与取整规则有上游依据，据此替换当前的原始值上报。
