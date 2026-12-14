@@ -510,7 +510,9 @@ if(QT_VERSION_MAJOR EQUAL 6)
 		src/ui/qml/dialogs/UpdateDialog.qml
 		src/ui/qml/dialogs/IpSelectDialog.qml
 		src/ui/qml/dialogs/NoticeDialog.qml
+		src/ui/qml/dialogs/PluginPathsDialog.qml
 		src/ui/qml/components/AppIcon.qml
+		src/ui/qml/components/PluginPathField.qml
 		src/ui/qml/components/NavButton.qml
 		src/ui/qml/components/GlassCard.qml
 		src/ui/qml/components/AppButton.qml

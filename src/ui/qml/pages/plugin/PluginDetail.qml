@@ -20,12 +20,21 @@ Item {
         }
         return moduleBridge.bannerSource(String(root.item.fileName), String(root.item.banner));
     }
+    readonly property bool disabledState: root.item !== null && root.item.state === "disabled"
     readonly property bool enabledState: root.item !== null && root.item.enabled === true
     property var eventsItem: null
     // 与插件卡同一份数据（pluginCenterPage.ruleGraphPlugins）派生：该插件已有规则图文件时为真
     property bool hasRuleGraph: false
     property var item: null
     readonly property string moduleName: (root.item !== null && root.item.moduleName !== undefined) ? String(root.item.moduleName) : ""
+    // 侧车 requires.paths：单路径直接内嵌输入框，多路径走编辑对话框
+    readonly property var pathRequirements: {
+        const _modules = moduleBridge.modules;
+        if (root.item === null || root.item.fileName === undefined) {
+            return [];
+        }
+        return moduleBridge.pluginPathRequirements(String(root.item.fileName));
+    }
     // 选中插件已注册的数值项，由 C++ 侧 selectModule 后的刷新驱动
     readonly property var valueList: moduleBridge.selectedValues
 
@@ -154,9 +163,9 @@ Item {
                         width: Metrics.spacingSm
                     }
                     Text {
-                        color: root.enabledState ? Theme.success : Theme.textMuted
+                        color: root.enabledState ? Theme.success : (root.disabledState ? Theme.danger : Theme.textMuted)
                         font.pixelSize: Typography.fontBody
-                        text: root.enabledState ? qsTr("运行中") : qsTr("未启用")
+                        text: root.enabledState ? qsTr("运行中") : (root.disabledState ? qsTr("已禁用") : qsTr("未启用"))
                     }
                     Text {
                         color: Theme.textMuted
@@ -219,6 +228,37 @@ Item {
 
                     onClicked: moduleBridge.togglePlugin(String(root.item.fileName))
                 }
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            color: Theme.danger
+            font.pixelSize: Typography.fontBody
+            text: root.item !== null && root.item.error !== undefined ? String(root.item.error) : ""
+            visible: text.length > 0
+            wrapMode: Text.WordWrap
+        }
+        // 插件所需外部程序路径：单路径直接内嵌，多路径走编辑对话框
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Metrics.spacingMd
+            visible: root.pathRequirements.length > 0
+
+            PluginPathField {
+                Layout.fillWidth: true
+                fileName: root.item === null ? "" : String(root.item.fileName)
+                label: root.pathRequirements.length > 0 ? String(root.pathRequirements[0].label) : ""
+                pathId: root.pathRequirements.length > 0 ? String(root.pathRequirements[0].id) : ""
+                value: root.pathRequirements.length > 0 ? String(root.pathRequirements[0].value) : ""
+                visible: root.pathRequirements.length === 1
+            }
+            AppButton {
+                Layout.leftMargin: root.pathRequirements.length === 1 ? 0 : 0
+                objectName: "pluginDetailPathsEditButton"
+                text: qsTr("编辑插件所需文件路径")
+                visible: root.pathRequirements.length > 1
+
+                onClicked: detailPathsDialog.open()
             }
         }
         AppTabs {
@@ -380,5 +420,11 @@ Item {
                 }
             }
         }
+    }
+    PluginPathsDialog {
+        id: detailPathsDialog
+
+        fileName: root.item === null ? "" : String(root.item.fileName)
+        requirements: root.pathRequirements
     }
 }

@@ -7,8 +7,10 @@
 #include <QSet>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
 
 class QNetworkAccessManager;
+class QUrl;
 
 // ModuleBridge - 模块页桥接（QML 上下文属性 moduleBridge）
 class ModuleBridge : public QObject {
@@ -72,6 +74,30 @@ public:
     /// @param banner 侧车 banner 字段原值
     /// @return 可直接赋给 Image.source 的串；无图或不认识的写法返回空串
     Q_INVOKABLE QString bannerSource(const QString& file_name, const QString& banner);
+
+    /// @brief 插件所需外部程序路径（侧车 requires.paths 与当前配置值）
+    /// @param file_name 插件文件名（动态库文件名）
+    /// @return 每项 {id, label, kind, value}
+    Q_INVOKABLE QVariantList pluginPathRequirements(const QString& file_name);
+
+    /// @brief 校验用户选择的路径：目录内自动查找所需程序，文件校验是否为所需程序
+    /// @param file_name 插件文件名
+    /// @param path_id 路径要求的 id
+    /// @param path 用户选定的路径（本地路径）
+    /// @return {ok, path, message}；ok 为真时 path 为校验后的路径
+    Q_INVOKABLE QVariantMap validatePluginPath(const QString& file_name, const QString& path_id, const QString& path);
+
+    /// @brief 保存插件路径到插件配置的 paths.<id> 并通知插件
+    /// @param file_name 插件文件名
+    /// @param path_id 路径要求的 id
+    /// @param path 校验通过的本地路径
+    /// @return 插件存在并写入成功返回 true
+    Q_INVOKABLE bool setPluginPath(const QString& file_name, const QString& path_id, const QString& path);
+
+    /// @brief 把 QML 文件对话框的 url 转成本地路径
+    /// @param url file:// 地址
+    /// @return 本地路径；非 file 地址原样返回
+    Q_INVOKABLE QString localFilePath(const QUrl& url);
 
 private:
     /// @brief 远程头图的本地缓存路径（<插件扫描目录>/<dll 主干名>/<文件名>）

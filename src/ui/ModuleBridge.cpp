@@ -7,6 +7,7 @@
 #include "DebugLog.h"
 #include "ModuleBridge.h"
 
+#include <QByteArray>
 #include <QDir>
 #include <QFileInfo>
 #include <QNetworkAccessManager>
@@ -455,6 +456,125 @@ void ModuleBridge::on_banner_finished() {
     LOG_MODULE("ModuleBridge", "on_banner_finished", LOG_INFO,
         "头图已写入缓存: " << path.toStdString() << "，字节数: " << payload.size());
     emit dataChanged();
+}
+
+QVariantList ModuleBridge::pluginPathRequirements(const QString& file_name) {
+    QVariantList list;
+    if (file_name.isEmpty()) {
+        return list;
+    }
+    auto& manager = ModuleManager::instance();
+    for (const auto& plugin : manager.get_plugins()) {
+        if (QString::fromStdString(plugin.file_name) != file_name) {
+            continue;
+        }
+        for (const auto& requirement : plugin.requires_paths) {
+            const std::string key = "paths." + requirement.id;
+            QVariantMap item;
+            item.insert(QStringLiteral("id"), QString::fromStdString(requirement.id));
+            item.insert(QStringLiteral("label"), QString::fromStdString(requirement.label));
+            item.insert(QStringLiteral("kind"), QString::fromStdString(requirement.kind));
+            item.insert(QStringLiteral("value"),
+                QString::fromStdString(manager.plugin_config_get(plugin.plugin_id, key, "")));
+            list.append(item);
+        }
+        break;
+    }
+    return list;
+}
+
+QVariantMap ModuleBridge::validatePluginPath(const QString& file_name, const QString& path_id, const QString& path) {
+    QVariantMap result;
+    result.insert(QStringLiteral("ok"), false);
+    result.insert(QStringLiteral("path"), QString());
+    result.insert(QStringLiteral("message"), QString());
+    if (path.isEmpty()) {
+        result.insert(QStringLiteral("message"), QStringLiteral("路径为空"));
+        return result;
+    }
+
+    auto& manager = ModuleManager::instance();
+    PluginPathRequirement requirement;
+    bool found = false;
+    for (const auto& plugin : manager.get_plugins()) {
+        if (QString::fromStdString(plugin.file_name) != file_name) {
+            continue;
+        }
+        for (const auto& item : plugin.requires_paths) {
+            if (QString::fromStdString(item.id) == path_id) {
+                requirement = item;
+                found = true;
+                break;
+            }
+        }
+        break;
+    }
+    if (!found) {
+        result.insert(QStringLiteral("message"), QStringLiteral("插件未声明该路径"));
+        return result;
+    }
+
+    // 侧车数组转指针表，只在本次调用期间有效
+    std::vector<const char*> dir_ptrs;
+    dir_ptrs.reserve(requirement.dir_names.size());
+    for (const auto& name : requirement.dir_names) {
+        dir_ptrs.push_back(name.c_str());
+    }
+    std::vector<const char*> exe_ptrs;
+    exe_ptrs.reserve(requirement.exe_names.size());
+    for (const auto& name : requirement.exe_names) {
+        exe_ptrs.push_back(name.c_str());
+    }
+
+    DglabSearchProfile profile{};
+    profile.steam_name = requirement.steam_name.empty() ? nullptr : requirement.steam_name.c_str();
+    profile.dir_names = dir_ptrs.empty() ? nullptr : dir_ptrs.data();
+    profile.dir_count = static_cast<int>(dir_ptrs.size());
+    profile.exe_names = exe_ptrs.empty() ? nullptr : exe_ptrs.data();
+    profile.exe_count = static_cast<int>(exe_ptrs.size());
+    profile.prefer_steam = requirement.prefer_steam ? 1 : 0;
+
+    const QByteArray picked = path.toUtf8();
+    DglabFindResult found_result{};
+    const int code = dglab_probe_program(picked.constData(), &profile, &found_result);
+    if (found_result.found != 0) {
+        result.insert(QStringLiteral("ok"), true);
+        result.insert(QStringLiteral("path"), QString::fromUtf8(found_result.path));
+        result.insert(QStringLiteral("message"), QString());
+        return result;
+    }
+    if (code == DGLAB_SDK_ERROR_ARGUMENT) {
+        result.insert(QStringLiteral("message"), QStringLiteral("插件缺少查找线索，无法校验该路径"));
+    }
+    else if (code == DGLAB_FIND_NOT_FOUND) {
+        result.insert(QStringLiteral("message"), requirement.kind == QLatin1String("exe")
+                                                     ? QStringLiteral("所选文件不是插件所需程序")
+                                                     : QStringLiteral("所选目录下未找到插件所需程序"));
+    }
+    else {
+        result.insert(QStringLiteral("message"), QStringLiteral("校验失败，错误码 %1").arg(code));
+    }
+    return result;
+}
+
+bool ModuleBridge::setPluginPath(const QString& file_name, const QString& path_id, const QString& path) {
+    auto& manager = ModuleManager::instance();
+    for (const auto& plugin : manager.get_plugins()) {
+        if (QString::fromStdString(plugin.file_name) != file_name) {
+            continue;
+        }
+        const std::string key = "paths." + path_id.toStdString();
+        manager.plugin_config_set(plugin.plugin_id, key, path.toStdString());
+        manager.plugin_config_notify(plugin.plugin_id, key);
+        emit dataChanged();
+        return true;
+    }
+    return false;
+}
+
+QString ModuleBridge::localFilePath(const QUrl& url) {
+    const QString local = url.toLocalFile();
+    return local.isEmpty() ? url.toString() : local;
 }
 
 // moc -i 的原始输出：元对象定义

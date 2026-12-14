@@ -30,9 +30,19 @@ Item {
     readonly property bool disabledState: root.item !== null && root.item.state === "disabled"
     readonly property bool enabledState: root.item !== null && root.item.enabled === true
     readonly property bool failedState: root.item !== null && !root.disabledState && (root.item.state === "failed" || (root.item.error !== undefined && root.item.error !== ""))
+    readonly property bool hasPathButton: root.pathRequirements.length > 1
+    readonly property bool hasPathField: root.pathRequirements.length === 1
     // C++ 侧按插件标识写回：该插件已有 config/rules/plugin_<标识>.json 时按钮显示「编辑规则」
     property bool hasRuleGraph: false
     property var item: null
+    // 侧车 requires.paths：单路径直接内嵌输入框，多路径走编辑对话框
+    readonly property var pathRequirements: {
+        const _modules = moduleBridge.modules;
+        if (root.item === null || root.item.fileName === undefined) {
+            return [];
+        }
+        return moduleBridge.pluginPathRequirements(String(root.item.fileName));
+    }
     property bool selected: false
     readonly property color stateColor: (root.failedState || root.disabledState) ? Theme.danger : (root.enabledState ? Theme.success : Theme.textMuted)
     readonly property string stateText: root.disabledState ? (root.item.error !== undefined && root.item.error !== "" ? String(root.item.error) : qsTr("已禁用")) : (root.failedState ? qsTr("加载失败") : (root.enabledState ? qsTr("运行中") : qsTr("未启用")))
@@ -45,13 +55,13 @@ Item {
     // 无障碍：整卡作为 Pane 暴露（辅助技术与 UIA 能读到卡片范围与标题），内部按钮仍各自独立可读
     Accessible.role: Accessible.Pane
     // 统一高度令牌：插件中心网格里所有卡片同高，有无头图
-    implicitHeight: ComponentStyle.pluginCardHeight
+    implicitHeight: ComponentStyle.pluginCardHeight + (root.hasPathField || root.hasPathButton ? pathRow.height + root.cardGap : 0)
     implicitWidth: Metrics.navWidth + Metrics.spacing3xl * 2
 
     Item {
         id: cardShell
 
-        anchors.bottom: statusRow.top
+        anchors.bottom: pathRow.top
         anchors.bottomMargin: root.cardGap
         anchors.left: parent.left
         anchors.right: parent.right
@@ -80,6 +90,38 @@ Item {
             cursorShape: Qt.PointingHandCursor
 
             onClicked: root.openDetail()
+        }
+    }
+    Item {
+        id: pathRow
+
+        anchors.bottom: statusRow.top
+        anchors.bottomMargin: visible ? root.cardGap : 0
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: visible ? Math.max(pathField.implicitHeight, pathEditButton.implicitHeight) : 0
+        visible: root.hasPathField || root.hasPathButton
+
+        PluginPathField {
+            id: pathField
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            fileName: root.item === null ? "" : String(root.item.fileName)
+            label: root.pathRequirements.length > 0 ? String(root.pathRequirements[0].label) : ""
+            pathId: root.pathRequirements.length > 0 ? String(root.pathRequirements[0].id) : ""
+            value: root.pathRequirements.length > 0 ? String(root.pathRequirements[0].value) : ""
+            visible: root.hasPathField
+        }
+        AppButton {
+            id: pathEditButton
+
+            anchors.right: parent.right
+            objectName: "pluginPathsEditButton"
+            text: qsTr("编辑插件所需文件路径")
+            visible: root.hasPathButton
+
+            onClicked: pathsDialog.open()
         }
     }
     Item {
@@ -151,5 +193,11 @@ Item {
                 onClicked: root.openDetail()
             }
         }
+    }
+    PluginPathsDialog {
+        id: pathsDialog
+
+        fileName: root.item === null ? "" : String(root.item.fileName)
+        requirements: root.pathRequirements
     }
 }
