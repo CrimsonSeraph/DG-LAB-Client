@@ -49,6 +49,10 @@ public:
     /// @brief 宿主周期变化：更新 GSI 配置（throttle 随周期变化）并检查游戏进程
     void on_host_period_changed() override;
 
+    /// @brief 宿主修改插件配置后：路径变化重读并重建 GSI 配置文件
+    /// @param key 发生变化的配置键
+    void on_config_changed(const std::string& key) override;
+
 private:
     // 数值定义
     /// @brief 完整数值列表（参照官方 GSI 规范；个人状态类 + 团队/地图类）

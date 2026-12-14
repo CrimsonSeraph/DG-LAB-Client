@@ -161,6 +161,24 @@ static void write_telemetry(IPluginHost* host, const std::string& module_name,
 }
 
 // 生命周期实现（public）
+/// @brief 读取配置：短键缺失时回读旧键并迁入新键
+/// @param host 宿主上下文
+/// @param key 插件配置短键
+/// @param legacy_key 旧宿主配置键
+/// @param default_value 都缺失时的默认值
+/// @return 配置值
+static std::string read_migrated(IPluginHost* host, const char* key, const char* legacy_key, const char* default_value) {
+    std::string value = host->get_config_value(key, "");
+    if (!value.empty()) {
+        return value;
+    }
+    value = host->get_config_value(legacy_key, "");
+    if (!value.empty()) {
+        host->set_config_value(key, value);
+        return value;
+    }
+    return default_value;
+}
 
 PluginError WarThunderPlugin::initialize() {
     if (initialized_) {
@@ -171,12 +189,12 @@ PluginError WarThunderPlugin::initialize() {
         return PluginError::NotInitialized;
     }
     // 接口地址与轮询周期由宿主配置覆盖
-    endpoint_ = QString::fromStdString(
-        host_->get_config_value("app.module.warthunder.endpoint", "http://127.0.0.1:8111"));
+    endpoint_ = QString::fromStdString(read_migrated(host_, "endpoint",
+        "app.module.warthunder.endpoint", "http://127.0.0.1:8111"));
     while (endpoint_.endsWith(QLatin1Char('/'))) {
         endpoint_.chop(1);
     }
-    period_ms_ = parse_period_ms(host_->get_config_value("app.module.warthunder.period_ms", "500"));
+    period_ms_ = parse_period_ms(read_migrated(host_, "period_ms", "app.module.warthunder.period_ms", "500"));
     host_->register_module_values(name(), create_default_values(), {"A", "B"});
 
     network_ = std::make_unique<QNetworkAccessManager>();

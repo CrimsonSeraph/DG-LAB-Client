@@ -31,6 +31,25 @@ namespace {
         }
     }
 
+    /// @brief 读取配置：短键缺失时回读旧键并迁入新键
+    /// @param host 宿主上下文
+    /// @param key 插件配置短键
+    /// @param legacy_key 旧宿主配置键
+    /// @param default_value 都缺失时的默认值
+    /// @return 配置值
+    std::string read_migrated(IPluginHost* host, const char* key, const char* legacy_key, const char* default_value) {
+        std::string value = host->get_config_value(key, "");
+        if (!value.empty()) {
+            return value;
+        }
+        value = host->get_config_value(legacy_key, "");
+        if (!value.empty()) {
+            host->set_config_value(key, value);
+            return value;
+        }
+        return default_value;
+    }
+
 } // namespace
 
 // 生命周期（public）
@@ -82,6 +101,17 @@ void CS2GsiPlugin::uninitialize() {
     }
     initialized_ = false;
     PLUGIN_LOG(this, PluginLogLevel::Info, "CS2 GSI 插件已反初始化");
+}
+
+void CS2GsiPlugin::on_config_changed(const std::string& key) {
+    if (!initialized_ || !host_ || key != "paths.cs_dir") {
+        return;
+    }
+    load_config_path();
+    if (cs_dir_.empty()) {
+        return;
+    }
+    generate_config();
 }
 
 void CS2GsiPlugin::on_host_period_changed() {
@@ -295,7 +325,7 @@ QString CS2GsiPlugin::find_cs_directory() {
     if (code == DGLAB_FIND_NOT_FOUND) {
         // 未命中：回落到用户手动指定目录的分支（app.gsi.cs_dir）
         PLUGIN_LOG(this, PluginLogLevel::Warn,
-            "SDK 未找到 CS 游戏目录，可在配置 app.gsi.cs_dir 中手动指定");
+            "SDK 未找到 CS 游戏目录，可在插件配置 paths.cs_dir 中手动指定");
         return QString();
     }
     PLUGIN_LOG(this, PluginLogLevel::Warn, "SDK 查找 CS 游戏目录失败: " << find_error_reason(code) << "（错误码 " << code << "）");
@@ -417,18 +447,18 @@ void CS2GsiPlugin::save_config_path() const {
     if (!host_) {
         return;
     }
-    host_->set_config_value("app.gsi.cs_dir", cs_dir_);
-    host_->set_config_value("app.gsi.config_path", config_path_);
-    host_->set_config_value("app.gsi.port", std::to_string(port_));
+    host_->set_config_value("paths.cs_dir", cs_dir_);
+    host_->set_config_value("config_path", config_path_);
+    host_->set_config_value("port", std::to_string(port_));
 }
 
 void CS2GsiPlugin::load_config_path() {
     if (!host_) {
         return;
     }
-    cs_dir_ = host_->get_config_value("app.gsi.cs_dir", "");
-    config_path_ = host_->get_config_value("app.gsi.config_path", "");
-    port_ = std::atoi(host_->get_config_value("app.gsi.port", "0").c_str());
+    cs_dir_ = read_migrated(host_, "paths.cs_dir", "app.gsi.cs_dir", "");
+    config_path_ = read_migrated(host_, "config_path", "app.gsi.config_path", "");
+    port_ = std::atoi(read_migrated(host_, "port", "app.gsi.port", "0").c_str());
     if (!cs_dir_.empty() && !QDir(QString::fromStdString(cs_dir_)).exists()) {
         // 目录失效，重新查找
         cs_dir_.clear();

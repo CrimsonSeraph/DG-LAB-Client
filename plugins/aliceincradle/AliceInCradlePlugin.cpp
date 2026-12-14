@@ -16,9 +16,11 @@
 
 namespace {
 
-    // 配置键
-    constexpr const char* k_game_dir_key = "app.aliceincradle.game_dir";
-    constexpr const char* k_port_key = "app.aliceincradle.port";
+    // 插件配置键（config/plugins/<插件id>.json）与旧宿主配置键
+    constexpr const char* k_game_dir_key = "paths.game_dir";
+    constexpr const char* k_port_key = "port";
+    constexpr const char* k_legacy_game_dir_key = "app.aliceincradle.game_dir";
+    constexpr const char* k_legacy_port_key = "app.aliceincradle.port";
 
     // 部署位置：<exe>/plugins/dgl_aliceincradle_plugin/ 下的子目录到 <游戏目录>/BepInEx/plugins/<目标目录>/
     constexpr const char* k_plugin_source_dir = "dgl_aliceincradle_plugin";
@@ -70,6 +72,25 @@ namespace {
         return QRandomGenerator::global()->bounded(20000, 60000);
     }
 
+    /// @brief 读取配置：短键缺失时回读旧键并迁入新键
+    /// @param host 宿主上下文
+    /// @param key 插件配置短键
+    /// @param legacy_key 旧宿主配置键
+    /// @param default_value 都缺失时的默认值
+    /// @return 配置值
+    std::string read_migrated(IPluginHost* host, const char* key, const char* legacy_key, const char* default_value) {
+        std::string value = host->get_config_value(key, "");
+        if (!value.empty()) {
+            return value;
+        }
+        value = host->get_config_value(legacy_key, "");
+        if (!value.empty()) {
+            host->set_config_value(key, value);
+            return value;
+        }
+        return default_value;
+    }
+
 } // namespace
 
 // 生命周期（public）
@@ -108,6 +129,28 @@ void AliceInCradlePlugin::uninitialize() {
     PLUGIN_LOG(this, PluginLogLevel::Info, "Alice in Cradle 插件已反初始化");
 }
 
+void AliceInCradlePlugin::on_config_changed(const std::string& key) {
+    if (!initialized_ || !host_) {
+        return;
+    }
+    if (key == k_port_key) {
+        const int new_port = std::atoi(host_->get_config_value(k_port_key, "0").c_str());
+        if (new_port <= 0 || new_port == port_) {
+            return;
+        }
+        host_->stop_listening_data();
+        port_ = new_port;
+        start_listener();
+        deploy_reader();
+        return;
+    }
+    if (key == k_game_dir_key) {
+        load_config();
+        resolve_game_dir();
+        deploy_reader();
+    }
+}
+
 // 数值与配置（private）
 
 std::vector<ModuleValue> AliceInCradlePlugin::create_default_values() {
@@ -123,8 +166,8 @@ void AliceInCradlePlugin::load_config() {
     if (!host_) {
         return;
     }
-    game_dir_ = host_->get_config_value(k_game_dir_key, "");
-    port_ = std::atoi(host_->get_config_value(k_port_key, "0").c_str());
+    game_dir_ = read_migrated(host_, k_game_dir_key, k_legacy_game_dir_key, "");
+    port_ = std::atoi(read_migrated(host_, k_port_key, k_legacy_port_key, "0").c_str());
     if (!game_dir_.empty() && !QDir(QString::fromStdString(game_dir_)).exists()) {
         // 手动目录已失效，清空后交给自动查找
         game_dir_.clear();
@@ -158,7 +201,7 @@ void AliceInCradlePlugin::resolve_game_dir() {
         return;
     }
     PLUGIN_LOG(this, PluginLogLevel::Warn,
-        "未找到 Alice in Cradle 游戏目录，请在配置 app.aliceincradle.game_dir 指定");
+        "未找到 Alice in Cradle 游戏目录，请在插件配置 paths.game_dir 指定");
 }
 
 // 读取端部署与数据接收（private）

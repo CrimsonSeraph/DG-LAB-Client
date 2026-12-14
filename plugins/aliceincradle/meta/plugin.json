@@ -6,6 +6,22 @@
     "description": "读取爱丽丝的摇篮的生命、魔力、兴奋度与高潮次数",
     "banner": "",
     "tags": ["游戏遥测", "Unity"],
+    "sdk": "2.0.x",
+    "requires": {
+        "paths": [
+            {
+                "id": "game_dir",
+                "label": "游戏目录",
+                "kind": "dir",
+                "find": {
+                    "steam": "Alice in Cradle",
+                    "dirs": ["AliceInCradle"],
+                    "exe": ["AliceInCradle.exe"],
+                    "prefer_steam": true
+                }
+            }
+        ]
+    },
     "events": [
         {
             "id": "hp_down",

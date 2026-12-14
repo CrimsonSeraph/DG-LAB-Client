@@ -45,6 +45,10 @@ public:
     /// @return 允许卸载返回 true
     bool can_unload() const override { return true; }
 
+    /// @brief 宿主修改插件配置后：路径变化重新解析并部署，端口变化重启监听
+    /// @param key 发生变化的配置键
+    void on_config_changed(const std::string& key) override;
+
 private:
     // 数值与配置
     /// @brief 创建数值列表（数值表见 plugins/aliceincradle/README.md）
