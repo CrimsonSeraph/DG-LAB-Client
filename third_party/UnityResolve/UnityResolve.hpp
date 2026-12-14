@@ -419,9 +419,16 @@ namespace unity {
         class Type;
     } // namespace api::csharp
 
+    namespace details {
+        /// @brief 按需创建 Mono 的反射类型对象（mono_type_get_object）
+        /// @param native_ptr MonoType* 地址
+        /// @return 反射对象地址；非 Mono 或失败返回 0
+        auto ensure_mono_type_object(std::uintptr_t native_ptr) -> std::uintptr_t;
+    } // namespace details
+
     class UnityType final {
         std::uintptr_t native_ptr{};
-        std::uintptr_t native_object{};
+        mutable std::uintptr_t native_object{};
         std::string native_name;
         std::size_t native_size{};
 
@@ -632,6 +639,10 @@ namespace unity {
     }
 
     inline auto UnityType::type() const noexcept -> api::csharp::Type* {
+        // Mono 的反射对象按需创建：载入期对全部类型调用 mono_type_get_object 会在启动早期建托管 Type
+        if (native_object == 0 && native_ptr != 0) {
+            native_object = details::ensure_mono_type_object(native_ptr);
+        }
         return std::bit_cast<api::csharp::Type*>(native_object);
     }
 
@@ -964,11 +975,22 @@ namespace unity {
             return mono;
         }
 
+        // Mono 线程是否由本库附加：已附加的线程（如 Unity 主线程）不能由 detach 摘掉
+        inline thread_local bool mono_thread_owned = false;
+
         inline auto thread_attach() -> bool {
             if (mode == UnityMode::IL2CPP) {
                 return invoke_dyn_library<void*>("il2cpp_thread_attach", unity_domain).has_value();
             }
-            return invoke_dyn_library<void*>("mono_thread_attach", unity_domain).has_value() && invoke_dyn_library<void*>("mono_jit_thread_attach", unity_domain).has_value();
+            const auto attached = invoke_dyn_library<void*>("mono_thread_current");
+            if (attached.has_value() && *attached != nullptr) {
+                return true;
+            }
+            const bool ok = invoke_dyn_library<void*>("mono_thread_attach", unity_domain).has_value() && invoke_dyn_library<void*>("mono_jit_thread_attach", unity_domain).has_value();
+            if (ok) {
+                mono_thread_owned = true;
+            }
+            return ok;
         }
 
         inline auto thread_detach() -> bool {
@@ -977,7 +999,16 @@ namespace unity {
                 if (!current.has_value()) return false;
                 return invoke_dyn_library<void>("il2cpp_thread_detach", *current).has_value();
             }
-            return invoke_dyn_library<void>("mono_thread_detach").has_value();
+            if (!mono_thread_owned) {
+                return false;
+            }
+            const auto current = invoke_dyn_library<void*>("mono_thread_current");
+            if (!current.has_value() || *current == nullptr) return false;
+            const bool ok = invoke_dyn_library<void>("mono_thread_detach", *current).has_value();
+            if (ok) {
+                mono_thread_owned = false;
+            }
+            return ok;
         }
 
         inline auto update_domain() -> bool {
@@ -989,11 +1020,33 @@ namespace unity {
             return false;
         }
 
+        inline auto ensure_mono_type_object(std::uintptr_t native_ptr) -> std::uintptr_t {
+            if (mode != UnityMode::MONO || unity_domain == nullptr || native_ptr == 0) {
+                return 0;
+            }
+            const auto object = invoke_dyn_library<void*>("mono_type_get_object", unity_domain, reinterpret_cast<void*>(native_ptr));
+            if (!object.has_value() || *object == nullptr) {
+                return 0;
+            }
+            return reinterpret_cast<std::uintptr_t>(*object);
+        }
+
         inline auto find_assembly_impl(const std::string_view name) -> std::optional<std::weak_ptr<UnityAssembly>> {
-            if (!unity_assembly.contains(name)) {
+            // Mono 的 image 名不带 .dll，IL2CPP 带 .dll；两种写法都接受
+            if (const auto iterator = unity_assembly.find(name); iterator != unity_assembly.end()) {
+                return iterator->second;
+            }
+            if (name.size() > 4 && name.substr(name.size() - 4) == ".dll") {
+                if (const auto iterator = unity_assembly.find(name.substr(0, name.size() - 4)); iterator != unity_assembly.end()) {
+                    return iterator->second;
+                }
                 return std::nullopt;
             }
-            return unity_assembly[name];
+            const std::string with_suffix = std::string(name) + ".dll";
+            if (const auto iterator = unity_assembly.find(with_suffix); iterator != unity_assembly.end()) {
+                return iterator->second;
+            }
+            return std::nullopt;
         }
 
         inline auto try_find_class(const std::string_view assembly_name, const std::string_view class_name) -> std::optional<std::weak_ptr<UnityClass>> {
@@ -1063,18 +1116,23 @@ namespace unity {
                 }
 
                 const auto type_name = details::invoke_dyn_library<char*>(details::mode == UnityMode::IL2CPP ? "il2cpp_type_get_name" : "mono_type_get_name", type_ptr);
-                const auto type_object = details::invoke_dyn_library<char*>(details::mode == UnityMode::IL2CPP ? "il2cpp_type_get_object" : "mono_type_get_object", type_ptr);
-                if (!type_name.has_value() || !type_object.has_value() || *type_name == nullptr || *type_object == nullptr) {
-                    if (details::mode == UnityMode::IL2CPP && type_name.has_value() && *type_name != nullptr) {
-                        details::invoke_dyn_library<void>("il2cpp_free", *type_name);
-                    }
+                if (!type_name.has_value() || *type_name == nullptr) {
                     return nullptr;
                 }
-
-                const auto type = std::make_shared<UnityType>(ptr, reinterpret_cast<std::uintptr_t>(*type_object), *type_name, 0);
+                // IL2CPP 的反射对象在这里取；Mono 的 mono_type_get_object 要建托管对象，
+                // 留到 type() 真正需要时再取
+                std::uintptr_t type_object_ptr = 0;
                 if (details::mode == UnityMode::IL2CPP) {
+                    const auto type_object = details::invoke_dyn_library<char*>("il2cpp_type_get_object", type_ptr);
+                    if (!type_object.has_value() || *type_object == nullptr) {
+                        details::invoke_dyn_library<void>("il2cpp_free", *type_name);
+                        return nullptr;
+                    }
+                    type_object_ptr = reinterpret_cast<std::uintptr_t>(*type_object);
                     details::invoke_dyn_library<void>("il2cpp_free", *type_name);
                 }
+
+                const auto type = std::make_shared<UnityType>(ptr, type_object_ptr, *type_name, 0);
                 details::unity_types[ptr] = type;
                 return type;
             }
@@ -1186,6 +1244,9 @@ namespace unity {
                     }
 
                     method_ptr = *method_ptr_result;
+                    if (method_ptr == nullptr) {
+                        continue;
+                    }
 
                     int tmp;
                     auto name = details::invoke_dyn_library<const char*>("il2cpp_method_get_name", method_ptr);
@@ -1210,6 +1271,9 @@ namespace unity {
                     }
 
                     method_ptr = *method_ptr_result;
+                    if (method_ptr == nullptr) {
+                        continue;
+                    }
                     const auto signature_ptr_result = details::invoke_dyn_library<void*>("mono_method_signature", method_ptr);
                     if (!signature_ptr_result.has_value()) {
                         continue;
@@ -1314,8 +1378,8 @@ namespace unity {
                 const auto parent_class = details::invoke_dyn_library<void*>(class_get_parent, class_ptr);
                 const auto name_space_opt = details::invoke_dyn_library<const char*>(class_get_namespace, class_ptr);
                 const std::string_view name_space = name_space_opt.has_value() && *name_space_opt != nullptr
-                    ? std::string_view(*name_space_opt)
-                    : std::string_view{};
+                                                        ? std::string_view(*name_space_opt)
+                                                        : std::string_view{};
 
                 auto field_callback = std::bind(try_load_field, class_ptr, std::placeholders::_1);
                 auto method_callback = std::bind(try_load_method, class_ptr, std::placeholders::_1);

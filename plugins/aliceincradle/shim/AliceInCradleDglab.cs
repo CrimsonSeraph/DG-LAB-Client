@@ -6,11 +6,30 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using BepInEx;
+using BepInEx.Logging;
+using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace AliceInCradleDglab
 {
+    // BepInEx 在 Application 静态构造期 AddComponent 插件，BepInEx_Manager 在首个场景加载时被销毁，
+    // 组件收不到 Update。这里只挂 sceneLoaded，等场景就绪后由常驻驱动接管。
     [BepInPlugin("aliceincradle.dglab", "Alice in Cradle DGLAB", "0.1.0")]
     public class AliceInCradleDglabPlugin : BaseUnityPlugin
+    {
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            AliceInCradleDriver.Ensure();
+        }
+
+        private void Awake()
+        {
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+    }
+
+    // 常驻驱动：场景加载后创建（此时 DontDestroyOnLoad 生效），负责加载读取端并在 Update 里调 tick
+    public class AliceInCradleDriver : MonoBehaviour
     {
         private const string kReaderFile = "aliceincradle_reader.dll";
         private const string kPortFile = "port.txt";
@@ -33,6 +52,21 @@ namespace AliceInCradleDglab
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool FreeLibrary(IntPtr module);
 
+        private static readonly ManualLogSource log_ = BepInEx.Logging.Logger.CreateLogSource("AliceInCradleDglab");
+        private static GameObject driver_object_;
+
+        internal static void Ensure()
+        {
+            if (driver_object_ != null)
+            {
+                return;
+            }
+            var go = new GameObject("AliceInCradleDglab");
+            DontDestroyOnLoad(go);
+            go.AddComponent<AliceInCradleDriver>();
+            driver_object_ = go;
+        }
+
         private IntPtr module_ = IntPtr.Zero;
         private TickDelegate tick_;
         private StopDelegate stop_;
@@ -46,13 +80,13 @@ namespace AliceInCradleDglab
                 string port_file = Path.Combine(dir, kPortFile);
                 if (!File.Exists(port_file))
                 {
-                    Logger.LogWarning("port.txt not found: " + port_file);
+                    log_.LogWarning("port.txt not found: " + port_file);
                     return;
                 }
                 int port;
                 if (!int.TryParse(File.ReadAllText(port_file).Trim(), out port) || port <= 0)
                 {
-                    Logger.LogWarning("invalid port in " + port_file);
+                    log_.LogWarning("invalid port in " + port_file);
                     return;
                 }
 
@@ -60,7 +94,7 @@ namespace AliceInCradleDglab
                 module_ = LoadLibraryW(reader_path);
                 if (module_ == IntPtr.Zero)
                 {
-                    Logger.LogWarning("load reader failed: " + reader_path + " error=" + Marshal.GetLastWin32Error());
+                    log_.LogWarning("load reader failed: " + reader_path + " error=" + Marshal.GetLastWin32Error());
                     return;
                 }
                 IntPtr start_ptr = GetProcAddress(module_, "alice_reader_start");
@@ -68,26 +102,26 @@ namespace AliceInCradleDglab
                 IntPtr stop_ptr = GetProcAddress(module_, "alice_reader_stop");
                 if (start_ptr == IntPtr.Zero || tick_ptr == IntPtr.Zero || stop_ptr == IntPtr.Zero)
                 {
-                    Logger.LogWarning("reader exports missing");
+                    log_.LogWarning("reader exports missing");
                     FreeLibrary(module_);
                     module_ = IntPtr.Zero;
                     return;
                 }
 
-                StartDelegate start = (StartDelegate)Marshal.GetDelegateForFunctionPointer(start_ptr, typeof(StartDelegate));
+                var start = (StartDelegate)Marshal.GetDelegateForFunctionPointer(start_ptr, typeof(StartDelegate));
                 tick_ = (TickDelegate)Marshal.GetDelegateForFunctionPointer(tick_ptr, typeof(TickDelegate));
                 stop_ = (StopDelegate)Marshal.GetDelegateForFunctionPointer(stop_ptr, typeof(StopDelegate));
                 started_ = start(port) == 1;
                 if (!started_)
                 {
-                    Logger.LogWarning("alice_reader_start failed, port=" + port);
+                    log_.LogWarning("alice_reader_start failed, port=" + port);
                     return;
                 }
-                Logger.LogInfo("aliceincradle reader started, port=" + port);
+                log_.LogInfo("aliceincradle reader started, port=" + port);
             }
             catch (Exception exception)
             {
-                Logger.LogError("shim init failed: " + exception);
+                log_.LogError("shim init failed: " + exception);
             }
         }
 
@@ -104,7 +138,7 @@ namespace AliceInCradleDglab
             catch (Exception exception)
             {
                 started_ = false;
-                Logger.LogError("reader tick failed: " + exception);
+                log_.LogError("reader tick failed: " + exception);
             }
         }
 

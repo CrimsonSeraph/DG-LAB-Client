@@ -187,7 +187,11 @@ CI 的 Linux 任务装 `clang-20` 并设 `CC/CXX`，macOS 任务 `brew install l
     - `invoke_dyn_library` 的指针缓存加 `std::mutex`，key 由 `std::string_view` 改为 `std::string`。
     - 类型、类、字段、方法加载路径在解引用 `std::optional` 前判空；IL2CPP 方法地址为 0 时跳过该方法。
     - 静态字段读取统一走 `unity::field_static_get`（`src/plugin/UnitySDK.cpp` 的 `read_field`）。
-    - 线程附加 / 分离改为 IL2CPP 侧 `il2cpp_thread_current` + `il2cpp_thread_detach`；`unload()` 一并清理类表。
+    - Mono 侧 `mono_type_get_object` 按 `(MonoDomain*, MonoType*)` 两参调用，且只在 `UnityType::type()` 首次需要时创建（载入期不为全部类型建托管 Type）。
+    - 线程归属按线程记录：Mono 的 `thread_attach` 对已附加线程（Unity 主线程）不接管，`thread_detach` 只释放本库附加的线程，并传入 `mono_thread_current()` 的句柄；IL2CPP 侧走 `il2cpp_thread_current` + `il2cpp_thread_detach`。
+    - 字段 / 方法枚举循环对空指针跳过（含 `mono_class_get_methods` 返回尾项时的 `mono_method_signature(nullptr)`）。
+    - 程序集名查找接受带或不带 `.dll` 后缀（Mono 的 image 名不带后缀，IL2CPP 带）。
+    - `unload()` 一并清理类表。
 
 四个组件均为 MIT，许可文本分别在其源码目录（`third_party/nlohmann/LICENSE.MIT`、`third_party/miniz/LICENSE`，qrcodegen 内嵌，glm 随子模块上游仓库自带）；Qt 的 LGPLv3 文本在 `licenses/LICENSE.LGPLv3`。完整清单见 [NOTICE.md](../NOTICE.md)。
 

@@ -1,6 +1,6 @@
 #define UNITY_SDK_BUILD
-#include "SdkLog.h"
 #include "UnitySDK.h"
+#include "SdkLog.h"
 
 #include <algorithm>
 #include <array>
@@ -81,8 +81,9 @@ namespace {
 
     /// @brief 自动线程附加作用域。
     /// @note 依赖 UnityResolve details 接口，升级库时需复核。
-    /// @note 按线程计数：本线程首次进入时 attach，退到 0 才 detach，只配对自身发起的附加。
-    ///       unity::update() 自行保留一次附加，由 unload() 释放，作用域不触碰它。
+    /// @note 按线程计数：本线程首次进入时 attach，退到 0 不 detach。
+    ///       Mono 的 mono_thread_attach 对已附加线程是幂等的、不计数，作用域里 detach 会把 game 主线程摘掉；
+    ///       分离只在 unity_sdk_detach() / unload() 里显式做。
     class AutoAttachScope {
     public:
         AutoAttachScope()
@@ -97,7 +98,7 @@ namespace {
 
         ~AutoAttachScope() {
             if (!active_) return;
-            if (--depth() == 0) unity::details::thread_detach();
+            --depth();
         }
 
         AutoAttachScope(const AutoAttachScope&) = delete;

@@ -53,6 +53,8 @@
 
 侧车另声明 `"sdk": "2.0.x"` 与 `requires.paths[0]`（id `game_dir`，Steam 目录名 `Alice in Cradle`，常见目录 `AliceInCradle`，可执行文件 `AliceInCradle.exe`），供插件面板生成路径输入框与宿主做 SDK 版本门禁。
 
+shim 的 BepInEx 插件组件只在 `Awake` 挂 `SceneManager.sceneLoaded`；首个场景加载后由 `AliceInCradleDriver` 自建常驻 `GameObject`（`DontDestroyOnLoad`）完成读取端启动与逐帧 tick。
+
 ## 安装与启用
 
 1. 游戏目录安装 BepInEx 5，并启动一次游戏完成安装。

@@ -43,4 +43,14 @@ if(WIN32)
 			"$<TARGET_FILE_DIR:dgl_aliceincradle_plugin>/plugins/dgl_aliceincradle_plugin/ingame"
 		COMMENT "Copying aliceincradle_reader to plugins directory"
 	)
+	install(
+		FILES "$<TARGET_FILE:aliceincradle_reader>"
+		DESTINATION "${CMAKE_INSTALL_BINDIR}/plugins/dgl_aliceincradle_plugin/ingame"
+	)
+	# shim 由 dotnet 独立构建；构建产物落在插件输出目录时随安装包一起分发
+	install(
+		FILES "$<TARGET_FILE_DIR:dgl_aliceincradle_plugin>/plugins/dgl_aliceincradle_plugin/shim/AliceInCradleDglab.dll"
+		DESTINATION "${CMAKE_INSTALL_BINDIR}/plugins/dgl_aliceincradle_plugin/shim"
+		OPTIONAL
+	)
 endif()
