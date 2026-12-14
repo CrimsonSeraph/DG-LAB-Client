@@ -1,0 +1,35 @@
+{
+    "id": "aliceincradle",
+    "name": "Alice in Cradle | 爱丽丝的摇篮",
+    "version": "0.1.0",
+    "author": "CrimsonSeraph",
+    "description": "读取爱丽丝的摇篮的生命、魔力、兴奋度与高潮次数",
+    "banner": "",
+    "tags": ["游戏遥测", "Unity"],
+    "events": [
+        {
+            "id": "hp_down",
+            "label": "生命减少",
+            "trigger": { "value": "hp", "compare": "decrease", "amount": 1 },
+            "options": [{ "id": "hurt", "label": "受伤" }]
+        },
+        {
+            "id": "mp_down",
+            "label": "魔力减少",
+            "trigger": { "value": "mp", "compare": "decrease", "amount": 1 },
+            "options": [{ "id": "use", "label": "消耗魔力" }]
+        },
+        {
+            "id": "ep_up",
+            "label": "兴奋度增加",
+            "trigger": { "value": "ep", "compare": "increase", "amount": 1 },
+            "options": [{ "id": "up", "label": "兴奋度上升" }]
+        },
+        {
+            "id": "orgasm",
+            "label": "高潮",
+            "trigger": { "value": "orgasm", "compare": "increase", "amount": 1 },
+            "options": []
+        }
+    ]
+}
