@@ -90,9 +90,9 @@ public:
     /// @return 版本号（如 "0.1.0"）
     virtual std::string version() const = 0;
 
-    /// @brief 获取插件 API 版本（宿主加载时与 PLUGIN_API_VERSION 校验）
-    /// @return API 版本号
-    virtual int api_version() const { return PLUGIN_API_VERSION; }
+    /// @brief 获取插件 API 版本（宿主加载时按 major 相等且 minor 不小于要求判定）
+    /// @return API 版本号（三段语义版本）
+    virtual std::string api_version() const { return PLUGIN_API_VERSION; }
 
     /// @brief 获取插件能力标志
     /// @return 能力标志组合
@@ -165,7 +165,7 @@ protected:
 extern "C" {
 /// @brief 获取插件 API 版本（宿主加载时校验）
 /// @return 插件 API 版本号
-PLUGIN_EXPORT int get_plugin_api_version();
+PLUGIN_EXPORT const char* get_plugin_api_version();
 
 /// @brief 创建插件实例（宿主调用；返回的实例由 destroy_plugin 销毁）
 /// @return 插件实例指针

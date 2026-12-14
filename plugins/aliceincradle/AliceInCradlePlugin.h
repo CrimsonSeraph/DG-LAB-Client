@@ -25,7 +25,7 @@ public:
 
     /// @brief 获取插件 API 版本
     /// @return API 版本号
-    int api_version() const override { return PLUGIN_API_VERSION; }
+    std::string api_version() const override { return PLUGIN_API_VERSION; }
 
     /// @brief 获取插件能力标志（提供数值并消费读取端数据）
     /// @return 能力标志

@@ -18,8 +18,8 @@
 #endif
 #endif
 
-// SDK 的 ABI 版本：函数签名或结果结构变化时递增
-#define DGLAB_SDK_VERSION 1
+// SDK 的 ABI 版本（三段语义版本）：破坏性变更递增 major，新增接口递增 minor，修复递增 patch
+#define DGLAB_SDK_VERSION "2.0.0"
 
 // dglab_find_game_dir 的返回码：正数命中，0 未命中，负数表示失败
 #define DGLAB_FIND_FOUND 1
@@ -47,8 +47,8 @@ typedef struct DglabFindResult {
 extern "C" {
 
 /// @brief 返回 SDK 的 ABI 版本
-/// @return 版本号，等于编译期的 DGLAB_SDK_VERSION
-DGLAB_SDK_EXPORT int dglab_sdk_version(void);
+/// @return 版本号字符串，等于编译期的 DGLAB_SDK_VERSION
+DGLAB_SDK_EXPORT const char* dglab_sdk_version(void);
 
 /// @brief 按游戏标识查找游戏安装目录，按内建优先级返回第一个命中
 /// @param game_id 游戏标识（UTF-8），取值见 SDK 支持的标识表

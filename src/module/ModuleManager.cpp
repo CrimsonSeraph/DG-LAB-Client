@@ -57,7 +57,7 @@ import :PluginMeta;
 import :DataListener;
 
 // 导出函数指针类型（extern "C" 约定）
-using PluginApiVersionFn = int (*)();
+using PluginApiVersionFn = const char* (*)();
 using PluginCreateFn = IPlugin* (*)();
 using PluginDestroyFn = void (*)(IPlugin*);
 
@@ -1251,7 +1251,7 @@ bool ModuleManager::load_plugin_entry(PluginEntry& entry) {
         delete library;
         return false;
     }
-    // 版本校验：get_plugin_api_version 必须等于 PLUGIN_API_VERSION
+    // 版本校验：插件 API 版本需满足宿主 PLUGIN_API_VERSION（major 相等且 minor 不小于要求）
     auto api_version_fn = reinterpret_cast<PluginApiVersionFn>(library->resolve("get_plugin_api_version"));
     if (!api_version_fn) {
         entry.state = PluginLoadState::Failed;
@@ -1261,9 +1261,11 @@ bool ModuleManager::load_plugin_entry(PluginEntry& entry) {
         delete library;
         return false;
     }
-    if (api_version_fn() != PLUGIN_API_VERSION) {
+    const char* plugin_api_version = api_version_fn();
+    if (plugin_api_version == nullptr || dglab_version_compatible(PLUGIN_API_VERSION, plugin_api_version) == 0) {
         entry.state = PluginLoadState::Failed;
-        entry.error = "插件 API 版本不匹配（期望 " + std::to_string(PLUGIN_API_VERSION) + "，实际 " + std::to_string(api_version_fn()) + "）";
+        entry.error = "插件 API 版本不匹配（要求 " + std::string(PLUGIN_API_VERSION) + "，插件 " +
+            (plugin_api_version == nullptr ? std::string("未声明") : std::string(plugin_api_version)) + "）";
         LOG_MODULE("ModuleManager", "load_plugin_entry", LOG_ERROR,
             entry.error << ": " << entry.file_name);
         library->unload();

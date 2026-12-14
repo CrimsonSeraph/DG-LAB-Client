@@ -43,8 +43,8 @@ void ExamplePlugin::uninitialize() {
 
 // 动态库导出（extern "C" 工厂函数，三个符号缺一不可）
 extern "C" {
-PLUGIN_EXPORT int get_plugin_api_version() {
-    // 宿主加载时校验：返回值必须等于 PLUGIN_API_VERSION
+PLUGIN_EXPORT const char* get_plugin_api_version() {
+    // 宿主加载时校验：major 相等且 minor 不小于要求
     return PLUGIN_API_VERSION;
 }
 

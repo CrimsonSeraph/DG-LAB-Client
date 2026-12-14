@@ -376,7 +376,7 @@ namespace {
 
 /// @brief 查询 SDK 版本号
 /// @return 版本号
-int dglab_sdk_version(void) {
+const char* dglab_sdk_version(void) {
     return DGLAB_SDK_VERSION;
 }
 

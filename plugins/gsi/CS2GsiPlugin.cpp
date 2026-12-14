@@ -526,7 +526,7 @@ QString CS2GsiPlugin::extract_string(const QJsonObject& data, const QString& gro
 extern "C" {
 /// @brief 插件接口版本号
 /// @return 接口版本号
-PLUGIN_EXPORT int get_plugin_api_version() {
+PLUGIN_EXPORT const char* get_plugin_api_version() {
     return PLUGIN_API_VERSION;
 }
 

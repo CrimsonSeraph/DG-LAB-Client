@@ -289,8 +289,8 @@ void WarThunderPlugin::log_throttled(const std::string& message) {
 extern "C" {
 /// @brief 插件接口版本号
 /// @return 接口版本号
-PLUGIN_EXPORT int get_plugin_api_version() {
-    // 宿主加载时校验：返回值必须等于 PLUGIN_API_VERSION
+PLUGIN_EXPORT const char* get_plugin_api_version() {
+    // 宿主加载时校验：major 相等且 minor 不小于要求
     return PLUGIN_API_VERSION;
 }
 

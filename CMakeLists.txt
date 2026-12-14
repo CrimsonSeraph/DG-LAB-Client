@@ -1081,6 +1081,7 @@ endforeach()
 # 插件 SDK：宿主与插件共用的 C ABI 动态库
 add_library(dglab_plugin_sdk SHARED
 	src/plugin/PathFinder.cpp
+	src/plugin/PluginVersion.cpp
 	src/plugin/PythonRunner.cpp
 	src/plugin/SdkLog.cpp
 	src/plugin/UnitySDK.cpp

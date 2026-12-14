@@ -239,7 +239,7 @@ void AliceInCradlePlugin::on_status(const QJsonObject& data) {
 
 extern "C" {
 
-PLUGIN_EXPORT int get_plugin_api_version() { return PLUGIN_API_VERSION; }
+PLUGIN_EXPORT const char* get_plugin_api_version() { return PLUGIN_API_VERSION; }
 
 PLUGIN_EXPORT IPlugin* create_plugin() { return new AliceInCradlePlugin(); }
 

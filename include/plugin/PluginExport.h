@@ -3,9 +3,11 @@
 
 #pragma once
 
-// 插件 API 版本：主程序加载插件时校验（get_plugin_api_version 返回值需等于本值）
-// 接口不兼容变更时递增；插件与主程序必须使用同一 API 版本
-#define PLUGIN_API_VERSION 1
+// 插件 API 版本（三段语义版本）：主程序加载时按 major 相等且 minor 不小于要求判定，patch 忽略
+// 破坏性变更递增 major，新增接口递增 minor，修复递增 patch
+#define PLUGIN_API_VERSION "2.0.0"
+
+#include "PluginVersion.h"
 
 // PLUGIN_EXPORT - 动态库导出宏（统一跨平台符号导出）
 #if defined(_WIN32)
