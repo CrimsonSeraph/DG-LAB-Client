@@ -44,6 +44,9 @@ public:
         std::vector<std::string> tags;                      ///< 标签列表（侧车）
         std::string module_name;                            ///< 模块标识（= 已加载插件的 IPlugin::name()，规则引用与模块查询使用；未加载时为空）
         std::vector<EventDefinition> events;                ///< 事件声明列表（侧车，缺失为空）
+        std::string plugin_id;                              ///< 插件标识（侧车 id，缺省为动态库主干名）
+        std::string sdk_requirement;                        ///< 所需 SDK 版本（侧车 sdk）
+        std::vector<PluginPathRequirement> requires_paths;  ///< 所需外部程序路径（侧车 requires.paths）
     };
     // 数据源
     /// @brief 数据源回调类型（通过数值 ID 获取最新值）
@@ -184,6 +187,25 @@ public:
     /// @param message 内容
     void notify(const std::string& title, const std::string& message) override;
 
+    // 插件配置文件（<config_dir>/plugins/<插件id>.json）
+    /// @brief 读取插件配置值；文件缺失时回落到侧车 config[] 缺省值，再回落调用方默认值
+    /// @param plugin_id 插件标识
+    /// @param key 配置键（短键，如 port 或 paths.game_dir）
+    /// @param default_value 调用方默认值
+    /// @return 配置值
+    std::string plugin_config_get(const std::string& plugin_id, const std::string& key, const std::string& default_value);
+
+    /// @brief 写入插件配置值并持久化到插件配置文件
+    /// @param plugin_id 插件标识
+    /// @param key 配置键
+    /// @param value 配置值文本
+    void plugin_config_set(const std::string& plugin_id, const std::string& key, const std::string& value);
+
+    /// @brief 通知已加载插件其配置键变更（调用 IPlugin::on_config_changed）
+    /// @param plugin_id 插件标识
+    /// @param key 变更的配置键
+    void plugin_config_notify(const std::string& plugin_id, const std::string& key);
+
 private:
     /// @brief 单个插件条目（内部结构）
     struct PluginEntry {
@@ -196,6 +218,8 @@ private:
         std::string display_name;                           ///< 显示名称（加载后为插件 name()）
         std::string version;                                ///< 插件版本
         PluginMeta meta;                                    ///< 展示元数据（侧车 plugin.json）
+        std::string plugin_id;                              ///< 插件标识（侧车 id，缺省为动态库主干名）
+        std::unique_ptr<IPluginHost> host;                  ///< 每插件一份的宿主上下文代理
     };
 
     /// @brief 后台安装任务的结果（校验、解压、依赖校验与替换都在后台线程完成）

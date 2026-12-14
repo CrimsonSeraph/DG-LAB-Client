@@ -32,6 +32,7 @@ module;
 #include <QNetworkRequest>
 #include <QObject>
 #include <QPair>
+#include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
 #include <QStringList>
@@ -414,6 +415,121 @@ namespace {
         return true;
     }
 
+    // 插件配置：<config_dir>/plugins/<插件id>.json，扁平键值对象
+
+    /// @brief 插件标识：侧车 id 优先，缺省为动态库主干名
+    /// @param meta_id 侧车 id
+    /// @param file_name 动态库文件名
+    /// @return 插件标识
+    std::string plugin_config_id(const std::string& meta_id, const std::string& file_name) {
+        if (!meta_id.empty()) return meta_id;
+        return QFileInfo(QString::fromStdString(file_name)).completeBaseName().toStdString();
+    }
+
+    /// @brief 插件配置文件路径
+    /// @param plugin_id 插件标识
+    /// @return 绝对路径
+    QString plugin_config_path(const std::string& plugin_id) {
+        return QDir(AppPaths::config_dir()).filePath(QStringLiteral("plugins/%1.json").arg(QString::fromStdString(plugin_id)));
+    }
+
+    /// @brief 读取插件配置对象；文件缺失或损坏时返回空对象
+    /// @param plugin_id 插件标识
+    /// @return 配置对象
+    QJsonObject read_plugin_config(const std::string& plugin_id) {
+        QFile file(plugin_config_path(plugin_id));
+        if (!file.exists() || !file.open(QIODevice::ReadOnly)) {
+            return QJsonObject();
+        }
+        QJsonParseError parse_error;
+        const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parse_error);
+        file.close();
+        if (parse_error.error != QJsonParseError::NoError || !document.isObject()) {
+            LOG_MODULE("ModuleManager", "read_plugin_config", LOG_WARN,
+                "插件配置解析失败: " << plugin_config_path(plugin_id).toStdString());
+            return QJsonObject();
+        }
+        return document.object();
+    }
+
+    /// @brief 原子写回插件配置
+    /// @param plugin_id 插件标识
+    /// @param object 配置对象
+    /// @return 成功返回 true
+    bool write_plugin_config(const std::string& plugin_id, const QJsonObject& object) {
+        const QString path = plugin_config_path(plugin_id);
+        if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
+            return false;
+        }
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            return false;
+        }
+        file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
+        return file.commit();
+    }
+
+    /// @brief 每个插件一份的宿主上下文代理：配置读写落在插件自己的配置文件
+    class PluginHostProxy final : public IPluginHost {
+    public:
+        PluginHostProxy(ModuleManager* owner, std::string plugin_id)
+            : owner_{owner}
+            , plugin_id_{std::move(plugin_id)} {}
+
+        bool register_module_values(const std::string& module_name,
+            const std::vector<ModuleValue>& values,
+            const std::vector<std::string>& channels) override {
+            return owner_->register_module_values(module_name, values, channels);
+        }
+
+        void unregister_module(const std::string& module_name) override {
+            owner_->unregister_module(module_name);
+        }
+
+        void set_value(const std::string& module_name, const std::string& value_id, int value) override {
+            owner_->set_value(module_name, value_id, value);
+        }
+
+        bool listen_data(int port) override { return owner_->listen_data(port); }
+
+        void stop_listening_data() override { owner_->stop_listening_data(); }
+
+        bool register_data_handler(const std::string& source, const std::string& type,
+            const std::function<void(const QJsonObject&)>& handler) override {
+            return owner_->register_data_handler(source, type, handler);
+        }
+
+        void unregister_data_handler(const std::string& source, const std::string& type) override {
+            owner_->unregister_data_handler(source, type);
+        }
+
+        std::string get_config_value(const std::string& key, const std::string& default_value) override {
+            // app. 前缀是宿主配置，其余是插件配置文件里的短键
+            if (key.rfind("app.", 0) == 0) {
+                return owner_->get_config_value(key, default_value);
+            }
+            return owner_->plugin_config_get(plugin_id_, key, default_value);
+        }
+
+        void set_config_value(const std::string& key, const std::string& value) override {
+            if (key.rfind("app.", 0) == 0) {
+                owner_->set_config_value(key, value);
+                return;
+            }
+            owner_->plugin_config_set(plugin_id_, key, value);
+        }
+
+        int base_period_ms() override { return owner_->base_period_ms(); }
+
+        void notify(const std::string& title, const std::string& message) override {
+            owner_->notify(title, message);
+        }
+
+    private:
+        ModuleManager* owner_;  ///< 宿主模块管理器
+        std::string plugin_id_; ///< 代理所属插件标识
+    };
+
 } // namespace
 
 // 单例（public）
@@ -703,6 +819,9 @@ std::vector<ModuleManager::PluginInfo> ModuleManager::get_plugins() const {
         // 模块标识仅加载后有效（load_plugin_entry 已用 plugin->name() 赋值），未加载为空
         info.module_name = (entry.state == PluginLoadState::Loaded) ? entry.display_name : std::string();
         info.events = entry.meta.events;
+        info.plugin_id = entry.meta.id.empty() ? plugin_config_id(entry.meta.id, entry.file_name) : entry.meta.id;
+        info.sdk_requirement = entry.meta.sdk_requirement;
+        info.requires_paths = entry.meta.requires_paths;
         infos.push_back(std::move(info));
     }
     return infos;
@@ -910,6 +1029,62 @@ std::string ModuleManager::get_config_value(const std::string& key,
 
 void ModuleManager::set_config_value(const std::string& key, const std::string& value) {
     AppConfig::instance().set_value_with_name<std::string>(key, value, "user");
+}
+
+std::string ModuleManager::plugin_config_get(const std::string& plugin_id, const std::string& key,
+    const std::string& default_value) {
+    if (plugin_id.empty() || key.empty()) {
+        return default_value;
+    }
+    const QJsonObject object = read_plugin_config(plugin_id);
+    const QJsonValue value = object.value(QString::fromStdString(key));
+    if (value.isString()) {
+        return value.toString().toStdString();
+    }
+    // 文件里没有该键：回落到侧车 config[] 的缺省值
+    for (const auto& entry : plugins_) {
+        const std::string id = entry.plugin_id.empty()
+                                   ? plugin_config_id(entry.meta.id, entry.file_name)
+                                   : entry.plugin_id;
+        if (id != plugin_id) continue;
+        for (const auto& item : entry.meta.config_defaults) {
+            if (item.id == key && !item.default_value.empty()) {
+                return item.default_value;
+            }
+        }
+        break;
+    }
+    return default_value;
+}
+
+void ModuleManager::plugin_config_set(const std::string& plugin_id, const std::string& key,
+    const std::string& value) {
+    if (plugin_id.empty() || key.empty()) {
+        return;
+    }
+    QJsonObject object = read_plugin_config(plugin_id);
+    object.insert(QString::fromStdString(key), QString::fromStdString(value));
+    if (!write_plugin_config(plugin_id, object)) {
+        LOG_MODULE("ModuleManager", "plugin_config_set", LOG_WARN,
+            "插件配置写入失败: " << plugin_id << " / " << key);
+    }
+}
+
+void ModuleManager::plugin_config_notify(const std::string& plugin_id, const std::string& key) {
+    for (auto& entry : plugins_) {
+        if (entry.state != PluginLoadState::Loaded || entry.instance == nullptr) continue;
+        const std::string id = entry.plugin_id.empty()
+                                   ? plugin_config_id(entry.meta.id, entry.file_name)
+                                   : entry.plugin_id;
+        if (id != plugin_id) continue;
+        try {
+            entry.instance->on_config_changed(key);
+        }
+        catch (...) {
+            LOG_MODULE("ModuleManager", "plugin_config_notify", LOG_WARN,
+                "插件处理配置变更时抛出异常: " << entry.file_name);
+        }
+    }
 }
 
 int ModuleManager::base_period_ms() {
@@ -1265,7 +1440,7 @@ bool ModuleManager::load_plugin_entry(PluginEntry& entry) {
     if (plugin_api_version == nullptr || dglab_version_compatible(PLUGIN_API_VERSION, plugin_api_version) == 0) {
         entry.state = PluginLoadState::Failed;
         entry.error = "插件 API 版本不匹配（要求 " + std::string(PLUGIN_API_VERSION) + "，插件 " +
-            (plugin_api_version == nullptr ? std::string("未声明") : std::string(plugin_api_version)) + "）";
+                      (plugin_api_version == nullptr ? std::string("未声明") : std::string(plugin_api_version)) + "）";
         LOG_MODULE("ModuleManager", "load_plugin_entry", LOG_ERROR,
             entry.error << ": " << entry.file_name);
         library->unload();
@@ -1285,7 +1460,10 @@ bool ModuleManager::load_plugin_entry(PluginEntry& entry) {
     }
     // 创建插件实例（内存隔离：插件内部 new，宿主仅通过 destroy_plugin 销毁）
     IPlugin* plugin = create_fn();
-    plugin->attach_host(this);
+    // 插件标识与专属宿主上下文：配置读写落在插件自己的配置文件
+    entry.plugin_id = plugin_config_id(entry.meta.id, entry.file_name);
+    entry.host = std::make_unique<PluginHostProxy>(this, entry.plugin_id);
+    plugin->attach_host(entry.host.get());
     // 日志转发：插件回调 -> 宿主统一 LOG_MODULE（类名为插件名称、方法名为函数名）
     plugin->set_log_callback([](PluginLogLevel level, const std::string& plugin_name,
                                  const std::string& function, const std::string& message) {
@@ -1382,11 +1560,13 @@ void ModuleManager::unload_plugin_entry(PluginEntry& entry) {
     if (destroy_fn) {
         destroy_fn(plugin);
     }
+    entry.host.reset();
     library->unload();
     library->deleteLater();
     // 重置条目为未加载状态
     entry.library = nullptr;
     entry.instance = nullptr;
+    entry.plugin_id.clear();
     entry.state = PluginLoadState::NotLoaded;
     entry.display_name.clear();
     entry.version.clear();

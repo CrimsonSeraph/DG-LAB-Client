@@ -127,6 +127,10 @@ public:
     /// @brief 宿主查询周期变化通知（可选实现；插件可据此更新外部配置，如 GSI throttle）
     virtual void on_host_period_changed() {}
 
+    /// @brief 宿主修改插件配置后的通知（可选实现；插件据此重读配置）
+    /// @param key 发生变化的配置键
+    virtual void on_config_changed(const std::string& key) { (void)key; }
+
     // 宿主上下文
     /// @brief 注入宿主上下文（宿主加载插件后调用；插件在 initialize 中通过 host_ 使用宿主能力）
     /// @param host 宿主上下文接口
