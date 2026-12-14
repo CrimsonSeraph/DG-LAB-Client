@@ -163,6 +163,9 @@ QVariantList MarketBridge::plugins() const {
         entry.insert(QStringLiteral("actionEnabled"), item.action_enabled);
         entry.insert(QStringLiteral("progress"), item.progress);
         entry.insert(QStringLiteral("error"), item.error);
+        entry.insert(QStringLiteral("sdkRequirement"), item.sdk_requirement);
+        entry.insert(QStringLiteral("sdkWarning"), item.sdk_warning);
+        entry.insert(QStringLiteral("sdkCompatible"), item.sdk_compatible);
         list.append(entry);
     }
     return list;
@@ -188,6 +191,16 @@ void MarketBridge::refresh() {
     manifest_reply_ = network_->get(request);
     QObject::connect(manifest_reply_, &QNetworkReply::finished, this, &MarketBridge::on_manifest_reply);
     LOG_MODULE("MarketBridge", "refresh", LOG_INFO, "开始获取插件清单: " << source_url_.toStdString());
+}
+
+bool MarketBridge::sdk_confirmation_required(const QString& id) {
+    const auto* item = find_item(id);
+    return item != nullptr && !item->sdk_compatible;
+}
+
+QString MarketBridge::sdk_warning_for(const QString& id) {
+    const auto* item = find_item(id);
+    return item != nullptr ? item->sdk_warning : QString();
 }
 
 void MarketBridge::install(const QString& id) {
@@ -354,6 +367,17 @@ void MarketBridge::apply_manifest(const QJsonObject& root) {
         item.banner = is_remote_url(banner) ? banner : QString();
         item.tags = json_string_list(object, "tags");
         item.dependencies = json_string_list(object, "dependencies");
+        // 清单 sdk 字段只在声明了时参与判定；未声明按兼容处理，本地门禁仍按侧车判定
+        item.sdk_requirement = json_string(object, "sdk").trimmed();
+        item.sdk_compatible = true;
+        if (!item.sdk_requirement.isEmpty()) {
+            const QByteArray requirement = item.sdk_requirement.toUtf8();
+            item.sdk_compatible = dglab_version_compatible(DGLAB_SDK_VERSION, requirement.constData()) != 0;
+            if (!item.sdk_compatible) {
+                item.sdk_warning = QStringLiteral("需要 SDK %1，当前 %2")
+                                       .arg(item.sdk_requirement, QString::fromLatin1(DGLAB_SDK_VERSION));
+            }
+        }
         item.local_version = versions.value(item.id);
         // 变体只取当前平台那一条，地址必须是 http(s)
         if (!platform.isEmpty()) {

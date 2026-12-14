@@ -27,7 +27,8 @@ public:
     enum class PluginLoadState {
         NotLoaded = 0, ///< 已扫描、未加载
         Loaded,        ///< 已加载（initialize 成功）
-        Failed         ///< 加载失败（error 记录原因）
+        Failed,        ///< 加载失败（error 记录原因）
+        Disabled       ///< 已禁用（侧车 sdk 要求与宿主不符，error 记录原因）
     };
 
     /// @brief 插件状态信息（供 UI 展示）

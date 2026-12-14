@@ -8,6 +8,7 @@
 
 #include "module/ModuleValue.h"
 #include "plugin/IPlugin.h"
+#include "plugin/PathFinder.h"
 #include "plugin/PluginHost.h"
 
 #include <QFile>

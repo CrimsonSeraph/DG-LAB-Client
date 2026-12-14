@@ -150,6 +150,8 @@ QVariantList ModuleBridge::modules() const {
         item.insert(QStringLiteral("description"), QString::fromStdString(plugin.description));
         item.insert(QStringLiteral("tags"), to_qstring_list(plugin.tags));
         item.insert(QStringLiteral("moduleName"), module_name);
+        item.insert(QStringLiteral("pluginId"), QString::fromStdString(plugin.plugin_id));
+        item.insert(QStringLiteral("sdkRequirement"), QString::fromStdString(plugin.sdk_requirement));
 
         QString state_text;
         QString state;
@@ -167,6 +169,10 @@ QVariantList ModuleBridge::modules() const {
         case ModuleManager::PluginLoadState::Failed:
             state_text = QStringLiteral("加载失败");
             state = QStringLiteral("failed");
+            break;
+        case ModuleManager::PluginLoadState::Disabled:
+            state_text = QStringLiteral("已禁用");
+            state = QStringLiteral("disabled");
             break;
         default:
             state_text = QStringLiteral("暂未加载");

@@ -106,8 +106,8 @@ Item {
                                 Layout.preferredHeight: ComponentStyle.pluginCardHeight
                                 banner: modelData.banner
                                 objectName: "marketCard"
-                                // 失败原因优先：依赖缺失与校验失败要在卡片上就地可见
-                                status: modelData.error.length > 0 ? modelData.error : modelData.statusText
+                                // 失败原因优先，其次 SDK 不兼容提示，最后是安装状态
+                                status: modelData.error.length > 0 ? modelData.error : (modelData.sdkCompatible === false && modelData.sdkWarning.length > 0 ? modelData.sdkWarning : modelData.statusText)
                                 subtitle: modelData.description
                                 tags: modelData.tags
                                 title: modelData.name

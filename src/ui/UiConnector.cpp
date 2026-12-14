@@ -2448,6 +2448,13 @@ void UiConnector::on_market_action_clicked() {
     if (plugin_id.isEmpty()) {
         return;
     }
+    if (market_->sdk_confirmation_required(plugin_id)) {
+        const QString warning = market_->sdk_warning_for(plugin_id);
+        ask_confirm(tr("SDK 版本不兼容"),
+            tr("%1。安装后该插件会被禁用并显示原因，直到宿主 SDK 升级。仍要安装吗？").arg(warning),
+            false, [this, plugin_id]() { market_->install(plugin_id); });
+        return;
+    }
     market_->install(plugin_id);
 }
 

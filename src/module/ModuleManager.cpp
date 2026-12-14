@@ -426,6 +426,21 @@ namespace {
         return QFileInfo(QString::fromStdString(file_name)).completeBaseName().toStdString();
     }
 
+    /// @brief 侧车 sdk 要求是否被宿主 SDK 版本满足
+    /// @param requirement 侧车声明的所需版本（如 2.0.x），空串按不兼容处理
+    /// @return 满足返回 true
+    bool sdk_requirement_ok(const std::string& requirement) {
+        if (requirement.empty()) return false;
+        return dglab_version_compatible(DGLAB_SDK_VERSION, requirement.c_str()) != 0;
+    }
+
+    /// @brief 侧车 sdk 要求不满足时的禁用原因
+    /// @param requirement 侧车声明的所需版本
+    /// @return 原因文本
+    std::string sdk_requirement_error(const std::string& requirement) {
+        return std::string("已禁用：插件需要 SDK ") + (requirement.empty() ? std::string("（未声明）") : requirement) + "，当前 SDK " + DGLAB_SDK_VERSION;
+    }
+
     /// @brief 插件配置文件路径
     /// @param plugin_id 插件标识
     /// @return 绝对路径
@@ -1395,6 +1410,12 @@ void ModuleManager::scan_plugins() {
         if (!entry.meta.found) {
             ++missing_meta;
         }
+        // 侧车 sdk 要求不满足：扫描即标为已禁用，启用时被拒
+        entry.plugin_id = plugin_config_id(entry.meta.id, entry.file_name);
+        if (!sdk_requirement_ok(entry.meta.sdk_requirement)) {
+            entry.state = PluginLoadState::Disabled;
+            entry.error = sdk_requirement_error(entry.meta.sdk_requirement);
+        }
         plugins_.push_back(std::move(entry));
     }
     // 侧车缺失或解析失败只作单次调试记录，避免逐个插件刷屏
@@ -1413,6 +1434,14 @@ bool ModuleManager::load_plugin_entry(PluginEntry& entry) {
     }
     // 上次加载失败：重置后重试
     entry.error.clear();
+    // SDK 版本门禁：侧车 sdk 要求不满足时拒绝启用
+    if (!sdk_requirement_ok(entry.meta.sdk_requirement)) {
+        entry.state = PluginLoadState::Disabled;
+        entry.error = sdk_requirement_error(entry.meta.sdk_requirement);
+        LOG_MODULE("ModuleManager", "load_plugin_entry", LOG_WARN,
+            entry.error << ": " << entry.file_name);
+        return false;
+    }
     LOG_MODULE("ModuleManager", "load_plugin_entry", LOG_INFO,
         "开始加载插件: " << entry.file_name);
 

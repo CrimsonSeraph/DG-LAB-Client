@@ -57,6 +57,16 @@ public:
     /// @param id 清单里的插件标识
     Q_INVOKABLE void install(const QString& id);
 
+    /// @brief 该插件是否需要 SDK 不兼容确认
+    /// @param id 清单里的插件标识
+    /// @return 清单声明了 sdk 且宿主 SDK 不满足时返回 true
+    Q_INVOKABLE bool sdk_confirmation_required(const QString& id);
+
+    /// @brief SDK 不兼容提示文本
+    /// @param id 清单里的插件标识
+    /// @return 需要 SDK x.y，当前 a.b；兼容时为空串
+    Q_INVOKABLE QString sdk_warning_for(const QString& id);
+
 private:
     /// @brief 清单项（变体已按当前平台筛好）
     struct MarketItem {
@@ -69,6 +79,9 @@ private:
         QStringList dependencies;    ///< 依赖的插件标识
         QString download_url;        ///< 当前平台的下载地址（无可用变体为空）
         QString sha256;              ///< 当前平台安装包的 SHA256
+        QString sdk_requirement;     ///< 所需 SDK 版本（清单 sdk 字段）
+        QString sdk_warning;         ///< SDK 不兼容提示（兼容时为空串）
+        bool sdk_compatible = true;  ///< 宿主 SDK 是否满足清单 sdk 要求（未声明按兼容处理）
         QString local_version;       ///< 本地已装版本（未装为空）
         QString status;              ///< install / update / installed / installing
         QString status_text;         ///< 状态文案

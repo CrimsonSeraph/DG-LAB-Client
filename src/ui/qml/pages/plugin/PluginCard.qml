@@ -27,14 +27,15 @@ Item {
     }
     readonly property var cardTags: (root.item !== null && root.item.tags !== undefined) ? root.item.tags : []
     readonly property string cardTitle: root.item === null ? "" : String(root.item.name)
+    readonly property bool disabledState: root.item !== null && root.item.state === "disabled"
     readonly property bool enabledState: root.item !== null && root.item.enabled === true
-    readonly property bool failedState: root.item !== null && (root.item.state === "failed" || (root.item.error !== undefined && root.item.error !== ""))
+    readonly property bool failedState: root.item !== null && !root.disabledState && (root.item.state === "failed" || (root.item.error !== undefined && root.item.error !== ""))
     // C++ 侧按插件标识写回：该插件已有 config/rules/plugin_<标识>.json 时按钮显示「编辑规则」
     property bool hasRuleGraph: false
     property var item: null
     property bool selected: false
-    readonly property color stateColor: root.failedState ? Theme.danger : (root.enabledState ? Theme.success : Theme.textMuted)
-    readonly property string stateText: root.failedState ? qsTr("加载失败") : (root.enabledState ? qsTr("运行中") : qsTr("未启用"))
+    readonly property color stateColor: (root.failedState || root.disabledState) ? Theme.danger : (root.enabledState ? Theme.success : Theme.textMuted)
+    readonly property string stateText: root.disabledState ? (root.item.error !== undefined && root.item.error !== "" ? String(root.item.error) : qsTr("已禁用")) : (root.failedState ? qsTr("加载失败") : (root.enabledState ? qsTr("运行中") : qsTr("未启用")))
 
     signal openDetail
     signal toggleEnabled
