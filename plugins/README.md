@@ -15,11 +15,16 @@
 
 ```text
 plugins/
-├── gsi/                # CS2 GSI 插件（完整功能示例：路径查找、配置生成、SteamID 归属区分）
-│   ├── CMakeLists.txt  # 插件自己的构建脚本（dgl_add_plugin + 链接 dglab_plugin_sdk）
+├── gsi/                # CS2 GSI 插件
+│   ├── CMakeLists.txt  # 插件自己的构建脚本
 │   └── ...
-├── warthunder/         # 战争雷霆遥测插件（轮询 127.0.0.1:8111 空战遥测）
+├── warthunder/         # 战争雷霆遥测插件
 │   ├── CMakeLists.txt  # 同上
+│   └── ...
+├── aliceincradle/      # Alice in Cradle 数据插件
+│   ├── CMakeLists.txt  # 同上，Windows 下另定义 aliceincradle_reader 目标
+│   ├── ingame/         # 游戏内原生读取端
+│   ├── shim/           # BepInEx 5 shim，dotnet build 单独构建
 │   └── ...
 └── README.md           # 本说明文件
 ```
@@ -32,6 +37,7 @@ plugins/
 | --- | --- | --- | --- |
 | `plugins/gsi/` | `dgl_gsi_plugin` | `Qt::Core Qt::Network` | CS2 GSI 数据接收与数值输出 |
 | `plugins/warthunder/` | `dgl_warthunder_plugin` | `Qt::Core Qt::Network` | 轮询本地空战遥测，输出速度/高度/有效性 |
+| `plugins/aliceincradle/` | `dgl_aliceincradle_plugin` | `Qt::Core` | Alice in Cradle 的生命/魔力/兴奋度/高潮次数；游戏内读取端 `aliceincradle_reader` 配 BepInEx 5 shim |
 
 ## 源码组织与命名约定
 

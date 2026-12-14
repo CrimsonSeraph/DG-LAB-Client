@@ -100,6 +100,12 @@ Both license texts ship inside the submodule in `third_party/glm/copying.txt`, e
 
 ---
 
+## 参考实现（不随本产品分发）
+
+`plugins/aliceincradle` 的类、字段与方法名参考了 [sllying/AliceInCradle_X_DGLAB](https://github.com/sllying/AliceInCradle_X_DGLAB)（MIT License，Copyright (c) 2025 SLLYING），该组件不随本产品分发。
+
+---
+
 ## License file map
 
 | Component           | License      | Text location                                         |
