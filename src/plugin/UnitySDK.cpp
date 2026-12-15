@@ -1,4 +1,6 @@
+#ifndef UNITY_SDK_BUILD
 #define UNITY_SDK_BUILD
+#endif
 #include "UnitySDK.h"
 #include "SdkLog.h"
 

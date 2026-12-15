@@ -1089,7 +1089,7 @@ add_library(dglab_plugin_sdk SHARED
 	src/plugin/UnitySDK.cpp
 	src/plugin/UnitySDKBepInEx5.cpp
 )
-target_compile_definitions(dglab_plugin_sdk PRIVATE DGLAB_SDK_BUILD)
+target_compile_definitions(dglab_plugin_sdk PRIVATE DGLAB_SDK_BUILD UNITY_SDK_BUILD)
 target_include_directories(dglab_plugin_sdk
 	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 )
@@ -1110,7 +1110,7 @@ add_library(dglab_unity_reader SHARED
 	src/plugin/UnitySDK.cpp
 	src/plugin/SdkLog.cpp
 )
-target_compile_definitions(dglab_unity_reader PRIVATE DGLAB_SDK_BUILD)
+target_compile_definitions(dglab_unity_reader PRIVATE DGLAB_SDK_BUILD UNITY_SDK_BUILD)
 target_include_directories(dglab_unity_reader
 	PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 )
