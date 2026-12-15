@@ -149,6 +149,8 @@ void LogExporter::start_auto_log() {
     DebugLog::instance().register_log_sink("log_auto_file", sink);
     LOG_MODULE("LogExporter", "start_auto_log", LOG_INFO,
         "自动日志已启动: " << auto_log_file_.fileName().toStdString());
+    // 启动即按 app.log.auto.export_retain_count 清理旧日志（分片归组后整组删除）
+    cleanup_old_logs();
 }
 
 void LogExporter::stop_auto_log() {
@@ -228,17 +230,24 @@ void LogExporter::cleanup_old_logs() {
     // 组按时间戳字典序排序（旧在前）
     QStringList keys = groups.keys();
     std::sort(keys.begin(), keys.end());
-    // 仅保留最新 retain_count 份（分片整组保留/删除）
-    int remove_count = static_cast<int>(keys.size()) - auto_settings_.retain_count;
+    // 仅保留最新 retain_count 份（分片整组保留/删除），保留数至少为 1
+    const int keep_count = auto_settings_.retain_count < 1 ? 1 : auto_settings_.retain_count;
+    const int remove_count = static_cast<int>(keys.size()) - keep_count;
+    int removed_files = 0;
     for (int i = 0; i < remove_count; ++i) {
         for (const QString& file : groups[keys[i]]) {
             QString path = dir.filePath(file);
             if (QFile::remove(path)) {
+                ++removed_files;
                 LOG_MODULE("LogExporter", "cleanup_old_logs", LOG_DEBUG,
                     "已清理旧日志: " << file.toStdString());
             }
         }
     }
+    // 清理结果留一条计数记录（界面日志面板与自动日志文件各落一份）
+    LOG_MODULE("LogExporter", "cleanup_old_logs", LOG_INFO,
+        "自动日志清理完成: 删除 " << remove_count << " 份（" << removed_files << " 个文件），保留 "
+                                  << (static_cast<int>(keys.size()) - remove_count) << " 份（上限 " << keep_count << "）");
 }
 
 QString LogExporter::auto_dir_absolute() const {
