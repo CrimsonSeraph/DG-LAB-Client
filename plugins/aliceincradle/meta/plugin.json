@@ -3,8 +3,8 @@
     "name": "Alice in Cradle | 爱丽丝的摇篮",
     "version": "0.1.0",
     "author": "CrimsonSeraph",
-    "description": "读取爱丽丝的摇篮的生命、魔力、兴奋度与高潮次数",
-    "banner": "",
+    "description": "获取游戏 Alice in Cradle 中角色相关数据",
+    "banner": "https://raw.githubusercontent.com/CrimsonSeraph/DG-LAB-Client-Plugin/main/banners/aliceincradle.jpg",
     "tags": ["游戏遥测", "Unity"],
     "sdk": "2.0.x",
     "requires": {
