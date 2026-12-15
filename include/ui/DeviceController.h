@@ -105,6 +105,10 @@ public:
     /// @return 有回执来源返回 true
     bool has_strength_feedback() const;
 
+    /// @brief 关闭通道：清零合并状态并立即向该通道当前端点下发强度 0（跳过下降斜坡）
+    /// @param channel 通道（"A"/"B"）
+    void stop_channel(const QString& channel);
+
     /// @brief 读取指定设备的通道上下限（设备特有值 → 全局通道值 → 内置默认的唯一实现）
     /// @param mac 设备 MAC（空串表示只看全局通道配置）
     /// @param channel 通道（"A"/"B"）

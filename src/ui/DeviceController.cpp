@@ -1004,6 +1004,30 @@ bool DeviceController::has_strength_feedback() const {
     return ble_ready() || app_client_count() > 0;
 }
 
+void DeviceController::stop_channel(const QString& channel) {
+    const int index = channel_index_of(channel);
+    if (index < 0) {
+        return;
+    }
+    ChannelOutputState& state = channel_output_[index];
+    state.rule_value = 0;
+    state.event_value = 0;
+    state.reset_output();
+    // 立即下发 0：不经过安全策略的下降斜坡，确保关闭通道马上停输出
+    for (auto it = last_target_.begin(); it != last_target_.end(); ++it) {
+        if (it->first.second != index) {
+            continue;
+        }
+        const std::string endpoint = it->first.first;
+        dispatch_channel_value(endpoint, index, 0);
+        last_dispatched_[it->first] = 0;
+        safety_.reset(endpoint, channel_enum(index));
+        it->second = 0;
+    }
+    channel_target_[index] = 0;
+    notify_channel_drive();
+}
+
 void DeviceController::notify_channel_drive() {
     const int a_value = channel_drive_value(QStringLiteral("A"));
     const int b_value = channel_drive_value(QStringLiteral("B"));

@@ -1400,18 +1400,7 @@ void UiConnector::on_channel_toggle_clicked() {
         return;
     }
     const QString channel = channel_of(button->objectName());
-    const bool running = channel == QStringLiteral("A") ? home_->running_a() : home_->running_b();
-    if (!running) {
-        home_->toggleChannel(channel);
-        return;
-    }
-    // 关闭运行中的通道会立即停止输出，先确认再切换
-    ask_confirm(tr("关闭通道 %1？").arg(channel), tr("关闭后该通道将停止输出。"), false,
-        [this, channel]() {
-            if (home_ != nullptr) {
-                home_->toggleChannel(channel);
-            }
-        });
+    home_->toggleChannel(channel);
 }
 
 void UiConnector::on_home_default_device_activated(int index) {

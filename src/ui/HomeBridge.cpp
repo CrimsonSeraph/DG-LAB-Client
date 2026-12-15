@@ -224,6 +224,9 @@ void HomeBridge::toggleChannel(const QString& channel) {
     auto& rules = RuleManager::instance();
     const bool enabled = !rules.get_channel_enabled(channel.toStdString());
     rules.set_channel_enabled(channel.toStdString(), enabled);
+    if (!enabled && device_ != nullptr) {
+        device_->stop_channel(channel);
+    }
     LOG_MODULE("HomeBridge", "toggleChannel", LOG_INFO,
         channel.toStdString() + (enabled ? " 通道已启用" : " 通道已关闭"));
     emit dataChanged();
