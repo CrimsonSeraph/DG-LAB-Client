@@ -220,17 +220,24 @@ LOG_MODULE("MyModule", "my_function", LOG_INFO, "This is a log message.");
 
 图片放在仓库根目录的 `screenshot/` 下；目录树、文件名清单、分辨率规格与重新生成步骤见 [screenshot/README.md](../screenshot/README.md)。
 
+> 生成时间：2026/12/16
+
 | 截图 | 页面 | 内容 |
 | --- | --- | --- |
-| ![main_page](../screenshot/pages/main_page.png) | 首页 | 页头、配对二维码与连接状态、A/B 通道卡片（模块 / 规则 / 波形）、状态栏常驻摘要 |
-| ![config_page](../screenshot/pages/config_page.png) | 配置页 | 连接与主题设置、规则文件切换与规则表、日志面板与导出入口 |
-| ![about_page](../screenshot/pages/about_page.png) | 关于页 | 应用名称与版本（版本号来自 `config/main.json`）、项目链接与许可说明 |
-
-配置页与关于页的信息后来拆到了独立页面（日志页、波形设置页、更新对话框），上表描述截图拍摄时的界面，重新生成截图时一并更新。
+| ![home_page](../screenshot/pages/home_page.png) | 主页 | 设备状态与通道开关、已启用插件、近期触发、通道模块与规则、通道波形（经典主题） |
+| ![home_charcoal_pink_page](../screenshot/pages/home_charcoal_pink_page.png) | 主页（炭黑甜粉主题） | 同一主页在 `charcoal_pink` 主题下的配色示例 |
+| ![device_page](../screenshot/pages/device_page.png) | 设备管理 | 蓝牙扫描与已连接链路、默认设备与强度增减、通道 / 设备上限与安全上限 |
+| ![plugin_center_page](../screenshot/pages/plugin_center_page.png) | 插件中心 | 插件卡片（展示名、封面、标签、路径输入框、启停与配置）、已启用栏、统一查询周期 |
+| ![plugin_detail_page](../screenshot/pages/plugin_detail_page.png) | 插件详情 | 触发事件页签：事件芯片、输出数据类型（强度 / 百分比 / 波形）、激活窗口与子选项数值折算 |
+| ![wave_page](../screenshot/pages/wave_page.png) | 波形设置 | 通道 A / B 波形指派、导入导出、波形标签分类与波形列表 |
+| ![log_page](../screenshot/pages/log_page.png) | 日志 | 运行日志级别筛选与日志手动导出 |
+| ![settings_page](../screenshot/pages/settings_page.png) | 配置 | 中转连接与配对二维码、主题选择 / 自定义主题 |
+| ![about_page](../screenshot/pages/about_page.png) | 关于 | 应用名称与版本（版本号来自 `config/main.json`）、项目链接与许可说明 |
+| ![rule_editor_page](../screenshot/pages/rule_editor_page.png) | 规则编辑器 | 独立窗口：添加节点、总规则图、通道节点与属性面板 |
 
 拍图规格：
 
-- 统一分辨率 1618×1047：125% 缩放下的 1280×800 窗口按整数物理像素截取，不缩放、不裁剪、不做后期处理。
-- 三张图来自同一次构建、同一主题、同一窗口尺寸。
-- 截图脚本必须 DPI 感知，坐标用屏幕绝对坐标。
+- 主窗口截图统一为 **1602×1039**：125% 缩放下的 1280×800 窗口按整数物理像素截取，不缩放、不裁剪、不做后期处理；规则编辑器为独立窗口（1377×914）。
+- PNG 无损格式；统一来自同一次构建、同一主题（主页附带一张 `charcoal_pink` 主题示例）。
+- 插件路径输入框留空、启用 WarThunder 以展示「运行中」状态；日志页本机目录与设置页配对二维码由维护者手动打码后再提交。
 - 重新生成后同步更新 [screenshot/README.md](../screenshot/README.md) 与本文表格。
