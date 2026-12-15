@@ -13,15 +13,31 @@ export module Dglab.Module:PluginMeta;
 import Dglab.EventModel;
 
 export {
+    // PluginRequiredFile - 路径要求附带的必须文件（按平台名；平台名与通用名都空表示该平台不要求）
+    struct PluginRequiredFile {
+        std::string name;    ///< 通用文件名（未写平台名时三平台都用它）
+        std::string windows; ///< Windows 平台文件名
+        std::string macos;   ///< macOS 平台文件名
+        std::string linux;   ///< Linux 平台文件名
+    };
+
+    // PluginRequiredFileSet - 一组必须文件（要求标识与展示名）
+    struct PluginRequiredFileSet {
+        std::string id;                        ///< 要求标识（如 bepinex5）
+        std::string label;                     ///< 展示名（如 BepInEx 5）
+        std::vector<PluginRequiredFile> files; ///< 必须存在的文件
+    };
+
     // PluginPathRequirement - 侧车 requires.paths[] 的一项路径要求
     struct PluginPathRequirement {
-        std::string id;                     ///< 路径标识，同时是配置键 paths.<id>
-        std::string label;                  ///< 展示名
-        std::string kind;                   ///< dir / exe
-        std::string steam_name;             ///< Steam steamapps/common 下的目录名
-        std::vector<std::string> dir_names; ///< 非 Steam 安装根下的常见目录名
-        std::vector<std::string> exe_names; ///< 可执行文件名
-        bool prefer_steam = true;           ///< 是否先查 Steam
+        std::string id;                                       ///< 路径标识，同时是配置键 paths.<id>
+        std::string label;                                    ///< 展示名
+        std::string kind;                                     ///< dir / exe
+        std::string steam_name;                               ///< Steam steamapps/common 下的目录名
+        std::vector<std::string> dir_names;                   ///< 非 Steam 安装根下的常见目录名
+        std::vector<std::string> exe_names;                   ///< 可执行文件名
+        bool prefer_steam = true;                             ///< 是否先查 Steam
+        std::vector<PluginRequiredFileSet> file_requirements; ///< 必须与程序同目录的附加文件
     };
 
     // PluginConfigDefault - 侧车 config[] 的一项配置默认值
@@ -45,6 +61,8 @@ export {
         std::vector<EventDefinition> events;               ///< 事件声明列表（缺失为空）
         std::vector<PluginPathRequirement> requires_paths; ///< 所需外部程序路径
         std::vector<PluginConfigDefault> config_defaults;  ///< 配置缺省值
+        std::vector<std::string> platforms;                ///< 允许的平台（空 = 不限；构建期按扩展注入）
+        std::vector<std::string> extensions;               ///< 使用的扩展标识（构建期注入）
         bool found = false;                                ///< 侧车存在且解析成功
     };
 

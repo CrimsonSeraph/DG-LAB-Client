@@ -36,6 +36,7 @@ module;
 #include <QSet>
 #include <QStandardPaths>
 #include <QStringList>
+#include <QSysInfo>
 #include <QUrl>
 #include <QtConcurrent>
 #include <QtCore/qmetatype.h>
@@ -439,6 +440,61 @@ namespace {
     /// @return 原因文本
     std::string sdk_requirement_error(const std::string& requirement) {
         return std::string("已禁用：插件需要 SDK ") + (requirement.empty() ? std::string("（未声明）") : requirement) + "，当前 SDK " + DGLAB_SDK_VERSION;
+    }
+
+    /// @brief 当前宿主平台键（windows-x64 / linux-x64 / macos-x64 / macos-arm64）
+    /// @return 平台键；无法识别时为空串
+    std::string plugin_platform_key() {
+        const QString kernel = QSysInfo::kernelType().toLower();
+        QString os_name;
+        if (kernel == QStringLiteral("winnt"))
+            os_name = QStringLiteral("windows");
+        else if (kernel == QStringLiteral("linux"))
+            os_name = QStringLiteral("linux");
+        else if (kernel == QStringLiteral("darwin"))
+            os_name = QStringLiteral("macos");
+        else
+            return {};
+        const QString arch = QSysInfo::currentCpuArchitecture().toLower();
+        QString arch_name;
+        if (arch == QStringLiteral("x86_64") || arch == QStringLiteral("amd64"))
+            arch_name = QStringLiteral("x64");
+        else if (arch == QStringLiteral("arm64") || arch == QStringLiteral("aarch64"))
+            arch_name = QStringLiteral("arm64");
+        else
+            return {};
+        return (os_name + QStringLiteral("-") + arch_name).toStdString();
+    }
+
+    /// @brief 侧车 platforms 是否允许当前平台（空列表 = 不限）
+    /// @param platforms 侧车 platforms 列表
+    /// @return 允许返回 true
+    bool plugin_platform_ok(const std::vector<std::string>& platforms) {
+        if (platforms.empty()) {
+            return true;
+        }
+        const std::string current = plugin_platform_key();
+        if (current.empty()) {
+            return true;
+        }
+        for (const auto& item : platforms) {
+            if (item == current) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// @brief 侧车 platforms 不允许当前平台时的禁用原因
+    /// @param platforms 侧车 platforms 列表
+    /// @return 原因文本
+    std::string plugin_platform_error(const std::vector<std::string>& platforms) {
+        std::string supported;
+        for (const auto& item : platforms) {
+            if (!supported.empty()) supported += ", ";
+            supported += item;
+        }
+        return "已禁用：当前平台 " + plugin_platform_key() + " 不受支持（支持: " + supported + "）";
     }
 
     /// @brief 插件配置文件路径
@@ -1416,6 +1472,10 @@ void ModuleManager::scan_plugins() {
             entry.state = PluginLoadState::Disabled;
             entry.error = sdk_requirement_error(entry.meta.sdk_requirement);
         }
+        else if (!plugin_platform_ok(entry.meta.platforms)) {
+            entry.state = PluginLoadState::Disabled;
+            entry.error = plugin_platform_error(entry.meta.platforms);
+        }
         plugins_.push_back(std::move(entry));
     }
     // 侧车缺失或解析失败只作单次调试记录，避免逐个插件刷屏
@@ -1438,6 +1498,13 @@ bool ModuleManager::load_plugin_entry(PluginEntry& entry) {
     if (!sdk_requirement_ok(entry.meta.sdk_requirement)) {
         entry.state = PluginLoadState::Disabled;
         entry.error = sdk_requirement_error(entry.meta.sdk_requirement);
+        LOG_MODULE("ModuleManager", "load_plugin_entry", LOG_WARN,
+            entry.error << ": " << entry.file_name);
+        return false;
+    }
+    if (!plugin_platform_ok(entry.meta.platforms)) {
+        entry.state = PluginLoadState::Disabled;
+        entry.error = plugin_platform_error(entry.meta.platforms);
         LOG_MODULE("ModuleManager", "load_plugin_entry", LOG_WARN,
             entry.error << ": " << entry.file_name);
         return false;

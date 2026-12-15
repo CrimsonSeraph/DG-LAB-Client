@@ -8,7 +8,7 @@
 - 运行时扫描目录为 `<程序目录>/plugins/`，路径由 `config/main.json` 的 `app.module.path` 配置，`app.module.scan_load` 控制「扫描即加载」。
 - 插件不参与 app 构建（`DGLAB_BUILD_PLUGINS=OFF`）；本地调试传 `-DDGLAB_BUILD_PLUGINS=ON`，发布走 `.github/workflows/plugin-release.yml`（见 [distribution.md](distribution.md)）。
 
-插件在自己的目录里用 `cmake/Plugins.cmake` 的 `dgl_add_plugin(<目标名> ...)` 注册，参数三项：`SOURCES`（必填）、`QT_LIBS`（按需链接的 Qt 模块）、`META_DIR`（侧车目录）。`SOURCES` 与 `META_DIR` 相对插件自身目录：
+插件在自己的目录里用 `cmake/Plugins.cmake` 的 `dgl_add_plugin(<目标名> ...)` 注册，参数四项：`SOURCES`（必填）、`QT_LIBS`（按需链接的 Qt 模块）、`META_DIR`（侧车目录）。`SOURCES` 与 `META_DIR` 相对插件自身目录：
 
 ```cmake
 dgl_add_plugin(dgl_my_plugin
@@ -29,6 +29,12 @@ target_link_libraries(dgl_my_plugin PRIVATE dglab_plugin_sdk)
 include 路径（`include/plugin`、`include/module`）、`PLUGIN_BUILD` 编译定义、`ModuleValue` 编译、`PREFIX ""`（动态库主干名恒等于目标名），以及构建后复制到 `plugins/` 目录，全部由 `dgl_add_plugin` 处理；这些宿主侧路径以 `${PROJECT_SOURCE_DIR}` 为基准。根 `CMakeLists.txt` 在 `DGLAB_BUILD_PLUGINS=ON` 时用 `file(GLOB ... CONFIGURE_DEPENDS)` 扫描 `plugins/*/CMakeLists.txt`，新增插件目录不改根脚本。
 
 `META_DIR` 指向存放 `plugin.json` 的侧车目录：配置期解析为绝对路径，构建后连同动态库复制到 `<程序目录>/plugins/<目标名>/`，安装时同样随动态库落位。宿主按 `<插件目录>/<动态库主干名>/plugin.json` 读取。
+
+`EXTENSIONS` 声明插件使用的 SDK 扩展（目前支持 `unity_bepinex5`）：构建期自动链接接口目标 `dglab_sdk_unity_bepinex5`（自带核心 SDK 与 PathFinder），并把扩展要求注入复制后的 `plugin.json`（作者不用手写）：写入 `extensions`；`platforms` 取扩展支持平台与插件原有 `platforms` 的交集（无交集时构建失败、不生成该插件）；给带程序名（`find.exe` 非空）的路径要求挂上 `requires.paths[].files` 的 BepInEx 5 文件要求，同程序名（`find.exe` 首项，忽略大小写）的路径要求去重只留一条；没有这类路径要求时追加一条空的 `game_dir`（用户手动选目录）。`unity_bepinex5` 支持平台：`windows-x64`、`linux-x64`、`macos-x64`（不含 macos-arm64）。
+
+```cmake
+dgl_add_plugin(dgl_my_plugin ... EXTENSIONS unity_bepinex5)
+```
 
 ## 接口（IPlugin，`include/plugin/IPlugin.h`）
 
@@ -123,6 +129,8 @@ PLUGIN_EXPORT void destroy_plugin(IPlugin*); // 销毁实例（插件内部 dele
 | `requires.paths[]` | 插件需要的外部程序：`id`、`label`、`kind`（`dir` 或 `exe`）、`find{steam, dirs, exe, prefer_steam}` |
 | `config[]` | 配置键默认值：`id`（短键）、`label`、`type`、`default` |
 | `events` | 事件声明，语义见 [reference.md](reference.md#事件声明与映射) |
+| `platforms` | 可选：允许的平台列表（`windows-x64` / `linux-x64` / `macos-x64` / `macos-arm64`），空或缺失 = 不限；构建期会与扩展支持平台取交集，宿主扫描时不在列表内即「已禁用」并给出原因 |
+| `extensions` / `requires.paths[].files` | 构建期由 `dgl_add_plugin(... EXTENSIONS ...)` 注入，作者不用写：`extensions` 为扩展标识列表；`files` 为必须与程序同目录的附加文件要求（`[{id, label, files:[{name, windows, macos, linux}]}]`，未写平台名时用 `name`，都空则该平台不要求） |
 
 - 插件中心卡片与详情页按 `requires.paths` 显示路径输入框：一条直接内嵌，多条收进「编辑插件所需文件路径」对话框；没有 `requires` 的插件不显示输入框。
 - 路径输入框占位文本为当前已保存路径，空时显示「请输入插件所需程序路径」；「选择…」菜单可选目录或程序，选中后经 SDK 校验（目录内自动查找所需程序、文件按 `exe` 名单校验），通过即写入 `paths.<id>` 并通知插件 `on_config_changed`。

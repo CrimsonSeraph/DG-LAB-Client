@@ -534,6 +534,35 @@ QVariantMap ModuleBridge::validatePluginPath(const QString& file_name, const QSt
     profile.exe_count = static_cast<int>(exe_ptrs.size());
     profile.prefer_steam = requirement.prefer_steam ? 1 : 0;
 
+    // 路径要求附带的必须文件（构建期由扩展注入）：转成 PathFinder 的附加文件要求
+    std::vector<std::vector<DglabRequiredFile>> required_file_storage;
+    std::vector<DglabFileRequirement> requirement_items;
+    for (const auto& set : requirement.file_requirements) {
+        std::vector<DglabRequiredFile> files;
+        files.reserve(set.files.size());
+        for (const auto& file : set.files) {
+            DglabRequiredFile item{};
+            item.name = file.name.empty() ? nullptr : file.name.c_str();
+            item.windows = file.windows.empty() ? nullptr : file.windows.c_str();
+            item.macos = file.macos.empty() ? nullptr : file.macos.c_str();
+            item.linux = file.linux.empty() ? nullptr : file.linux.c_str();
+            files.push_back(item);
+        }
+        required_file_storage.push_back(std::move(files));
+        DglabFileRequirement requirement_item{};
+        requirement_item.id = set.id.c_str();
+        requirement_item.label = set.label.c_str();
+        requirement_item.files = required_file_storage.back().empty() ? nullptr : required_file_storage.back().data();
+        requirement_item.file_count = static_cast<int>(required_file_storage.back().size());
+        requirement_items.push_back(requirement_item);
+    }
+    DglabFileRequirements file_requirements{};
+    if (!requirement_items.empty()) {
+        file_requirements.items = requirement_items.data();
+        file_requirements.item_count = static_cast<int>(requirement_items.size());
+        profile.requirements = &file_requirements;
+    }
+
     const QByteArray picked = path.toUtf8();
     DglabFindResult found_result{};
     const int code = dglab_probe_program(picked.constData(), &profile, &found_result);

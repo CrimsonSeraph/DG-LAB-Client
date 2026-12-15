@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 function(dgl_add_plugin _target)
-	cmake_parse_arguments(ARG "" "" "SOURCES;QT_LIBS;META_DIR" ${ARGN})
+	cmake_parse_arguments(ARG "" "" "SOURCES;QT_LIBS;META_DIR;EXTENSIONS" ${ARGN})
 	if(NOT ARG_SOURCES)
 		message(FATAL_ERROR "dgl_add_plugin(${_target}): 缺少 SOURCES")
 	endif()
@@ -24,6 +24,14 @@ function(dgl_add_plugin _target)
 	if(ARG_QT_LIBS)
 		target_link_libraries(${_target} PRIVATE ${ARG_QT_LIBS})
 	endif()
+	# 扩展依赖：链接扩展接口目标（自动带上核心 SDK 与 PathFinder）
+	foreach(_ext IN LISTS ARG_EXTENSIONS)
+		if(_ext STREQUAL "unity_bepinex5")
+			target_link_libraries(${_target} PRIVATE dglab_sdk_unity_bepinex5)
+		else()
+			message(FATAL_ERROR "dgl_add_plugin(${_target}): 未知扩展 ${_ext}")
+		endif()
+	endforeach()
 	# 主干名恒等于目标名，侧车目录名才能与之对应
 	set_target_properties(${_target} PROPERTIES PREFIX "")
 
@@ -59,6 +67,17 @@ function(dgl_add_plugin _target)
 				"$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/${_target}"
 			)
 		endforeach()
+		# 构建期检测到扩展：向复制后的 plugin.json 注入扩展要求（platforms / requires.paths[].files）
+		if(ARG_EXTENSIONS)
+			list(APPEND _meta_commands
+				COMMAND
+				${CMAKE_COMMAND}
+				"-DMETA_JSON=$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/${_target}/plugin.json"
+				"-DEXTENSIONS=${ARG_EXTENSIONS}"
+				-P
+				"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/InjectPluginExtension.cmake"
+			)
+		endif()
 	endif()
 
 	# 构建后复制到构建目录，供本地运行/调试
@@ -85,6 +104,9 @@ function(dgl_add_plugin _target)
 	if(ARG_META_DIR)
 		set_property(GLOBAL APPEND PROPERTY DGLAB_PLUGIN_METAS ${_target})
 		set_property(GLOBAL PROPERTY DGLAB_PLUGIN_META_${_target} "${_meta_dirs}")
+	endif()
+	if(ARG_META_DIR AND ARG_EXTENSIONS)
+		set_property(GLOBAL PROPERTY DGLAB_PLUGIN_META_INJECTED_${_target} TRUE)
 	endif()
 endfunction()
 
@@ -113,10 +135,19 @@ function(dgl_install_plugins)
 		endif()
 		# 侧车目录随动态库安装到同一目录下的 <目标名> 子目录
 		if(_t IN_LIST _meta_plugins)
-			get_property(_meta_dirs GLOBAL PROPERTY DGLAB_PLUGIN_META_${_t})
-			foreach(_meta IN LISTS _meta_dirs)
-				install(DIRECTORY "${_meta}/" DESTINATION "${_module_dest}/${_t}")
-			endforeach()
+			get_property(_injected GLOBAL PROPERTY DGLAB_PLUGIN_META_INJECTED_${_t})
+			if(_injected)
+				# 扩展注入后的侧车在构建输出目录
+				install(
+					DIRECTORY "$<TARGET_FILE_DIR:${PROJECT_NAME}>/plugins/${_t}/"
+					DESTINATION "${_module_dest}/${_t}"
+				)
+			else()
+				get_property(_meta_dirs GLOBAL PROPERTY DGLAB_PLUGIN_META_${_t})
+				foreach(_meta IN LISTS _meta_dirs)
+					install(DIRECTORY "${_meta}/" DESTINATION "${_module_dest}/${_t}")
+				endforeach()
+			endif()
 		endif()
 	endforeach()
 endfunction()

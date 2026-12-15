@@ -67,6 +67,45 @@ namespace {
         return list;
     }
 
+    /// @brief 解析 requires.paths[].files：与程序同目录的附加文件要求
+    /// @param object paths[] 的一项
+    /// @return 要求集合列表
+    std::vector<PluginRequiredFileSet> parse_file_requirements(const QJsonObject& object) {
+        std::vector<PluginRequiredFileSet> sets;
+        const QJsonValue files_value = object.value(QStringLiteral("files"));
+        if (!files_value.isArray()) {
+            return sets;
+        }
+        const QJsonArray entries = files_value.toArray();
+        for (int index = 0; index < entries.size(); ++index) {
+            if (!entries.at(index).isObject()) {
+                continue;
+            }
+            const QJsonObject entry = entries.at(index).toObject();
+            PluginRequiredFileSet set;
+            set.id = read_string_field(entry, "id");
+            set.label = read_string_field(entry, "label");
+            const QJsonArray files = entry.value(QStringLiteral("files")).toArray();
+            for (int file_index = 0; file_index < files.size(); ++file_index) {
+                if (!files.at(file_index).isObject()) {
+                    continue;
+                }
+                const QJsonObject file_object = files.at(file_index).toObject();
+                PluginRequiredFile file;
+                file.name = read_string_field(file_object, "name");
+                file.windows = read_string_field(file_object, "windows");
+                file.macos = read_string_field(file_object, "macos");
+                file.linux = read_string_field(file_object, "linux");
+                set.files.push_back(std::move(file));
+            }
+            if (set.id.empty() && set.files.empty()) {
+                continue;
+            }
+            sets.push_back(std::move(set));
+        }
+        return sets;
+    }
+
     /// @brief 读取一项 requires.paths 的 find 对象
     /// @param object paths[] 的一项
     /// @return 路径要求
@@ -81,6 +120,7 @@ namespace {
         item.exe_names = read_string_list_field(find, "exe");
         const QJsonValue prefer = find.value(QStringLiteral("prefer_steam"));
         item.prefer_steam = prefer.isBool() ? prefer.toBool() : true;
+        item.file_requirements = parse_file_requirements(object);
         return item;
     }
 
@@ -175,8 +215,8 @@ PluginMeta read_plugin_meta(const std::string& plugin_dir, const std::string& st
     if (parse_error.error != QJsonParseError::NoError || !document.isObject()) {
         LOG_MODULE("PluginMeta", "read_plugin_meta", LOG_WARN,
             "插件元数据解析失败: " << meta_file.fileName().toStdString() << "，原因: "
-                                 << parse_error.errorString().toStdString() << "，顶层为对象: "
-                                 << (document.isObject() ? "是" : "否"));
+                                   << parse_error.errorString().toStdString() << "，顶层为对象: "
+                                   << (document.isObject() ? "是" : "否"));
         return meta;
     }
     const QJsonObject object = document.object();
@@ -191,6 +231,8 @@ PluginMeta read_plugin_meta(const std::string& plugin_dir, const std::string& st
     meta.sdk_requirement = read_string_field(object, "sdk");
     meta.requires_paths = parse_requires_paths(object);
     meta.config_defaults = parse_config_defaults(object);
+    meta.platforms = read_string_list_field(object, "platforms");
+    meta.extensions = read_string_list_field(object, "extensions");
     if (meta.display_name.empty()) {
         LOG_MODULE("PluginMeta", "read_plugin_meta", LOG_WARN,
             "插件元数据缺少 name 字段，回退到动态库名: " << stem);
