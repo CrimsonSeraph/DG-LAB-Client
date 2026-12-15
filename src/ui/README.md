@@ -230,7 +230,8 @@ src/ui/
 | `deviceDefaultCombo` / `deviceDefaultEmpty` | 默认设备下拉（`model: device.outputDevices`、`textRole: "name"`、`currentIndex: device.defaultDeviceIndex`）：只列在线输出设备，切换经 `on_device_default_activated(int)` → `DeviceController::setDefaultDeviceByIndex()` 写 `app.output.default_device` |
 | `deviceDefaultRuleText` | 评选规则旁注「用户指定优先，否则郊狼 > 负鼠 > 同类型先连接者」：只读 |
 | `deviceDefaultStrength{A,B}` / `deviceStrength{A,B}{Increase,Decrease}` | 默认设备的 A/B 强度与增减：复用 `UiConnector::on_ble_strength_clicked()`（按 `StrengthA`/`StrengthB` 与 `Increase`/`Decrease` 判通道方向） |
-| `deviceDefaultStrengthHint` | 强度增减的作用范围说明：只读 |
+| `deviceDefaultStrengthHint` | 强度增减的作用范围说明（下发给默认设备、未连接设备时点击无效）：只读 |
+| `deviceDefaultStrengthRuleHint` | 强度提示「该强度数值仅当无规则图数据连入通道时生效」：只读 |
 | `deviceLimitDeviceCombo` / `deviceLimitDeviceEmpty` | 编辑目标下拉（`model: page.limitTargets`，由 `UiConnector::refresh_device_limits_fields()` 写入）：在线 + 已记忆设备（`app.devices` 的非输入 MAC，带「离线」）；`activated` 写 `limits_device_`；`deviceDefaultCombo` 只列在线 |
 | `deviceLimitAddressText` | 编辑目标行：有设备时「正在编辑 <MAC> 的通道上下限」，否则「未选择设备，显示通道回退值」 |
 | `deviceLimitA` / `deviceSafetyA` / `deviceLimitB` / `deviceSafetyB` | 四台 `AppSpinBox`（0~200，步进 1）：`valueModified()` 按 objectName（`Limit`/`Safety` + `A`/`B`）走 `DeviceController::setDeviceLimit()` 只写被编辑键；无选中设备置灰；程序回填走 `value` 不发 `valueModified` |

@@ -55,7 +55,7 @@
 
 - **扫描**：`deviceScanButton` → `CoyoteBleController::startScan()`，扫描中按钮置灰并显示「扫描中…」。结果按 MAC 一行，显示蓝牙名、MAC、识别出的型号与支持状态三态（已支持 / 实验性 / 暂不支持加原因），已连接的行在名称后追加「· 已连接」；行尾按钮在这台设备上切换「连接」/「断开」——判定用 `CoyoteBleController::has_link(address)`，连接走 `connectDevice(address)`，断开走 `disconnectDeviceByAddress(address)`（只销毁该 MAC 的实例）。多台设备可同时在线。
 - **已连接设备**：`ble.connectedLinks` 的逐台明细（MAC / 型号 / 电量 / 连接序号），输出链路在前，已连上的爪印 / 灵猫追加在后（输入设备行多一段「模块 paw_<后四位>」）；每行一个「断开」，只断该 MAC 的链路。
-- **默认设备**：下拉只列在线输出设备（`device.outputDevices`），选中即写 `app.output.default_device`，旁注评选规则。同卡提供默认设备的 A/B 强度增减与当前强度显示，与迷你窗共用同一槽。
+- **默认设备**：下拉只列在线输出设备（`device.outputDevices`），选中即写 `app.output.default_device`，旁注评选规则。同卡提供默认设备的 A/B 强度增减与当前强度显示（该强度数值仅当无规则图数据连入通道时生效）。
 - **通道上限与安全上限**：先选设备再分别编辑该设备 A / B 的通道上限与安全上限，写入 `app.devices.<MAC>.{limit_a,safety_a,limit_b,safety_b}`（只写被编辑的那个键）；界面显示当前生效值 `min(上限, 安全上限)`，该通道两个键都还没落盘时标「默认」并显示通道回退值。目标下拉列出在线输出设备加已记忆设备（`app.devices` 里出现过的 MAC，纯输入设备除外），离线项行名带「离线」且照样可选中读改——上下限写的是配置，不要求设备在线；列表为空时四条输入置灰。默认设备下拉仍只列在线输出设备。
 
 ## 默认设备

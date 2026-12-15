@@ -352,7 +352,15 @@ Item {
                         elide: Text.ElideRight
                         font.pixelSize: Typography.fontBody
                         objectName: "deviceDefaultStrengthHint"
-                        text: qsTr("强度增减下发给默认设备（与迷你窗同一入口），未连接设备时点击不产生变化")
+                        text: qsTr("强度增减下发给默认设备，未连接设备时点击不产生变化")
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        color: Theme.textMuted
+                        elide: Text.ElideRight
+                        font.pixelSize: Typography.fontBody
+                        objectName: "deviceDefaultStrengthRuleHint"
+                        text: qsTr("该强度数值仅当无规则图数据连入通道时生效")
                     }
                 }
             }
