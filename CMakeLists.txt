@@ -1143,6 +1143,9 @@ set_target_properties(dglab_plugin_sdk
 )
 # 宿主链接同一个 SDK
 target_link_libraries(${PROJECT_NAME} PRIVATE dglab_plugin_sdk)
+# ModuleManager 的 SDK 版本门禁直接调用 SDK 导出的版本判定：dglab_modules 的消费者（主程序与单元测试）
+# 需一并链接 dglab_plugin_sdk，否则测试目标报 __imp_dglab_version_compatible 未解析
+target_link_libraries(dglab_modules PUBLIC dglab_plugin_sdk)
 # 构建后与可执行文件同级，本地运行才找得到
 add_custom_command(
 	TARGET dglab_plugin_sdk
@@ -1677,7 +1680,9 @@ if(DGLAB_BUILD_TESTS)
 		endif()
 		if(_dglab_qt_core_dll)
 			get_filename_component(_dglab_qt_bin "${_dglab_qt_core_dll}" DIRECTORY)
-			set(DGLAB_TEST_ENVIRONMENT "PATH=${_dglab_qt_bin};$ENV{PATH}")
+			set(DGLAB_TEST_ENVIRONMENT
+				"PATH=$<TARGET_FILE_DIR:dglab_plugin_sdk>;${_dglab_qt_bin};$ENV{PATH}"
+			)
 		endif()
 	endif()
 
