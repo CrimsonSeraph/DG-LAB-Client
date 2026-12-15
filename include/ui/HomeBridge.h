@@ -39,7 +39,6 @@ class HomeBridge : public QObject {
     Q_PROPERTY(int waveFramesB READ wave_frames_b NOTIFY waveStateChanged)
     Q_PROPERTY(bool miniWindowLocked READ mini_window_locked NOTIFY miniWindowLockedChanged)
     Q_PROPERTY(qreal miniWindowOpacity READ mini_window_opacity NOTIFY miniWindowOpacityChanged)
-    Q_PROPERTY(QString miniWindowSize READ mini_window_size NOTIFY miniWindowSizeChanged)
     Q_PROPERTY(QVariantList waveDisplayA READ wave_display_a NOTIFY waveDisplayChanged)
     Q_PROPERTY(QVariantList waveDisplayB READ wave_display_b NOTIFY waveDisplayChanged)
     Q_PROPERTY(int waveDisplayMaxA READ wave_display_max_a NOTIFY waveDisplayChanged)
@@ -170,10 +169,6 @@ public:
     /// @return 透明度（0.3~1.0）
     qreal mini_window_opacity() const { return mini_window_opacity_; }
 
-    /// @brief 迷你窗大小档位（small / medium / large）
-    /// @return 档位名
-    QString mini_window_size() const { return mini_window_size_; }
-
     /// @brief A 通道波形显示序列（未启用为整条静态波形，启用后为实时窗口，强度 0 为横线）
     /// @return 显示用帧强度列表
     QVariantList wave_display_a() const { return wave_display_a_; }
@@ -200,10 +195,6 @@ public:
     /// @brief 更新迷你窗透明度（只改内存，落盘由 UiConnector 合并）
     /// @param opacity 透明度（钳制到 0.3~1.0）
     void setMiniWindowOpacity(qreal opacity);
-
-    /// @brief 更新迷你窗大小档位 small / medium / large（只改内存，落盘由 UiConnector 合并）
-    /// @param size 档位名（small / medium / large）
-    void setMiniWindowSize(const QString& size);
 
     /// @brief 切换通道启用状态（同步到规则引擎的通道启用变量）
     /// @param channel 通道（"A"/"B"）
@@ -300,7 +291,6 @@ private:
     int mini_window_width_ = 0;
     int mini_window_height_ = 0;
     qreal mini_window_opacity_ = 1.0;
-    QString mini_window_size_ = QStringLiteral("medium");
     bool mini_window_state_dirty_ = false;
 
 signals:
@@ -322,9 +312,6 @@ signals:
 
     /// @brief 迷你窗透明度变化
     void miniWindowOpacityChanged();
-
-    /// @brief 迷你窗大小档位变化
-    void miniWindowSizeChanged();
 
     /// @brief 通道波形显示序列或量程变化
     void waveDisplayChanged();

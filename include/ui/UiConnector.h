@@ -574,9 +574,6 @@ private slots:
     /// @brief 迷你窗透明度滑杆拖动：更新透明度
     void on_mini_window_opacity_moved();
 
-    /// @brief 迷你窗大小档位按钮：切换大小档位
-    void on_mini_window_size_clicked();
-
     // 插件市场
     /// @brief 插件市场「刷新」：重新拉取清单
     void on_market_refresh_clicked();

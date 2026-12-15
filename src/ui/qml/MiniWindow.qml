@@ -5,16 +5,18 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// 迷你窗：无边框置顶小窗。内容自下而上依次为标题条、A/B 强度块
-// 标题条拖动是登记在案的指针手势例外；波形滚动由 C++ 的 100 ms 计时器推进，QML 不开计时器。
+// 迷你窗：无边框置顶小窗，可拖四边 / 四角调整大小（最小到最大尺寸有限制，锁定后不可拖动与缩放）。
+// 内容自下而上依次为标题条、A/B 强度块、透明度、近期触发与 A/B 波形。
+// 标题条拖动与边框缩放是登记在案的指针手势例外；波形相位由 C++ 的 100 ms 计时器推进，QML 不开计时器。
 Window {
     id: root
 
-    // 内容高度上限：窗口再高就不再跟着内容长
-    readonly property int maxContentHeight: 640
+    readonly property int maximumWindowHeight: 960
+    readonly property int maximumWindowWidth: 640
+    readonly property int minimumWindowHeight: 320
 
-    // 三档宽度（逻辑像素）：小 280 / 中 340 / 大 420
-    readonly property int tierWidth: home.miniWindowSize === "small" ? 280 : (home.miniWindowSize === "large" ? 420 : 340)
+    // 尺寸上下限（逻辑像素，与 UiConnector.cpp 的常量一致）
+    readonly property int minimumWindowWidth: 260
 
     // eventBridge.triggers 按时间正序返回，倒序取最近 N 条让最新的排在最上（同首页触发流水卡）
     readonly property var triggerEntries: root.recentTriggers()
@@ -64,14 +66,18 @@ Window {
     color: "transparent"
     // Tool 去掉任务栏与 Alt-Tab 条目；无边框 + 置顶
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-    height: Math.min(contentBody.implicitHeight + Metrics.spacingLg * 2, root.maxContentHeight)
+    // 初始尺寸（有存档时由 UiConnector::setup_mini_window 恢复），可拖边框在上下限内调整
+    height: 600
+    maximumHeight: root.maximumWindowHeight
+    maximumWidth: root.maximumWindowWidth
+    minimumHeight: root.minimumWindowHeight
+    minimumWidth: root.minimumWindowWidth
     objectName: "miniWindow"
     // 透明度只由 home 驱动，滑杆写入 home 后经绑定生效
     opacity: home.miniWindowOpacity
     title: qsTr("迷你窗")
     visible: false
-    // 宽度取大小档位，高度按内容 implicitHeight 计算并设上限：滑杆与列表不撑高窗口
-    width: root.tierWidth
+    width: 340
 
     Rectangle {
         id: frame
@@ -169,58 +175,25 @@ Window {
                 strength: home.strengthB
             }
 
-            // 透明度与大小档位：透明度拖动中即时生效，写盘由 C++ 的 400 ms 合并计时器统一处理
-            ColumnLayout {
+            // 透明度：拖动中即时生效，写盘由 C++ 的 400 ms 合并计时器统一处理
+            RowLayout {
                 Layout.fillWidth: true
-                spacing: Metrics.spacingXs
+                spacing: Metrics.spacingSm
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Metrics.spacingSm
-
-                    Text {
-                        color: Theme.textSecondary
-                        font.pixelSize: Typography.fontBody
-                        text: qsTr("透明度")
-                    }
-                    AppSlider {
-                        Layout.fillWidth: true
-                        from: 0.3
-                        objectName: "miniWindowOpacitySlider"
-                        showValue: true
-                        step: 0.05
-                        to: 1.0
-                        value: home.miniWindowOpacity
-                        valueText: Math.round(home.miniWindowOpacity * 100) + "%"
-                    }
+                Text {
+                    color: Theme.textSecondary
+                    font.pixelSize: Typography.fontBody
+                    text: qsTr("透明度")
                 }
-                RowLayout {
+                AppSlider {
                     Layout.fillWidth: true
-                    spacing: Metrics.spacingSm
-
-                    Text {
-                        color: Theme.textSecondary
-                        font.pixelSize: Typography.fontBody
-                        text: qsTr("大小")
-                    }
-                    AppButton {
-                        Layout.fillWidth: true
-                        objectName: "miniWindowSizeSmallButton"
-                        primary: home.miniWindowSize === "small"
-                        text: qsTr("小")
-                    }
-                    AppButton {
-                        Layout.fillWidth: true
-                        objectName: "miniWindowSizeMediumButton"
-                        primary: home.miniWindowSize === "medium"
-                        text: qsTr("中")
-                    }
-                    AppButton {
-                        Layout.fillWidth: true
-                        objectName: "miniWindowSizeLargeButton"
-                        primary: home.miniWindowSize === "large"
-                        text: qsTr("大")
-                    }
+                    from: 0.3
+                    objectName: "miniWindowOpacitySlider"
+                    showValue: true
+                    step: 0.05
+                    to: 1.0
+                    value: home.miniWindowOpacity
+                    valueText: Math.round(home.miniWindowOpacity * 100) + "%"
                 }
             }
 
@@ -356,8 +329,72 @@ Window {
             }
         }
     }
+    ResizeHandle {
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.top: parent.top
+        cursorShape: Qt.SizeHorCursor
+        edges: Qt.LeftEdge
+        width: 6
+    }
+    ResizeHandle {
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        anchors.top: parent.top
+        cursorShape: Qt.SizeHorCursor
+        edges: Qt.RightEdge
+        width: 6
+    }
+    ResizeHandle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        cursorShape: Qt.SizeVerCursor
+        edges: Qt.TopEdge
+        height: 6
+    }
+    ResizeHandle {
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        cursorShape: Qt.SizeVerCursor
+        edges: Qt.BottomEdge
+        height: 6
+    }
+    ResizeHandle {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        cursorShape: Qt.SizeFDiagCursor
+        edges: Qt.TopEdge | Qt.LeftEdge
+        height: 12
+        width: 12
+    }
+    ResizeHandle {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        cursorShape: Qt.SizeBDiagCursor
+        edges: Qt.TopEdge | Qt.RightEdge
+        height: 12
+        width: 12
+    }
+    ResizeHandle {
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        cursorShape: Qt.SizeBDiagCursor
+        edges: Qt.BottomEdge | Qt.LeftEdge
+        height: 12
+        width: 12
+    }
+    ResizeHandle {
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        cursorShape: Qt.SizeFDiagCursor
+        edges: Qt.BottomEdge | Qt.RightEdge
+        height: 12
+        width: 12
+    }
 
-    // 单通道强度块：大数字 + 上限 + 占比 + 运行状态 + 强度增减 + 通道启停
+    // 单通道强度块：大数字 + 上限 + 占比 + 运行状态 + 通道启停
     component ChannelStrengthBlock: ColumnLayout {
         id: block
 
@@ -415,21 +452,11 @@ Window {
             }
         }
 
-        // 强度增减与通道启停
+        // 通道启停（强度由外部数据驱动，不提供手工增减）
         RowLayout {
             Layout.fillWidth: true
             spacing: Metrics.spacingSm
 
-            AppButton {
-                Layout.preferredWidth: Metrics.spacing3xl * 2
-                objectName: "miniWindowStrength" + block.channel + "Decrease"
-                text: block.channel + "−"
-            }
-            AppButton {
-                Layout.preferredWidth: Metrics.spacing3xl * 2
-                objectName: "miniWindowStrength" + block.channel + "Increase"
-                text: block.channel + "+"
-            }
             Item {
                 Layout.fillWidth: true
             }
@@ -438,6 +465,23 @@ Window {
                 objectName: "miniWindowChannel" + block.channel + "ToggleButton"
                 outline: true
                 text: block.running ? qsTr("关闭通道") : qsTr("启动通道")
+            }
+        }
+    }
+
+    // 边框缩放热区：无边框窗口只能显式调 startSystemResize；锁定后禁用
+    component ResizeHandle: MouseArea {
+        id: handle
+
+        property int edges: 0
+
+        enabled: !home.miniWindowLocked
+        hoverEnabled: true
+        z: 1
+
+        onPressed: mouse => {
+            if (mouse.button === Qt.LeftButton) {
+                root.startSystemResize(handle.edges);
             }
         }
     }

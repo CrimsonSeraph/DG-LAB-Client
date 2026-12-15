@@ -127,6 +127,12 @@ namespace {
         return object_name.mid(index + 7, 1).toUpper();
     }
 
+    // 迷你窗尺寸上下限（逻辑像素，与 MiniWindow.qml 的 minimum/maximum 一致）
+    constexpr int kMiniWindowMinWidth = 260;
+    constexpr int kMiniWindowMinHeight = 320;
+    constexpr int kMiniWindowMaxWidth = 640;
+    constexpr int kMiniWindowMaxHeight = 960;
+
     // 强度指令参数取值
     constexpr int kStrengthChannelA = 1;     // 通道号：A
     constexpr int kStrengthChannelB = 2;     // 通道号：B
@@ -386,16 +392,9 @@ void UiConnector::attach(QObject* root_object) {
     setup_mini_window(root_object);
     connect_clicked(root_object, "miniWindowLockButton", SLOT(on_mini_window_lock_clicked()));
     connect_clicked(root_object, "miniWindowCloseButton", SLOT(on_mini_window_close_clicked()));
-    // 迷你窗交互：强度增减复用蓝牙强度槽，通道启停复用看板启停槽（两个槽都按 objectName 解析）
-    connect_clicked(root_object, "miniWindowStrengthADecrease", SLOT(on_ble_strength_clicked()));
-    connect_clicked(root_object, "miniWindowStrengthAIncrease", SLOT(on_ble_strength_clicked()));
-    connect_clicked(root_object, "miniWindowStrengthBDecrease", SLOT(on_ble_strength_clicked()));
-    connect_clicked(root_object, "miniWindowStrengthBIncrease", SLOT(on_ble_strength_clicked()));
+    // 迷你窗交互：通道启停复用看板启停槽（按 objectName 解析）
     connect_clicked(root_object, "miniWindowChannelAToggleButton", SLOT(on_channel_toggle_clicked()));
     connect_clicked(root_object, "miniWindowChannelBToggleButton", SLOT(on_channel_toggle_clicked()));
-    connect_clicked(root_object, "miniWindowSizeSmallButton", SLOT(on_mini_window_size_clicked()));
-    connect_clicked(root_object, "miniWindowSizeMediumButton", SLOT(on_mini_window_size_clicked()));
-    connect_clicked(root_object, "miniWindowSizeLargeButton", SLOT(on_mini_window_size_clicked()));
     // 透明度滑杆没有 clicked：拖动由 AppSlider 自己的 moved() 转发，一次拖动只落盘一次
     if (auto* opacity_slider = root_object->findChild<QObject*>(QStringLiteral("miniWindowOpacitySlider"))) {
         QObject::connect(opacity_slider, SIGNAL(moved()), this, SLOT(on_mini_window_opacity_moved()));
@@ -937,11 +936,16 @@ void UiConnector::setup_mini_window(QObject* root_object) {
         return;
     }
 
-    // 位置取上次保存值，未保存过时落在主屏右上角；宽度由大小档位、高度由内容决定
+    // 位置与尺寸取上次保存值；未保存过时用 QML 默认尺寸并落在主屏右上角
     const bool restored = home_ != nullptr && home_->mini_window_width() > 0;
     const qreal margin = qml_token(root_object, "Metrics", "spacing3xl", 28.0);
-    const int width = std::max(1, window->width());
-    const int height = std::max(1, window->height());
+    int width = std::clamp(std::max(1, window->width()), kMiniWindowMinWidth, kMiniWindowMaxWidth);
+    int height = std::clamp(std::max(1, window->height()), kMiniWindowMinHeight, kMiniWindowMaxHeight);
+    if (restored) {
+        width = std::clamp(home_->mini_window_width(), kMiniWindowMinWidth, kMiniWindowMaxWidth);
+        height = std::clamp(home_->mini_window_height(), kMiniWindowMinHeight, kMiniWindowMaxHeight);
+        window->resize(width, height);
+    }
 
     QPoint position(0, 0);
     if (restored) {
@@ -974,7 +978,7 @@ void UiConnector::setup_mini_window(QObject* root_object) {
     connect(window, &QWindow::widthChanged, this, &UiConnector::on_mini_window_geometry_changed);
     connect(window, &QWindow::heightChanged, this, &UiConnector::on_mini_window_geometry_changed);
 
-    // 只挪位置：宽高由 QML 绑定（大小档位 + 内容高度）决定，setGeometry 会把绑定打断
+    // 只挪位置：尺寸已在上面按存档恢复（窗口可拖边框缩放，QML 不再绑定宽高）
     window->setPosition(x, y);
     // 首次运行没有存档：把落点写回配置，下次启动从同一位置恢复
     save_mini_window_state();
@@ -2339,24 +2343,6 @@ void UiConnector::on_mini_window_opacity_moved() {
     }
     // 拖动中即时生效：QML 的 Window.opacity 绑在 home.miniWindowOpacity 上，落盘交给合并计时器
     home_->setMiniWindowOpacity(slider->property("value").toReal());
-    mini_window_save_timer_.start();
-}
-
-void UiConnector::on_mini_window_size_clicked() {
-    auto* button = sender();
-    if (button == nullptr || home_ == nullptr) {
-        return;
-    }
-    const QString name = button->objectName();
-    if (name.endsWith(QStringLiteral("SmallButton"))) {
-        home_->setMiniWindowSize(QStringLiteral("small"));
-    }
-    else if (name.endsWith(QStringLiteral("LargeButton"))) {
-        home_->setMiniWindowSize(QStringLiteral("large"));
-    }
-    else {
-        home_->setMiniWindowSize(QStringLiteral("medium"));
-    }
     mini_window_save_timer_.start();
 }
 

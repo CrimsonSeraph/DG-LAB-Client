@@ -89,13 +89,6 @@ void HomeBridge::initialize() {
     mini_window_height_ = config.get_value<int>("app.ui.mini_window.height", 0);
     mini_window_locked_ = config.get_value<bool>("app.ui.mini_window.locked", false);
     mini_window_opacity_ = quantize_opacity(config.get_value<double>("app.ui.mini_window.opacity", 1.0));
-    // 大小档位只认三档，未知值（手改配置 / 旧版本残留）回落到 medium
-    const QString size = QString::fromStdString(config.get_value<std::string>("app.ui.mini_window.size",
-        "medium"));
-    mini_window_size_ = (size == QStringLiteral("small") || size == QStringLiteral("large"))
-                            ? size
-                            : QStringLiteral("medium");
-
     wave_phase_timer_.setInterval(100);
     connect(&wave_phase_timer_, &QTimer::timeout, this, &HomeBridge::advance_wave_phase);
     wave_phase_timer_.start();
@@ -189,13 +182,11 @@ void HomeBridge::saveMiniWindowState(int x, int y, int width, int height) {
     config.set_value_with_name<int>("app.ui.mini_window.width", mini_window_width_, "user");
     config.set_value_with_name<int>("app.ui.mini_window.height", mini_window_height_, "user");
     config.set_value_with_name<double>("app.ui.mini_window.opacity", mini_window_opacity_, "user");
-    config.set_value_with_name<std::string>("app.ui.mini_window.size", mini_window_size_.toStdString(), "user");
     config.save_all();
     LOG_MODULE("HomeBridge", "saveMiniWindowState", LOG_DEBUG,
         "迷你窗状态已保存: " << mini_window_x_ << "," << mini_window_y_
                              << " " << mini_window_width_ << "x" << mini_window_height_
-                             << " 透明度 " << mini_window_opacity_
-                             << " 档位 " << mini_window_size_.toStdString());
+                             << " 透明度 " << mini_window_opacity_);
 }
 
 void HomeBridge::setMiniWindowOpacity(qreal opacity) {
@@ -206,18 +197,6 @@ void HomeBridge::setMiniWindowOpacity(qreal opacity) {
     mini_window_opacity_ = clamped;
     mini_window_state_dirty_ = true;
     emit miniWindowOpacityChanged();
-}
-
-void HomeBridge::setMiniWindowSize(const QString& size) {
-    if (size != QStringLiteral("small") && size != QStringLiteral("medium") && size != QStringLiteral("large")) {
-        return;
-    }
-    if (size == mini_window_size_) {
-        return;
-    }
-    mini_window_size_ = size;
-    mini_window_state_dirty_ = true;
-    emit miniWindowSizeChanged();
 }
 
 void HomeBridge::toggleChannel(const QString& channel) {

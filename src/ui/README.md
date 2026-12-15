@@ -171,16 +171,14 @@ src/ui/
 
 | objectName | 行为 |
 | --- | --- |
-| `miniWindow` | 根项（`Window`）：从 `app.ui.mini_window.{x,y}` 恢复位置并夹回屏幕，宽取档位、高按 `implicitHeight` 封顶；变化后 400 ms 合并写回 `app.ui.mini_window.*`（`opacity` 缺省 1.0、`size` 缺省 `medium`） |
+| `miniWindow` | 根项（`Window`）：从 `app.ui.mini_window.{x,y,width,height}` 恢复位置与尺寸（尺寸夹在 260×320 ~ 640×960 内，`minimum*`/`maximum*` 同值）；四边 / 四角 `ResizeHandle`（`MouseArea`，按下调 `startSystemResize`）；位置 / 尺寸 / 透明度变化后 400 ms 合并写回 `app.ui.mini_window.*`（`opacity` 缺省 1.0） |
 | `miniWindowFrame` / `miniWindowTitleBar` / `miniWindowTitleText` | 圆角底板（`Theme.surface` + `Theme.border`）、标题条与文字；锁定态转 `Theme.textMuted` |
-| `miniWindowLockButton` | 锁定 / 解锁（`UiConnector::on_mini_window_lock_clicked()` → `HomeBridge::toggleMiniWindowLock()`，写 `app.ui.mini_window.locked`），锁定后拖动失效 |
+| `miniWindowLockButton` | 锁定 / 解锁（`UiConnector::on_mini_window_lock_clicked()` → `HomeBridge::toggleMiniWindowLock()`，写 `app.ui.mini_window.locked`），锁定后标题条拖动与边框缩放失效 |
 | `miniWindowCloseButton` | 关闭（×）只隐藏窗口并写回位置，不退出进程 |
 | `miniWindowChannel{A,B}Name` / `miniWindowChannel{A,B}State` | 通道徽标与运行状态（`home.running{A,B}` → 运行中 / 未运行）：只读 |
 | `miniWindowChannel{A,B}Value` / `miniWindowChannel{A,B}Limit` / `miniWindowChannel{A,B}Percent` | 强度数字、上限（`home.strength{A,B}`/`home.limit{A,B}`）与占比（上限 0 时 `--`） |
-| `miniWindowStrength{A,B}Decrease` / `miniWindowStrength{A,B}Increase` | 强度增减：复用 `UiConnector::on_ble_strength_clicked()`（按 `StrengthA`/`StrengthB` 与 `Increase`/`Decrease` 判通道方向），同配置页 `bleStrength{A,B}{Increase,Decrease}` → `CoyoteBleController::setStrength()` |
-| `miniWindowChannel{A,B}ToggleButton` | 通道启停：复用 `UiConnector::on_channel_toggle_clicked()`，`channel_of()` 大小写不敏感（`miniWindowChannelAToggleButton` 解析为 A），`channel{A,B}StartButton` 行为不变；关闭运行中通道先经 `confirmDialog`，运行态 `danger` + `outline` |
+| `miniWindowChannel{A,B}ToggleButton` | 通道启停：复用 `UiConnector::on_channel_toggle_clicked()`，`channel_of()` 大小写不敏感（`miniWindowChannelAToggleButton` 解析为 A），`channel{A,B}StartButton` 行为不变；直接切换不弹确认，关闭时 `HomeBridge::toggleChannel()` 调 `DeviceController::stop_channel()` 立即下发强度 0；运行态 `danger` + `outline` |
 | `miniWindowOpacitySlider` | 透明度（0.3~1.0，步进 0.05）：拖动经 `UiConnector::on_mini_window_opacity_moved()` 写 `home.miniWindowOpacity`（`Window.opacity` 绑该属性），400 ms 计时器落盘 `app.ui.mini_window.opacity` |
-| `miniWindowSizeSmallButton` / `miniWindowSizeMediumButton` / `miniWindowSizeLargeButton` | 大小三档（宽 280 / 340 / 420）：`on_mini_window_size_clicked()` 按 `...SmallButton` 后缀写 `home.miniWindowSize`（`small`/`medium`/`large`）与 `app.ui.mini_window.size`，当前档取 `primary` |
 | `miniWindowTriggerList` / `miniWindowTriggerEmpty` | 近 5 条触发：`eventBridge.triggers` 倒序（时间 / 通道 / 模块·事件·子选项 / Δ）；无记录显示「暂无触发」，超出内部滚动 |
 | `miniWindowWaveName{A,B}` / `miniWindowWaveSparkline{A,B}` / `miniWindowWaveEmpty{A,B}` | 通道波形：曲线取 `home.waveDisplay{A,B}`（与主页同一数据源），量程 `home.waveDisplayMax{A,B}`，名称取 `waveBridge.current{A,B}`；未绑定波形时隐藏 |
 
