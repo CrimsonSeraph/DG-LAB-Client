@@ -551,6 +551,11 @@ QVariantMap ModuleBridge::validatePluginPath(const QString& file_name, const QSt
                                                      ? QStringLiteral("所选文件不是插件所需程序")
                                                      : QStringLiteral("所选目录下未找到插件所需程序"));
     }
+    else if (code == DGLAB_SDK_ERROR_REQUIREMENT) {
+        const QString detail = QString::fromUtf8(found_result.detail);
+        result.insert(QStringLiteral("message"),
+            detail.isEmpty() ? QStringLiteral("缺少插件所需的附加文件") : detail);
+    }
     else {
         result.insert(QStringLiteral("message"), QStringLiteral("校验失败，错误码 %1").arg(code));
     }

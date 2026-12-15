@@ -417,6 +417,103 @@ namespace {
         out->found = 0;
         out->path[0] = '\0';
         out->source[0] = '\0';
+        out->detail[0] = '\0';
+    }
+
+    /// @brief 按当前平台从要求文件里取文件名
+    /// @param file 文件要求
+    /// @return 文件名；该平台不要求时返回 nullptr
+    const char* platform_file_name(const DglabRequiredFile& file) {
+#if defined(_WIN32)
+        if (file.windows != nullptr && file.windows[0] != '\0') return file.windows;
+#elif defined(__APPLE__)
+        if (file.macos != nullptr && file.macos[0] != '\0') return file.macos;
+#else
+        if (file.linux != nullptr && file.linux[0] != '\0') return file.linux;
+#endif
+        if (file.name != nullptr && file.name[0] != '\0') return file.name;
+        return nullptr;
+    }
+
+    /// @brief 校验目录是否满足附加文件要求
+    /// @param dir 目录（UTF-8）
+    /// @param requirements 附加文件要求，可为空
+    /// @param out 校验结果；为空时只返回是否通过
+    /// @return 全部满足返回 true
+    bool check_requirements_impl(const std::string& dir, const DglabFileRequirements* requirements,
+        DglabRequirementResult* out) {
+        if (out != nullptr) {
+            std::memset(out, 0, sizeof(*out));
+            out->ok = 1;
+        }
+        if (requirements == nullptr || requirements->items == nullptr || requirements->item_count <= 0) {
+            return true;
+        }
+        const fs::path root = path_from_utf8(dir);
+        if (!path_is_directory(root)) {
+            if (out != nullptr) {
+                out->ok = 0;
+                std::snprintf(out->detail, sizeof(out->detail), "目录不存在: %s", dir.c_str());
+            }
+            return false;
+        }
+        for (int i = 0; i < requirements->item_count; ++i) {
+            const DglabFileRequirement& item = requirements->items[i];
+            const char* id = (item.id != nullptr) ? item.id : "";
+            const char* label = (item.label != nullptr && item.label[0] != '\0') ? item.label : id;
+            bool item_ok = true;
+            std::string missing_name;
+            std::string found_path;
+            for (int index = 0; index < item.file_count && item.files != nullptr; ++index) {
+                const char* name = platform_file_name(item.files[index]);
+                if (name == nullptr) {
+                    continue;
+                }
+                const fs::path target = root / path_from_utf8(name);
+                std::error_code ec;
+                if (!fs::is_regular_file(target, ec) || ec) {
+                    item_ok = false;
+                    missing_name = name;
+                    break;
+                }
+                found_path = to_utf8(target);
+            }
+            if (item_ok) {
+                if (out != nullptr && !found_path.empty()) {
+                    std::snprintf(out->path, sizeof(out->path), "%s", found_path.c_str());
+                }
+                continue;
+            }
+            if (out != nullptr) {
+                out->ok = 0;
+                std::snprintf(out->missing_id, sizeof(out->missing_id), "%s", id);
+                std::snprintf(out->detail, sizeof(out->detail), "%s 缺少文件 %s（目录 %s）", label,
+                    missing_name.c_str(), dir.c_str());
+            }
+            return false;
+        }
+        return true;
+    }
+
+    /// @brief 校验命中目录的附加文件要求，失败时写入查找结果并上报
+    /// @param out 查找结果
+    /// @param dir 校验目录
+    /// @param profile 查找线索
+    /// @param function 上报用的函数名
+    /// @return 通过返回 true
+    bool requirement_passes(DglabFindResult* out, const std::string& dir, const DglabSearchProfile* profile,
+        const char* function) {
+        if (profile->requirements == nullptr) {
+            return true;
+        }
+        DglabRequirementResult result{};
+        if (check_requirements_impl(dir, profile->requirements, &result)) {
+            return true;
+        }
+        clear_result(out);
+        std::snprintf(out->detail, sizeof(out->detail), "%s", result.detail);
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, function, result.detail);
+        return false;
     }
 
     /// @brief 查找线索是否至少给出 steam_name 或 dir_names 之一
@@ -543,6 +640,9 @@ int dglab_find_program(const DglabSearchProfile* profile, DglabFindResult* out) 
             hit = lookup_standalone(*profile, &path, &source) || lookup_steam(*profile, &path, &source);
         }
         if (hit) {
+            if (!requirement_passes(out, path, profile, "dglab_find_program")) {
+                return DGLAB_SDK_ERROR_REQUIREMENT;
+            }
             return finish_result(out, path, source, "dglab_find_program");
         }
         return miss_result("dglab_find_program", "未找到所需程序目录");
@@ -571,6 +671,9 @@ int dglab_find_program_in(const char* root, const DglabSearchProfile* profile, D
         std::string hit;
         if (!find_in_given_dir(path_from_utf8(root), *profile, &hit)) {
             return miss_result("dglab_find_program_in", "指定目录下未找到所需程序");
+        }
+        if (!requirement_passes(out, hit, profile, "dglab_find_program_in")) {
+            return DGLAB_SDK_ERROR_REQUIREMENT;
         }
         return finish_result(out, hit, "given-dir", "dglab_find_program_in");
     }
@@ -601,12 +704,18 @@ int dglab_probe_program(const char* path, const DglabSearchProfile* profile, Dgl
             if (!file_name_matches(target, *profile)) {
                 return miss_result("dglab_probe_program", "所选文件不是插件所需程序");
             }
+            if (!requirement_passes(out, to_utf8(target.parent_path()), profile, "dglab_probe_program")) {
+                return DGLAB_SDK_ERROR_REQUIREMENT;
+            }
             return finish_result(out, to_utf8(target), "given-file", "dglab_probe_program");
         }
         if (path_is_directory(target)) {
             std::string hit;
             if (!find_in_given_dir(target, *profile, &hit)) {
                 return miss_result("dglab_probe_program", "所选目录下未找到插件所需程序");
+            }
+            if (!requirement_passes(out, hit, profile, "dglab_probe_program")) {
+                return DGLAB_SDK_ERROR_REQUIREMENT;
             }
             return finish_result(out, hit, "given-dir", "dglab_probe_program");
         }
@@ -617,4 +726,45 @@ int dglab_probe_program(const char* path, const DglabSearchProfile* profile, Dgl
         dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "dglab_probe_program", "校验过程中抛出异常，已按内部错误返回");
         return DGLAB_SDK_ERROR_INTERNAL;
     }
+}
+
+/// @brief 校验目录是否满足附加文件要求
+/// @param dir 目录
+/// @param requirements 附加文件要求
+/// @param out 校验结果
+/// @return 结果状态码
+int dglab_check_requirements(const char* dir, const DglabFileRequirements* requirements, DglabRequirementResult* out) {
+    if (out == nullptr) return DGLAB_SDK_ERROR_ARGUMENT;
+    std::memset(out, 0, sizeof(*out));
+    if (dir == nullptr || dir[0] == '\0') {
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "dglab_check_requirements", "参数无效");
+        return DGLAB_SDK_ERROR_ARGUMENT;
+    }
+    try {
+        if (check_requirements_impl(dir, requirements, out)) {
+            out->ok = 1;
+            return DGLAB_FIND_FOUND;
+        }
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_WARN, "dglab_check_requirements", out->detail);
+        return DGLAB_FIND_NOT_FOUND;
+    }
+    catch (...) {
+        std::memset(out, 0, sizeof(*out));
+        dglab_sdk_internal::report_log(DGLAB_SDK_LOG_ERROR, "dglab_check_requirements",
+            "校验过程中抛出异常，已按内部错误返回");
+        return DGLAB_SDK_ERROR_INTERNAL;
+    }
+}
+
+/// @brief 内建 BepInEx 5 文件要求
+/// @return 要求集合常量
+const DglabFileRequirements* dglab_bepinex5_requirements(void) {
+    static const DglabRequiredFile files[] = {
+        {nullptr, "winhttp.dll", "libdoorstop.dylib", "libdoorstop.so"},
+    };
+    static const DglabFileRequirement items[] = {
+        {"bepinex5", "BepInEx 5", files, 1},
+    };
+    static const DglabFileRequirements requirements = {items, 1};
+    return &requirements;
 }

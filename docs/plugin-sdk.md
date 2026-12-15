@@ -10,12 +10,37 @@ typedef struct DglabSearchProfile {
     const char* const* exe_names;    // 可执行文件名（含扩展名），不区分大小写
     int exe_count;
     int prefer_steam;                // 1 先 Steam 后本地目录，0 反之
+    const DglabFileRequirements* requirements; // 附加文件要求，命中后在同目录校验；NULL 不校验
 } DglabSearchProfile;
 
 int dglab_find_program(const DglabSearchProfile* profile, DglabFindResult* out);
 int dglab_find_program_in(const char* root, const DglabSearchProfile* profile, DglabFindResult* out);
 int dglab_probe_program(const char* path, const DglabSearchProfile* profile, DglabFindResult* out);
+
+// 附加文件要求：一个文件给通用名 name，或按平台给 windows / macos / linux 覆盖 name；
+// 平台名与通用名都为空表示该平台不要求（未写适用条件 = 三平台同一文件）
+typedef struct DglabRequiredFile {
+    const char* name;
+    const char* windows;
+    const char* macos;
+    const char* linux;
+} DglabRequiredFile;
+typedef struct DglabFileRequirement {
+    const char* id;                  // 要求标识，如 bepinex5
+    const char* label;               // 展示名，如 BepInEx 5
+    const DglabRequiredFile* files;
+    int file_count;
+} DglabFileRequirement;
+typedef struct DglabFileRequirements {
+    const DglabFileRequirement* items;
+    int item_count;
+} DglabFileRequirements;
+
+int dglab_check_requirements(const char* dir, const DglabFileRequirements* requirements, DglabRequirementResult* out);
+const DglabFileRequirements* dglab_bepinex5_requirements(void);
 ```
+
+`dglab_bepinex5_requirements()` 给出内建的 BepInEx 5 文件要求：Windows `winhttp.dll`、macOS `libdoorstop.dylib`、Linux `libdoorstop.so`（不检查 `.doorstop_version` 与 `BepInEx.Patcher.exe`）。`dglab_check_requirements()` 按当前平台校验目录，结果写入 `DglabRequirementResult{ok, missing_id[64], detail[256], path[1024]}`；`profile.requirements` 非空时，命中程序后会自动在同目录校验，缺失返回 `DGLAB_SDK_ERROR_REQUIREMENT` 并在 `DglabFindResult.detail` 写明原因。
 
 查找线索由插件侧车 `requires.paths[].find` 声明，插件读侧车后组装 `DglabSearchProfile` 调用；SDK 不再内建游戏表。
 
@@ -25,15 +50,16 @@ int dglab_probe_program(const char* path, const DglabSearchProfile* profile, Dgl
 | `dglab_find_program_in` | 在指定目录内查找：目录本身、`<根>/<steam_name>`、`<根>/<dir_names>` 与一级子目录；给了 `exe_names` 时须在其中找到其一（向下最多 3 层，扫描上限 4096 个目录） |
 | `dglab_probe_program` | 校验用户选定路径：文件按 `exe_names` 不区分大小写比对（命中写文件路径），目录走 `dglab_find_program_in` 的查找（命中写找到的目录） |
 
-`DglabFindResult` 由调用方分配：`int found`、`path[1024]`、`source[64]`（UTF-8 且 NUL 结尾）。
+`DglabFindResult` 由调用方分配：`int found`、`path[1024]`、`source[64]`、`detail[256]`（UTF-8 且 NUL 结尾）。
 
-| 返回码                      | 值  | 含义                                                         |
-| --------------------------- | --- | ------------------------------------------------------------ |
-| `DGLAB_FIND_FOUND`          | 1   | 命中，`path` 与 `source` 已填写                              |
-| `DGLAB_FIND_NOT_FOUND`      | 0   | 未命中，`found` 为 0                                         |
-| `DGLAB_SDK_ERROR_ARGUMENT`  | -1  | 参数无效（`out` 为空、线索为空、或 `root`/`path` 为空）      |
-| `DGLAB_SDK_ERROR_TRUNCATED` | -2  | 路径超出 `path[1024]`，已按容量截断写入，此时 `found` 仍为 1 |
-| `DGLAB_SDK_ERROR_INTERNAL`  | -4  | SDK 内部错误（异常已捕获，不穿过 ABI）                       |
+| 返回码 | 值 | 含义 |
+| --- | --- | --- |
+| `DGLAB_FIND_FOUND` | 1 | 命中，`path` 与 `source` 已填写 |
+| `DGLAB_FIND_NOT_FOUND` | 0 | 未命中，`found` 为 0 |
+| `DGLAB_SDK_ERROR_ARGUMENT` | -1 | 参数无效（`out` 为空、线索为空、或 `root`/`path` 为空） |
+| `DGLAB_SDK_ERROR_TRUNCATED` | -2 | 路径超出 `path[1024]`，已按容量截断写入，此时 `found` 仍为 1 |
+| `DGLAB_SDK_ERROR_REQUIREMENT` | -3 | 命中了程序但缺少附加文件要求，原因见 `detail` |
+| `DGLAB_SDK_ERROR_INTERNAL` | -4 | SDK 内部错误（异常已捕获，不穿过 ABI） |
 
 `source` 取值：`steam-registry`、`steam-known`、`steam-vdf`、`known-path`、`given-dir`、`given-file`。
 
