@@ -1096,8 +1096,21 @@ namespace unity {
                 reinterpret_cast<void*>(f.ptr()), out)
                 .has_value();
         }
+        // Unity 的 Mono 用 mono_field_get_value(nullptr, field, out) 读静态字段会崩溃
+        // （实机验证：CFGSP.voice_for_pleasure 等静态字段直接在 mono_field_get_value 内崩溃），
+        // 改走 mono_field_static_get_value(vtable, field, out)：先取类 vtable（顺带触发类初始化），再读静态存储
+        const auto parent = f.parent().lock();
+        if (!parent) {
+            return false;
+        }
+        const auto vtable = details::invoke_dyn_library<void*>(
+            "mono_class_vtable", details::unity_domain,
+            reinterpret_cast<void*>(parent->ptr()));
+        if (!vtable.has_value() || *vtable == nullptr) {
+            return false;
+        }
         return details::invoke_dyn_library<void>(
-            "mono_field_get_value", nullptr,
+            "mono_field_static_get_value", *vtable,
             reinterpret_cast<void*>(f.ptr()), out)
             .has_value();
     }
