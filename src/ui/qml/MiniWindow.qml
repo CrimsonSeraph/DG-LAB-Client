@@ -44,15 +44,20 @@ Window {
         return title;
     }
 
+    // 通道波形显示量程（未启用 100，启用为通道上限）
+    function waveMax(channel) {
+        return (channel === "B") ? home.waveDisplayMaxB : home.waveDisplayMaxA;
+    }
+
     // 通道当前绑定的波形名，未绑定返回空串
     function waveName(channel) {
         const name = (channel === "B") ? waveBridge.currentB : waveBridge.currentA;
         return (name === undefined || name === null) ? "" : String(name);
     }
 
-    // 通道滚动波形序列（C++ 每 100 ms 推进一次）
+    // 通道波形显示序列（C++ 每 100 ms 推进理论相位）
     function waveSeries(channel) {
-        return (channel === "B") ? home.miniWindowWaveB : home.miniWindowWaveA;
+        return (channel === "B") ? home.waveDisplayB : home.waveDisplayA;
     }
 
     // 圆角外的区域透出桌面：窗口本身不着色
@@ -329,7 +334,7 @@ Window {
 
                             AppSparkline {
                                 anchors.fill: parent
-                                maxValue: 100
+                                maxValue: root.waveMax(waveColumn.modelData)
                                 objectName: "miniWindowWaveSparkline" + waveColumn.modelData
                                 points: root.waveSeries(waveColumn.modelData)
                                 visible: waveColumn.bound

@@ -9,6 +9,7 @@
 #include "DebugLog.h"
 #include "DeviceController.h"
 #include "HomeBridge.h"
+#include "WaveBridge.h"
 #include "WaveLibrary.h"
 
 #include <QVariantMap>
@@ -24,6 +25,7 @@ import Dglab.Wave;
 namespace {
 
     constexpr qreal kMiniWindowOpacityMin = 0.3; // 迷你窗透明度下限（与滑杆量程一致）
+    constexpr int kWaveDisplayWindow = 32;       // 实时波形窗口帧数（每帧 100 ms，共 3.2 秒）
 
     /// @brief 透明度量化到两位小数（滑杆按 0.05 步进，避免 0.599999… 落盘）
     /// @param opacity 原始不透明度
@@ -93,6 +95,11 @@ void HomeBridge::initialize() {
     mini_window_size_ = (size == QStringLiteral("small") || size == QStringLiteral("large"))
                             ? size
                             : QStringLiteral("medium");
+
+    wave_phase_timer_.setInterval(100);
+    connect(&wave_phase_timer_, &QTimer::timeout, this, &HomeBridge::advance_wave_phase);
+    wave_phase_timer_.start();
+    advance_wave_phase();
 
     LOG_MODULE("HomeBridge", "initialize", LOG_INFO, "首页桥接初始化完成");
 }
@@ -211,12 +218,6 @@ void HomeBridge::setMiniWindowSize(const QString& size) {
     mini_window_size_ = size;
     mini_window_state_dirty_ = true;
     emit miniWindowSizeChanged();
-}
-
-void HomeBridge::setMiniWindowWave(const QVariantList& wave_a, const QVariantList& wave_b) {
-    mini_window_wave_a_ = wave_a;
-    mini_window_wave_b_ = wave_b;
-    emit miniWindowWaveChanged();
 }
 
 void HomeBridge::toggleChannel(const QString& channel) {
@@ -346,6 +347,74 @@ void HomeBridge::refresh_wave_state() {
     wave_frame_b_ = frame_b;
     wave_frames_b_ = frames_b;
     emit waveStateChanged();
+}
+
+int HomeBridge::wave_display_max_a() const {
+    return running_a() ? std::max(1, limit_a()) : 100;
+}
+
+int HomeBridge::wave_display_max_b() const {
+    return running_b() ? std::max(1, limit_b()) : 100;
+}
+
+QVariantList HomeBridge::channel_wave_amplitudes(const QString& channel) const {
+    return WaveBridge::amplitudes_from_frames(WaveLibrary::instance().frames_for(channel.toStdString()));
+}
+
+QVariantList HomeBridge::build_wave_display(int index) const {
+    const QVariantList& amplitude = wave_phase_amplitude_[index];
+    if (amplitude.isEmpty()) {
+        return {};
+    }
+    if (!wave_phase_running_[index]) {
+        // 通道未启用：静态整条波形，起展示作用
+        return amplitude;
+    }
+    const int strength = (index == 0) ? strength_a() : strength_b();
+    const int total = amplitude.size();
+    QVariantList display;
+    display.reserve(kWaveDisplayWindow);
+    // 窗口右端为当前理论播放帧：越早的帧依次向左，播放起点之前为 0 直线
+    for (int step = kWaveDisplayWindow - 1; step >= 0; --step) {
+        const qint64 position = wave_phase_[index] - step;
+        if (position < 0 || strength <= 0) {
+            display.append(0);
+            continue;
+        }
+        const int raw = amplitude.at(static_cast<int>(position % total)).toInt();
+        display.append((raw * strength + 50) / 100);
+    }
+    return display;
+}
+
+void HomeBridge::advance_wave_phase() {
+    bool changed = false;
+    for (int index = 0; index < 2; ++index) {
+        const QString channel = (index == 0) ? QStringLiteral("A") : QStringLiteral("B");
+        const bool running = (index == 0) ? running_a() : running_b();
+        const QString name = (index == 0) ? wave_a() : wave_b();
+        const QVariantList amplitude = channel_wave_amplitudes(channel);
+        const bool wave_changed = name != wave_phase_name_[index] || amplitude != wave_phase_amplitude_[index];
+        const bool started = running && !wave_phase_running_[index];
+        wave_phase_name_[index] = name;
+        wave_phase_amplitude_[index] = amplitude;
+        wave_phase_running_[index] = running;
+        if (wave_changed || started) {
+            wave_phase_[index] = 0;
+        }
+        else if (running) {
+            ++wave_phase_[index];
+        }
+        QVariantList& cached = (index == 0) ? wave_display_a_ : wave_display_b_;
+        const QVariantList display = build_wave_display(index);
+        if (display != cached) {
+            cached = display;
+            changed = true;
+        }
+    }
+    if (changed) {
+        emit waveDisplayChanged();
+    }
 }
 
 // moc -i 的原始输出：元对象定义

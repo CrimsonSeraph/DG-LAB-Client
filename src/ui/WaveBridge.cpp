@@ -917,7 +917,7 @@ QVariantList WaveBridge::points_from_frames(const QStringList& frames) const {
     return points;
 }
 
-QVariantList WaveBridge::amplitudes_from_frames(const QStringList& frames) const {
+QVariantList WaveBridge::amplitudes_from_frames(const QStringList& frames) {
     QVariantList amplitudes;
     for (const QString& frame : frames) {
         if (frame.size() < 16) {

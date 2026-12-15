@@ -5,11 +5,11 @@ import QtQuick
 import QtQuick.Layouts
 
 // 单通道波形卡：当前绑定波形的强度曲线 + 强度/上限，正在下发时显示帧序号。
-// 曲线取 WaveBridge 的逐帧强度均值（每帧 4 个强度字节取均值，0~100），静态绘制
+// 曲线取 home.waveDisplayA/B：通道未启用为整条静态预览，启用后为按理论相位滚动的实时窗口
 GlassCard {
     id: root
 
-    readonly property var amplitudes: (root.channel === "B") ? waveBridge.amplitudeB : waveBridge.amplitudeA
+    readonly property var amplitudes: (root.channel === "B") ? home.waveDisplayB : home.waveDisplayA
     readonly property bool bound: root.waveName.length > 0
 
     // 卡片渲染的通道（"A" / "B"）：取数与 objectName 都按它派生
@@ -19,6 +19,7 @@ GlassCard {
     readonly property int limit: (root.channel === "B") ? home.limitB : home.limitA
     readonly property bool sending: (root.channel === "B") ? home.waveSendingB : home.waveSendingA
     readonly property int strength: (root.channel === "B") ? home.strengthB : home.strengthA
+    readonly property int waveMax: (root.channel === "B") ? home.waveDisplayMaxB : home.waveDisplayMaxA
     readonly property string waveName: {
         const name = (root.channel === "B") ? waveBridge.currentB : waveBridge.currentA;
         return (name === undefined || name === null) ? "" : String(name);
@@ -46,7 +47,7 @@ GlassCard {
 
         AppSparkline {
             anchors.fill: parent
-            maxValue: 100
+            maxValue: root.waveMax
             objectName: "dashboardWaveSparkline" + root.channel
             points: root.amplitudes
             showAxisLabels: true
@@ -82,7 +83,7 @@ GlassCard {
         color: Theme.textMuted
         font.pixelSize: Typography.fontBody
         objectName: "dashboardWaveHint"
-        text: qsTr("静态预览 · 强度与下发帧随通道实时刷新，滚动播放在迷你窗提供")
+        text: qsTr("通道启用时按理论播放相位滚动，右端为当前播放位置；未启用时为静态预览")
         width: parent.width
         wrapMode: Text.WordWrap
     }

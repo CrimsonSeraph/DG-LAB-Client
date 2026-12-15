@@ -161,7 +161,7 @@ src/ui/
 | `dashboardTriggerCard` / `dashboardTriggerEmpty` | 近期触发流水卡（最近 8 条）与无记录时的空态文案：只读 |
 | `dashboardWaveCardA` / `dashboardWaveCardB` | 单通道波形卡（`pages/home/DashboardWaveCard.qml`，按 `channel` 渲染，`objectName` 由 `"dashboardWaveCard" + channel` 派生）；旧名 `dashboardWaveCard` 已移除，`UiConnector` 未引用；带 `Accessible.role: Pane` |
 | `dashboardWaveName{A,B}` | 该通道当前波形名（`waveBridge.currentA/currentB`）：未绑定波形时隐藏 |
-| `dashboardWaveSparkline{A,B}` | 强度曲线：取 `waveBridge.amplitudeA/amplitudeB`（每帧 4 个强度字节取均值，0~100），静态绘制 |
+| `dashboardWaveSparkline{A,B}` | 强度曲线：取 `home.waveDisplay{A,B}`，量程 `home.waveDisplayMax{A,B}`。通道未启用为整条静态波形预览（原始均值 0~100）；启用后为按理论播放相位滚动的 32 帧窗口（右端即当前帧；帧值 = 均值 × 当前强度 / 100；强度 0 为横线） |
 | `dashboardWaveStrength{A,B}` | 该通道「强度 / 上限」数字行（`home.strength{A,B}` / `home.limit{A,B}`）：只读 |
 | `dashboardWaveSending{A,B}` | 指示行「正在下发 · 第 n/N 帧」（`home.waveSending{A,B}`/`home.waveFrame{A,B}`/`home.waveFrames{A,B}`）：下发时可见 |
 | `dashboardWaveEmpty{A,B}` / `dashboardWaveHint` | 空态文案与卡底说明「静态预览 · 强度与下发帧实时刷新，滚动播放在迷你窗」：只读 |
@@ -182,9 +182,9 @@ src/ui/
 | `miniWindowOpacitySlider` | 透明度（0.3~1.0，步进 0.05）：拖动经 `UiConnector::on_mini_window_opacity_moved()` 写 `home.miniWindowOpacity`（`Window.opacity` 绑该属性），400 ms 计时器落盘 `app.ui.mini_window.opacity` |
 | `miniWindowSizeSmallButton` / `miniWindowSizeMediumButton` / `miniWindowSizeLargeButton` | 大小三档（宽 280 / 340 / 420）：`on_mini_window_size_clicked()` 按 `...SmallButton` 后缀写 `home.miniWindowSize`（`small`/`medium`/`large`）与 `app.ui.mini_window.size`，当前档取 `primary` |
 | `miniWindowTriggerList` / `miniWindowTriggerEmpty` | 近 5 条触发：`eventBridge.triggers` 倒序（时间 / 通道 / 模块·事件·子选项 / Δ）；无记录显示「暂无触发」，超出内部滚动 |
-| `miniWindowWaveName{A,B}` / `miniWindowWaveSparkline{A,B}` / `miniWindowWaveEmpty{A,B}` | 滚动波形：曲线取 `home.miniWindowWave{A,B}`（C++ 每 100 ms 推 `waveBridge.amplitude{A,B}` 最近 32 帧），名称取 `waveBridge.current{A,B}`；未绑定波形时隐藏 |
+| `miniWindowWaveName{A,B}` / `miniWindowWaveSparkline{A,B}` / `miniWindowWaveEmpty{A,B}` | 通道波形：曲线取 `home.waveDisplay{A,B}`（与主页同一数据源），量程 `home.waveDisplayMax{A,B}`，名称取 `waveBridge.current{A,B}`；未绑定波形时隐藏 |
 
-迷你窗交互全部按 objectName 由 C++ 连接，`MiniWindow.qml` 不新增信号处理器（仍标题条拖动 2 处例外）；波形滚动不用 QML 计时器：`UiConnector` 每 100 ms 把 `WaveBridge::amplitude_a()` / `amplitude_b()` 的最近 32 帧写入 `HomeBridge::setMiniWindowWave()`。
+迷你窗交互全部按 objectName 由 C++ 连接，`MiniWindow.qml` 不新增信号处理器（仍标题条拖动 2 处例外）；波形相位不用 QML 计时器：`HomeBridge` 的 100 ms 计时器推进理论播放相位并广播 `waveDisplayChanged`。
 
 主窗口关闭语义：`main.cpp` 设 `setQuitOnLastWindowClosed(false)`，`onClosing` 只调 `tray.handleMainWindowClose()`——托盘可用则隐藏到托盘，否则退出；退出只走托盘菜单。
 

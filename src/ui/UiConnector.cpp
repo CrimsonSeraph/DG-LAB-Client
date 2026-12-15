@@ -127,32 +127,12 @@ namespace {
         return object_name.mid(index + 7, 1).toUpper();
     }
 
-    constexpr qsizetype kMiniWindowWaveFrames = 32; // 迷你窗滚动窗口帧数（每帧 100 ms）
-
     // 强度指令参数取值
     constexpr int kStrengthChannelA = 1;     // 通道号：A
     constexpr int kStrengthChannelB = 2;     // 通道号：B
     constexpr int kStrengthModeDecrease = 0; // 强度模式：减少
     constexpr int kStrengthModeIncrease = 1; // 强度模式：增加
     constexpr int kStrengthStep = 1;         // 单次点击的调节步数
-
-    /// @brief 取以 cursor 结尾的最近若干帧，序列不足时按实际长度取
-    /// @param series 数据序列
-    /// @param cursor 游标
-    /// @return 窗口内的数据
-    QVariantList rolling_window(const QVariantList& series, qint64 cursor) {
-        QVariantList window;
-        const qsizetype total = series.size();
-        if (total <= 0) {
-            return window;
-        }
-        const qsizetype count = std::min<qsizetype>(kMiniWindowWaveFrames, total);
-        const qsizetype head = static_cast<qsizetype>(cursor % total);
-        for (qsizetype step = count; step > 0; --step) {
-            window.append(series.at((head - (step - 1) + total) % total));
-        }
-        return window;
-    }
 
     /// @brief HEX 文本解析：#RGB / #RRGGBB（可省 #），非法返回无效颜色
     /// @param text 颜色文本
@@ -994,14 +974,6 @@ void UiConnector::setup_mini_window(QObject* root_object) {
     connect(window, &QWindow::widthChanged, this, &UiConnector::on_mini_window_geometry_changed);
     connect(window, &QWindow::heightChanged, this, &UiConnector::on_mini_window_geometry_changed);
 
-    // 波形滚动只在窗口可见时跑：100 ms 一拍，与波形帧长度一致（QML 侧不另开计时器）
-    mini_window_wave_timer_.setInterval(100);
-    connect(&mini_window_wave_timer_, &QTimer::timeout, this, &UiConnector::on_mini_window_wave_advanced);
-    connect(window, &QWindow::visibleChanged, this, &UiConnector::on_mini_window_visibility_changed);
-    if (wave_ != nullptr) {
-        connect(wave_, &WaveBridge::dataChanged, this, &UiConnector::on_mini_window_wave_reset);
-    }
-
     // 只挪位置：宽高由 QML 绑定（大小档位 + 内容高度）决定，setGeometry 会把绑定打断
     window->setPosition(x, y);
     // 首次运行没有存档：把落点写回配置，下次启动从同一位置恢复
@@ -1016,14 +988,6 @@ void UiConnector::save_mini_window_state() {
     }
     home_->saveMiniWindowState(mini_window_->x(), mini_window_->y(),
         mini_window_->width(), mini_window_->height());
-}
-
-void UiConnector::apply_mini_window_wave() {
-    if (home_ == nullptr || wave_ == nullptr) {
-        return;
-    }
-    home_->setMiniWindowWave(rolling_window(wave_->amplitude_a(), mini_window_wave_cursor_),
-        rolling_window(wave_->amplitude_b(), mini_window_wave_cursor_));
 }
 
 void UiConnector::refresh_device_limits_fields() {
@@ -2405,31 +2369,6 @@ void UiConnector::on_mini_window_size_clicked() {
         home_->setMiniWindowSize(QStringLiteral("medium"));
     }
     mini_window_save_timer_.start();
-}
-
-void UiConnector::on_mini_window_visibility_changed() {
-    if (mini_window_.isNull()) {
-        return;
-    }
-    if (!mini_window_->isVisible()) {
-        mini_window_wave_timer_.stop();
-        return;
-    }
-    mini_window_wave_cursor_ = 0;
-    apply_mini_window_wave();
-    mini_window_wave_timer_.start();
-}
-
-void UiConnector::on_mini_window_wave_reset() {
-    mini_window_wave_cursor_ = 0;
-    if (!mini_window_.isNull() && mini_window_->isVisible()) {
-        apply_mini_window_wave();
-    }
-}
-
-void UiConnector::on_mini_window_wave_advanced() {
-    ++mini_window_wave_cursor_;
-    apply_mini_window_wave();
 }
 
 void UiConnector::on_market_refresh_clicked() {

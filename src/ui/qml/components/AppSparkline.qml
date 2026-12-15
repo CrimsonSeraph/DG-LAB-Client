@@ -141,7 +141,7 @@ Item {
 
             color: Theme.textMuted
             font.pixelSize: Typography.fontBody
-            text: Math.round(modelData * 100).toString()
+            text: Math.round(modelData * root.maxValue).toString()
             visible: root.showAxisLabels
             x: root.plotRight + Metrics.spacingXs
             y: root.levelY(modelData) - height / 2

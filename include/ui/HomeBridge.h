@@ -5,6 +5,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QTimer>
 #include <QVariantList>
 
 class DeviceController;
@@ -39,8 +40,10 @@ class HomeBridge : public QObject {
     Q_PROPERTY(bool miniWindowLocked READ mini_window_locked NOTIFY miniWindowLockedChanged)
     Q_PROPERTY(qreal miniWindowOpacity READ mini_window_opacity NOTIFY miniWindowOpacityChanged)
     Q_PROPERTY(QString miniWindowSize READ mini_window_size NOTIFY miniWindowSizeChanged)
-    Q_PROPERTY(QVariantList miniWindowWaveA READ mini_window_wave_a NOTIFY miniWindowWaveChanged)
-    Q_PROPERTY(QVariantList miniWindowWaveB READ mini_window_wave_b NOTIFY miniWindowWaveChanged)
+    Q_PROPERTY(QVariantList waveDisplayA READ wave_display_a NOTIFY waveDisplayChanged)
+    Q_PROPERTY(QVariantList waveDisplayB READ wave_display_b NOTIFY waveDisplayChanged)
+    Q_PROPERTY(int waveDisplayMaxA READ wave_display_max_a NOTIFY waveDisplayChanged)
+    Q_PROPERTY(int waveDisplayMaxB READ wave_display_max_b NOTIFY waveDisplayChanged)
 
 public:
     /// @brief 构造首页通道面板桥接
@@ -171,13 +174,21 @@ public:
     /// @return 档位名
     QString mini_window_size() const { return mini_window_size_; }
 
-    /// @brief 迷你窗 A 通道滚动波形（最近若干帧的强度均值，0~100）
-    /// @return 帧强度列表
-    QVariantList mini_window_wave_a() const { return mini_window_wave_a_; }
+    /// @brief A 通道波形显示序列（未启用为整条静态波形，启用后为实时窗口，强度 0 为横线）
+    /// @return 显示用帧强度列表
+    QVariantList wave_display_a() const { return wave_display_a_; }
 
-    /// @brief 迷你窗 B 通道滚动波形
-    /// @return 帧强度列表
-    QVariantList mini_window_wave_b() const { return mini_window_wave_b_; }
+    /// @brief B 通道波形显示序列
+    /// @return 显示用帧强度列表
+    QVariantList wave_display_b() const { return wave_display_b_; }
+
+    /// @brief A 通道波形显示量程（未启用为 100，启用为通道上限）
+    /// @return 量程
+    int wave_display_max_a() const;
+
+    /// @brief B 通道波形显示量程（未启用为 100，启用为通道上限）
+    /// @return 量程
+    int wave_display_max_b() const;
 
     /// @brief 保存迷你窗位置、尺寸、透明度与大小档位到 user.json 的 app.ui.mini_window
     /// @param x 窗口 X 坐标
@@ -193,11 +204,6 @@ public:
     /// @brief 更新迷你窗大小档位 small / medium / large（只改内存，落盘由 UiConnector 合并）
     /// @param size 档位名（small / medium / large）
     void setMiniWindowSize(const QString& size);
-
-    /// @brief 更新迷你窗 A/B 滚动波形
-    /// @param wave_a A 通道帧强度列表
-    /// @param wave_b B 通道帧强度列表
-    void setMiniWindowWave(const QVariantList& wave_a, const QVariantList& wave_b);
 
     /// @brief 切换通道启用状态（同步到规则引擎的通道启用变量）
     /// @param channel 通道（"A"/"B"）
@@ -259,7 +265,27 @@ private:
     /// @brief 重新读取 A/B 波形下发状态并广播
     void refresh_wave_state();
 
+    /// @brief 绑定波形逐帧强度均值（0~100）
+    /// @param channel 通道（"A"/"B"）
+    /// @return 帧强度列表
+    QVariantList channel_wave_amplitudes(const QString& channel) const;
+
+    /// @brief 组装通道当前波形显示序列（静态预览 / 实时窗口 / 横线）
+    /// @param index 通道索引（0=A，1=B）
+    /// @return 显示用帧强度列表
+    QVariantList build_wave_display(int index) const;
+
+    /// @brief 100 ms 相位推进：通道启用时按理论播放帧前进
+    void advance_wave_phase();
+
     DeviceController* device_ = nullptr;
+    QTimer wave_phase_timer_;                     ///< 波形理论相位计时器（100 ms，与波形帧同拍）
+    qint64 wave_phase_[2] = {0, 0};               ///< 当前理论播放相位（帧，0=A，1=B）
+    bool wave_phase_running_[2] = {false, false}; ///< 上次计时的通道启用状态
+    QString wave_phase_name_[2];                  ///< 上次计时的绑定波形名
+    QVariantList wave_phase_amplitude_[2];        ///< 上次计时的波形幅度（变化即相位归零）
+    QVariantList wave_display_a_;
+    QVariantList wave_display_b_;
     int strength_a_ = 0;
     int strength_b_ = 0;
     bool wave_sending_a_ = false; ///< A 通道是否正在下发波形
@@ -275,8 +301,6 @@ private:
     int mini_window_height_ = 0;
     qreal mini_window_opacity_ = 1.0;
     QString mini_window_size_ = QStringLiteral("medium");
-    QVariantList mini_window_wave_a_;
-    QVariantList mini_window_wave_b_;
     bool mini_window_state_dirty_ = false;
 
 signals:
@@ -302,6 +326,6 @@ signals:
     /// @brief 迷你窗大小档位变化
     void miniWindowSizeChanged();
 
-    /// @brief 迷你窗滚动波形变化
-    void miniWindowWaveChanged();
+    /// @brief 通道波形显示序列或量程变化
+    void waveDisplayChanged();
 };

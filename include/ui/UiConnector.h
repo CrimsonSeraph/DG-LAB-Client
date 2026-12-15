@@ -123,9 +123,6 @@ private:
     /// @brief 把迷你窗当前位置、尺寸、透明度与大小档位写回配置
     void save_mini_window_state();
 
-    /// @brief 把滚动波形游标处的最近若干帧推给 HomeBridge
-    void apply_mini_window_wave();
-
     /// @brief 按当前选中的设备回填四条上下限（无在线设备时回填通道回退值并标注「默认」）
     void refresh_device_limits_fields();
 
@@ -204,8 +201,6 @@ private:
     QString wave_last_error_;                ///< 上一次已反馈过的波形错误（避免重复 Toast）
     QPointer<QQuickWindow> mini_window_;     ///< 迷你窗（QML 侧 MiniWindow.qml）
     QTimer mini_window_save_timer_;          ///< 迷你窗状态保存的延迟合并计时器
-    QTimer mini_window_wave_timer_;          ///< 迷你窗波形滚动计时器（100 ms，与波形帧同拍）
-    qint64 mini_window_wave_cursor_ = 0;     ///< 波形滚动游标（帧序号，循环播放）
     QString limits_device_;                  ///< 设备管理页正在编辑上下限的设备 MAC（空串表示通道回退值）
     QList<ItemWatch> watches_;
     QSet<QObject*> connected_items_;
@@ -581,15 +576,6 @@ private slots:
 
     /// @brief 迷你窗大小档位按钮：切换大小档位
     void on_mini_window_size_clicked();
-
-    /// @brief 迷你窗显示状态变化：按可见性启停波形滚动
-    void on_mini_window_visibility_changed();
-
-    /// @brief 迷你窗波形滚动复位：游标回到起点
-    void on_mini_window_wave_reset();
-
-    /// @brief 迷你窗波形推进一帧：把最近若干帧推给首页面板
-    void on_mini_window_wave_advanced();
 
     // 插件市场
     /// @brief 插件市场「刷新」：重新拉取清单
