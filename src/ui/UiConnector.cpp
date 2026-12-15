@@ -854,6 +854,11 @@ void UiConnector::scan_dynamic_items(QQuickItem* parent, const QString& item_nam
     for (QQuickItem* child : children) {
         if (child->objectName() == item_name && !connected_items_.contains(child)) {
             connected_items_.insert(child);
+            // 委托销毁后从缓存移除：ListView 清空重填（再次扫描）会重建委托，新按钮可能复用旧地址，
+            // 残留在 connected_items_ 里会被误判为已接线而跳过，表现为行尾按钮点击无响应
+            QObject::connect(child, &QObject::destroyed, this, [this, child]() {
+                connected_items_.remove(child);
+            });
             const QMetaObject* meta = child->metaObject();
             if (meta->indexOfSignal("clicked()") >= 0) {
                 QObject::connect(child, SIGNAL(clicked()), this, slot);
