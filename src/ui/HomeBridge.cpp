@@ -59,6 +59,7 @@ void HomeBridge::initialize() {
         connect(device_, &DeviceController::outputDevicesChanged, this, &HomeBridge::deviceChanged);
         connect(device_, &DeviceController::defaultDeviceChanged, this, &HomeBridge::deviceChanged);
         connect(device_, &DeviceController::limitsChanged, this, &HomeBridge::dataChanged);
+        connect(device_, &DeviceController::channelDriveChanged, this, &HomeBridge::dataChanged);
         // 波形下发状态（蓝牙帧推进）单独走一条信号
         connect(device_, &DeviceController::waveOutputChanged, this, &HomeBridge::refresh_wave_state);
         refresh_wave_state();
@@ -94,6 +95,20 @@ void HomeBridge::initialize() {
                             : QStringLiteral("medium");
 
     LOG_MODULE("HomeBridge", "initialize", LOG_INFO, "首页桥接初始化完成");
+}
+
+int HomeBridge::strength_a() const {
+    if (device_ != nullptr && !device_->has_strength_feedback()) {
+        return running_a() ? device_->channel_drive_value(QStringLiteral("A")) : 0;
+    }
+    return strength_a_;
+}
+
+int HomeBridge::strength_b() const {
+    if (device_ != nullptr && !device_->has_strength_feedback()) {
+        return running_b() ? device_->channel_drive_value(QStringLiteral("B")) : 0;
+    }
+    return strength_b_;
 }
 
 int HomeBridge::limit_a() const {
@@ -218,7 +233,7 @@ void HomeBridge::setChannelStrength(const QString& channel, int value) {
 }
 
 void HomeBridge::adjustChannelStrength(const QString& channel, int delta) {
-    const int current = (channel == QStringLiteral("A")) ? strength_a_ : strength_b_;
+    const int current = (channel == QStringLiteral("A")) ? strength_a() : strength_b();
     apply_strength(channel, current + delta);
 }
 

@@ -82,6 +82,7 @@ public:
     /// @brief 中转服务是否已连接
     /// @return 已连接返回 true
     bool connected() const { return connected_; }
+
     /// @brief 是否正在启动中转服务
     /// @return 启动中返回 true
     bool connecting() const { return connecting_; }
@@ -94,6 +95,15 @@ public:
     /// @param channel 通道（"A"/"B"）
     /// @return 上限值；通道非法时返回 0
     int channel_limit(const QString& channel) const;
+
+    /// @brief 通道当前驱动值（规则与事件取较大值、按通道上限钳制，无输出目标时同样有值）
+    /// @param channel 通道（"A"/"B"）
+    /// @return 驱动值；通道非法时返回 0
+    int channel_drive_value(const QString& channel) const;
+
+    /// @brief 是否存在权威强度回执来源（蓝牙直连或已接入的 APP 中转）
+    /// @return 有回执来源返回 true
+    bool has_strength_feedback() const;
 
     /// @brief 读取指定设备的通道上下限（设备特有值 → 全局通道值 → 内置默认的唯一实现）
     /// @param mac 设备 MAC（空串表示只看全局通道配置）
@@ -160,21 +170,27 @@ public:
     /// @brief 中转服务监听的局域网地址
     /// @return 地址文本
     QString ip() const { return ip_; }
+
     /// @brief 中转服务监听端口
     /// @return 端口号
     int port() const { return port_; }
+
     /// @brief 二维码载荷（官方格式，含前缀与 DGLAB-SOCKET 标签）
     /// @return 载荷文本
     QString pairing_url() const { return pairing_url_; }
+
     /// @brief 界面展示的友好配对地址
     /// @return 裸 V3 服务地址文本
     QString pairing_url_text() const { return pairing_url_text_; }
+
     /// @brief 配对二维码图像源
     /// @return 可直接赋给 Image.source 的 image:// 串
     QString qr_image_url() const;
+
     /// @brief 是否有 V3 客户端已配对
     /// @return 已配对返回 true
     bool v3_paired() const;
+
     /// @brief 是否有 V4 客户端已接入
     /// @return 已接入返回 true
     bool v4_attached() const;
@@ -324,6 +340,9 @@ private:
     /// @param index 通道索引（0=A，1=B）
     void update_channel_output(int index);
 
+    /// @brief 通道驱动值变化时广播 signal（值不变不发）
+    void notify_channel_drive();
+
     /// @brief 把强度写入输出链路（蓝牙优先，否则内置中转服务）
     /// @param channel 通道（1=A，2=B）
     /// @param mode 模式（0 减 / 1 增 / 2 设为）
@@ -457,6 +476,7 @@ private:
     std::map<std::pair<std::string, int>, int> last_target_;     ///< 端点×通道 → 合并钳制后的目标
     std::map<std::pair<std::string, int>, int> last_dispatched_; ///< 已下发值
     int channel_target_[2] = {0, 0};                             ///< 通道级目标缓存
+    int last_channel_drive_[2] = {0, 0};                         ///< 上次广播的通道驱动值（0=A，1=B，去重用）
     QSet<IOutputDevice*> connected_outputs_;                     ///< 已登记端点的蓝牙设备
     QHash<IOutputDevice*, std::string> endpoint_of_;             ///< 设备 → endpoint 字符串
     bool ws_endpoint_active_ = false;                            ///< ws 聚合端点是否在线
@@ -464,46 +484,67 @@ private:
 signals:
     /// @brief 中转服务连接状态变化
     void connectedChanged();
+
     /// @brief 启动中转服务的连接中状态变化
     void connectingChanged();
+
     /// @brief 局域网地址或端口变化
     void endpointChanged();
+
     /// @brief 二维码载荷或展示文本变化
     void qrUrlChanged();
+
     /// @brief 配对状态或已接入设备列表变化
     void pairingChanged();
+
     /// @brief APP 在线客户端数变化
     void appClientCountChanged();
+
     /// @brief 强度回执
     /// @param aStrength A 通道强度
     /// @param bStrength B 通道强度
     /// @param aLimit A 通道上限
     /// @param bLimit B 通道上限
     void strengthFeedback(int aStrength, int bStrength, int aLimit, int bLimit);
+
     /// @brief 波形下发状态或帧序号变化
     void waveOutputChanged();
+
     /// @brief 设备按键回执
     /// @param channel 通道（1=A，2=B）
     /// @param button 按键编号
     void deviceFeedback(int channel, int button);
+
     /// @brief 发生错误
     /// @param message 错误文案
     void errorOccurred(const QString& message);
+
     /// @brief 状态提示
     /// @param message 提示内容
     void statusMessage(const QString& message);
+
     /// @brief 最近一次错误文案变化
     void lastErrorChanged();
+
     /// @brief 输出可用性变化
     void outputReadyChanged();
+
     /// @brief 配对阶段变化
     void pairingStageChanged();
+
     /// @brief 默认设备或在线输出设备列表变化
     void defaultDeviceChanged();
+
     /// @brief 在线输出设备列表变化
     void outputDevicesChanged();
+
     /// @brief 通道上下限配置变化
     void limitsChanged();
+
+    /// @brief 通道驱动值变化（规则 / 事件 / 通道上限变化）
+    /// @param aValue A 通道驱动值
+    /// @param bValue B 通道驱动值
+    void channelDriveChanged(int aValue, int bValue);
 
     /// @brief 实验性设备首次连接成功的一次性提示文案
     /// @param message 提示文案

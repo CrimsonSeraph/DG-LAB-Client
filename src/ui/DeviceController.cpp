@@ -966,6 +966,7 @@ void DeviceController::refresh_limits() {
     LOG_MODULE("DeviceController", "refresh_limits", LOG_INFO,
         "通道上限跟随配置更新: A=" << limit_a << " B=" << limit_b);
     emit limitsChanged();
+    notify_channel_drive();
 }
 
 IOutputDevice* DeviceController::active_output(int index) const {
@@ -991,12 +992,36 @@ void DeviceController::apply_rule_strength(int index, int value) {
     update_channel_output(index);
 }
 
+int DeviceController::channel_drive_value(const QString& channel) const {
+    const int index = channel_index_of(channel);
+    if (index < 0) {
+        return 0;
+    }
+    return channel_output_[index].final_value(channel_limit(channel));
+}
+
+bool DeviceController::has_strength_feedback() const {
+    return ble_ready() || app_client_count() > 0;
+}
+
+void DeviceController::notify_channel_drive() {
+    const int a_value = channel_drive_value(QStringLiteral("A"));
+    const int b_value = channel_drive_value(QStringLiteral("B"));
+    if (a_value == last_channel_drive_[0] && b_value == last_channel_drive_[1]) {
+        return;
+    }
+    last_channel_drive_[0] = a_value;
+    last_channel_drive_[1] = b_value;
+    emit channelDriveChanged(a_value, b_value);
+}
+
 void DeviceController::update_channel_output(int index) {
     if (index < 0 || index > 1) {
         return;
     }
     ChannelOutputState& state = channel_output_[index];
     const QString channel = (index == 0) ? QStringLiteral("A") : QStringLiteral("B");
+    notify_channel_drive();
     int value = 0;
     if (!state.take_output(channel_limit(channel), value)) {
         return;

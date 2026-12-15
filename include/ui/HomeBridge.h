@@ -51,12 +51,13 @@ public:
     /// @brief 接入设备回传与模块/规则变化信号
     void initialize();
 
-    /// @brief A 通道当前强度
+    /// @brief A 通道当前强度（有回执来源显示回执，否则显示通道驱动值）
     /// @return A 通道强度
-    int strength_a() const { return strength_a_; }
-    /// @brief B 通道当前强度
+    int strength_a() const;
+
+    /// @brief B 通道当前强度（有回执来源显示回执，否则显示通道驱动值）
     /// @return B 通道强度
-    int strength_b() const { return strength_b_; }
+    int strength_b() const;
 
     /// @brief 通道 A 展示上限（全局通道配置的 min(limit, safety)）
     /// @return 上限值
@@ -81,24 +82,31 @@ public:
     /// @brief A 通道是否已启用
     /// @return 已启用返回 true
     bool running_a() const;
+
     /// @brief B 通道是否已启用
     /// @return 已启用返回 true
     bool running_b() const;
+
     /// @brief A 通道接入的模块摘要
     /// @return 模块摘要列表（模块标识与展示名）
     QVariantList modules_a() const;
+
     /// @brief B 通道接入的模块摘要
     /// @return 模块摘要列表（模块标识与展示名）
     QVariantList modules_b() const;
+
     /// @brief A 通道命中的规则摘要
     /// @return 规则摘要列表（规则名与启用状态）
     QVariantList rules_a() const;
+
     /// @brief B 通道命中的规则摘要
     /// @return 规则摘要列表（规则名与启用状态）
     QVariantList rules_b() const;
+
     /// @brief A 通道当前选用的波形名
     /// @return 波形名，未选用时为空串
     QString wave_a() const;
+
     /// @brief B 通道当前选用的波形名
     /// @return 波形名，未选用时为空串
     QString wave_b() const;
@@ -221,27 +229,33 @@ private:
     /// @param channel 通道（"A"/"B"）
     /// @return 通道编号（1=A，2=B）
     int channel_index(const QString& channel) const;
+
     /// @brief 按通道展示上限钳制强度
     /// @param channel 通道（"A"/"B"）
     /// @param value 待钳制的强度
     /// @return 钳制到 0~min(上限, 200) 后的强度
     int clamp_strength(const QString& channel, int value) const;
+
     /// @brief 通道状态文本（界面三态展示）
     /// @param channel 通道（"A"/"B"）
     /// @return idle / running / runningNoOutput
     QString channel_state(const QString& channel) const;
+
     /// @brief 写入通道强度并广播
     /// @param channel 通道（"A"/"B"）
     /// @param value 目标强度（内部再钳制）
     void apply_strength(const QString& channel, int value);
+
     /// @brief 汇总通道接入的模块摘要
     /// @param channel 通道（"A"/"B"）
     /// @return 模块摘要列表
     QVariantList build_modules(const QString& channel) const;
+
     /// @brief 汇总通道命中的规则摘要
     /// @param channel 通道（"A"/"B"）
     /// @return 规则摘要列表
     QVariantList build_rules(const QString& channel) const;
+
     /// @brief 重新读取 A/B 波形下发状态并广播
     void refresh_wave_state();
 
@@ -268,19 +282,26 @@ private:
 signals:
     /// @brief 通道强度、启用状态、模块或规则摘要变化
     void dataChanged();
+
     /// @brief 波形下发状态或帧序号变化
     void waveStateChanged();
+
     /// @brief 迷你窗锁定状态变化
     void miniWindowLockedChanged();
+
     /// @brief 请求为通道选择波形
     /// @param channel 通道（"A"/"B"）
     void channelWaveSelectRequested(const QString& channel);
+
     /// @brief 输出设备列表或默认设备变化
     void deviceChanged();
+
     /// @brief 迷你窗透明度变化
     void miniWindowOpacityChanged();
+
     /// @brief 迷你窗大小档位变化
     void miniWindowSizeChanged();
+
     /// @brief 迷你窗滚动波形变化
     void miniWindowWaveChanged();
 };
