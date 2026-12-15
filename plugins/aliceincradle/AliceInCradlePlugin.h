@@ -11,7 +11,7 @@
 #include <vector>
 
 // AliceInCradlePlugin - Alice in Cradle 数据插件
-// 定位游戏目录并部署游戏内读取端，接收读取端回传的 status 信封后写入数值
+// 定位游戏目录，经 UnitySDK.BepInEx5 扩展部署通用桥接，接收 status 信封后写入数值
 class AliceInCradlePlugin : public IPlugin {
 public:
     // 自描述
@@ -34,7 +34,7 @@ public:
     }
 
     // 生命周期
-    /// @brief 初始化：注册数值、解析游戏目录、部署读取端并启动端口监听
+    /// @brief 初始化：注册数值、解析游戏目录、部署桥接并启动端口监听
     /// @return 成功返回 PluginError::Ok
     PluginError initialize() override;
 
@@ -61,10 +61,10 @@ private:
     /// @brief 解析游戏目录：手动配置优先，缺失时自动查找并回写配置
     void resolve_game_dir();
 
-    // 读取端部署与数据接收
-    /// @brief 把游戏内读取端与 shim 复制到游戏目录并写入端口文件
+    // 桥接部署与数据接收
+    /// @brief 经 UnitySDK.BepInEx5 扩展部署通用桥接（读取项见 k_reads）
     /// @return 部署成功返回 true
-    bool deploy_reader();
+    bool deploy_bridge();
 
     /// @brief 启动监听端口（失败时重新随机端口，最多 5 次）
     void start_listener();

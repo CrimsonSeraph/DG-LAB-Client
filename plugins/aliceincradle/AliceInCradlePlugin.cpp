@@ -2,17 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "AliceInCradlePlugin.h"
-#include "PathFinder.h"
+#include "UnitySDKBepInEx5.h"
 
-#include <QByteArray>
-#include <QCoreApplication>
 #include <QDir>
-#include <QFile>
 #include <QJsonValue>
 #include <QRandomGenerator>
 #include <QString>
 
 #include <cstdlib>
+#include <iterator>
+#include <string>
 
 namespace {
 
@@ -21,13 +20,7 @@ namespace {
     constexpr const char* k_port_key = "port";
     constexpr const char* k_legacy_game_dir_key = "app.aliceincradle.game_dir";
     constexpr const char* k_legacy_port_key = "app.aliceincradle.port";
-
-    // 部署位置：<exe>/plugins/dgl_aliceincradle_plugin/ 下的子目录到 <游戏目录>/BepInEx/plugins/<目标目录>/
-    constexpr const char* k_plugin_source_dir = "dgl_aliceincradle_plugin";
-    constexpr const char* k_deploy_dir = "AliceInCradleDglab";
-    constexpr const char* k_reader_name = "aliceincradle_reader.dll";
-    constexpr const char* k_shim_name = "AliceInCradleDglab.dll";
-    constexpr const char* k_port_file = "port.txt";
+    constexpr int k_interval_ms = 250;
 
     // 数值表：ID、展示名、查询周期、来源字段（供模块页与 README 对照）
     struct ValueSpec {
@@ -46,25 +39,28 @@ namespace {
         {"orgasm", "高潮次数", QueryPeriod::QUARTER_SECOND, "EpManager.getOrgasmedTotal"},
     };
 
-    /// @brief 取插件自身的部署目录
-    /// @return <exe>/plugins/dgl_aliceincradle_plugin 的绝对路径
-    QString plugin_dir() {
-        return QDir(QCoreApplication::applicationDirPath()).filePath(QString("plugins/%1").arg(k_plugin_source_dir));
-    }
+    // 读取项表：对应 DglabUnityBepInExRead（kind 0 字段 / 1 无参方法；type 0 int / 3 对象指针）
+    struct ReadSpec {
+        const char* key;
+        const char* assembly;
+        const char* class_name;
+        const char* member;
+        const char* instance_assembly;
+        const char* instance_class;
+        const char* from_key;
+        int kind;
+        int type;
+    };
 
-    /// @brief 复制文件并覆盖已有目标
-    /// @param source 源文件
-    /// @param target 目标文件
-    /// @return 复制成功返回 true
-    bool copy_file(const QString& source, const QString& target) {
-        if (!QFile::exists(source)) {
-            return false;
-        }
-        if (QFile::exists(target)) {
-            QFile::remove(target);
-        }
-        return QFile::copy(source, target);
-    }
+    constexpr ReadSpec k_reads[] = {
+        {"hp", "unsafeAssem.dll", "M2Attackable", "hp", "Assembly-CSharp.dll", "PRNoel", "", 0, 0},
+        {"maxhp", "unsafeAssem.dll", "M2Attackable", "maxhp", "Assembly-CSharp.dll", "PRNoel", "", 0, 0},
+        {"mp", "unsafeAssem.dll", "M2Attackable", "mp", "Assembly-CSharp.dll", "PRNoel", "", 0, 0},
+        {"maxmp", "unsafeAssem.dll", "M2Attackable", "maxmp", "Assembly-CSharp.dll", "PRNoel", "", 0, 0},
+        {"ep", "unsafeAssem.dll", "M2MoverPr", "ep", "Assembly-CSharp.dll", "PRNoel", "", 0, 0},
+        {"epcon", "Assembly-CSharp.dll", "PR", "EpCon", "Assembly-CSharp.dll", "PRNoel", "", 0, 3},
+        {"orgasm", "Assembly-CSharp.dll", "EpManager", "getOrgasmedTotal", "", "", "epcon", 1, 0},
+    };
 
     /// @brief 取随机监听端口
     /// @return 20000 到 59999 之间的端口
@@ -107,7 +103,7 @@ PluginError AliceInCradlePlugin::initialize() {
     load_config();
     resolve_game_dir();
     start_listener();
-    deploy_reader();
+    deploy_bridge();
     host_->register_data_handler(name(), "status",
         [this](const QJsonObject& data) { on_status(data); });
 
@@ -141,13 +137,13 @@ void AliceInCradlePlugin::on_config_changed(const std::string& key) {
         host_->stop_listening_data();
         port_ = new_port;
         start_listener();
-        deploy_reader();
+        deploy_bridge();
         return;
     }
     if (key == k_game_dir_key) {
         load_config();
         resolve_game_dir();
-        deploy_reader();
+        deploy_bridge();
     }
 }
 
@@ -155,7 +151,7 @@ void AliceInCradlePlugin::on_config_changed(const std::string& key) {
 
 std::vector<ModuleValue> AliceInCradlePlugin::create_default_values() {
     std::vector<ModuleValue> values;
-    values.reserve(sizeof(k_values) / sizeof(k_values[0]));
+    values.reserve(std::size(k_values));
     for (const ValueSpec& spec : k_values) {
         values.emplace_back(spec.id, spec.display_name, spec.period, spec.source, 0);
     }
@@ -188,6 +184,8 @@ void AliceInCradlePlugin::resolve_game_dir() {
     profile.exe_names = exes;
     profile.exe_count = 1;
     profile.prefer_steam = 1;
+    // 游戏与 BepInEx 5 同目录：命中游戏后自动校验同目录的 loader 文件
+    profile.requirements = dglab_bepinex5_requirements();
 
     DglabFindResult found{};
     const int code = dglab_find_program(&profile, &found);
@@ -200,63 +198,58 @@ void AliceInCradlePlugin::resolve_game_dir() {
         PLUGIN_LOG(this, PluginLogLevel::Info, "自动找到游戏目录: " << game_dir_);
         return;
     }
+    if (code == DGLAB_SDK_ERROR_REQUIREMENT) {
+        PLUGIN_LOG(this, PluginLogLevel::Warn, "找到游戏但缺少 BepInEx 5: " << std::string(found.detail));
+        return;
+    }
     PLUGIN_LOG(this, PluginLogLevel::Warn,
         "未找到 Alice in Cradle 游戏目录，请在插件配置 paths.game_dir 指定");
 }
 
-// 读取端部署与数据接收（private）
+// 桥接部署与数据接收（private）
 
-bool AliceInCradlePlugin::deploy_reader() {
+bool AliceInCradlePlugin::deploy_bridge() {
     if (game_dir_.empty()) {
         return false;
     }
-    const QString game_path = QString::fromStdString(game_dir_);
-    if (!QDir(game_path).exists()) {
-        PLUGIN_LOG(this, PluginLogLevel::Warn, "游戏目录不存在，跳过部署: " << game_dir_);
-        return false;
+    DglabUnityBepInExRead reads[std::size(k_reads)];
+    for (std::size_t index = 0; index < std::size(k_reads); ++index) {
+        DglabUnityBepInExRead& item = reads[index];
+        item = DglabUnityBepInExRead{};
+        item.key = k_reads[index].key;
+        item.assembly = k_reads[index].assembly;
+        item.class_name = k_reads[index].class_name;
+        item.member = k_reads[index].member;
+        item.instance_assembly = k_reads[index].instance_assembly;
+        item.instance_class = k_reads[index].instance_class;
+        item.from_key = k_reads[index].from_key;
+        item.kind = k_reads[index].kind;
+        item.type = k_reads[index].type;
     }
-    if (!QDir(game_path).exists("BepInEx")) {
-        PLUGIN_LOG(this, PluginLogLevel::Warn, "游戏目录下没有 BepInEx，跳过部署");
+    DglabUnityBepInExDeploy request{};
+    request.game_dir = game_dir_.c_str();
+    request.plugin_id = name().c_str();
+    request.port = port_;
+    request.interval_ms = k_interval_ms;
+    request.reads = reads;
+    request.read_count = static_cast<int>(std::size(k_reads));
+
+    char reason[512] = {};
+    const int code = dglab_unity_bepinex_deploy(&request, reason, static_cast<int>(sizeof(reason)));
+    if (code == DGLAB_UNITY_BEPINEX_OK) {
+        PLUGIN_LOG(this, PluginLogLevel::Info, "已通过 UnitySDK.BepInEx5 扩展部署桥接，端口: " << port_);
         if (host_) {
-            host_->notify("未安装 BepInEx",
-                "Alice in Cradle 插件需要 BepInEx 5 才能加载游戏内读取端，请在游戏目录安装后重新启用插件。");
+            host_->notify("需要重启游戏", "已部署游戏内桥接，重启 Alice in Cradle 后生效。");
         }
-        return false;
+        return true;
     }
-
-    const QString target_dir = QDir(game_path).filePath(
-        QString("BepInEx/plugins/%1").arg(k_deploy_dir));
-    if (!QDir().mkpath(target_dir)) {
-        PLUGIN_LOG(this, PluginLogLevel::Warn, "无法创建部署目录: " << target_dir.toStdString());
-        return false;
+    const std::string detail = reason[0] != '\0' ? reason : "未知原因";
+    PLUGIN_LOG(this, PluginLogLevel::Warn, "部署桥接失败(" << code << "): " << detail);
+    if (host_ && code == DGLAB_UNITY_BEPINEX_ERROR_REQUIRE) {
+        host_->notify("未安装 BepInEx 5",
+            "Alice in Cradle 插件需要游戏目录安装 BepInEx 5，安装后重新启用插件。");
     }
-
-    const QDir source_dir(plugin_dir());
-    const QString reader_source = source_dir.filePath(QString("ingame/%1").arg(k_reader_name));
-    const QString shim_source = source_dir.filePath(QString("shim/%1").arg(k_shim_name));
-    if (!copy_file(reader_source, QDir(target_dir).filePath(k_reader_name))) {
-        PLUGIN_LOG(this, PluginLogLevel::Warn, "缺少读取端文件: " << reader_source.toStdString());
-        return false;
-    }
-    if (!copy_file(shim_source, QDir(target_dir).filePath(k_shim_name))) {
-        PLUGIN_LOG(this, PluginLogLevel::Warn, "缺少 shim 文件: " << shim_source.toStdString());
-        return false;
-    }
-
-    QFile port_file(QDir(target_dir).filePath(k_port_file));
-    if (!port_file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        PLUGIN_LOG(this, PluginLogLevel::Warn, "无法写入端口文件: " << port_file.fileName().toStdString());
-        return false;
-    }
-    port_file.write(QByteArray::number(port_));
-    port_file.close();
-
-    PLUGIN_LOG(this, PluginLogLevel::Info, "已部署读取端到: " << target_dir.toStdString() << "，端口: " << port_);
-    if (host_) {
-        host_->notify("需要重启游戏",
-            "已把读取端部署到游戏目录，重启 Alice in Cradle 后生效。");
-    }
-    return true;
+    return false;
 }
 
 void AliceInCradlePlugin::start_listener() {
