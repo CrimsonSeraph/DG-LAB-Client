@@ -277,6 +277,45 @@ if (unity_sdk_invoke(clsSub, sub, "getTotal", USDK_INT, nullptr, 0, &count) != U
 - **句柄复用**：`USdkClass` 在同一个后端会话内稳定，无需每次读取前重新 `find_class`。
 - **对象查找与 Unity 版本**：`unity_sdk_find_objects` 底层由 V3 的 `find_objects_of_type` 实现，内部使用已废弃（obsolete）的 `FindObjectsOfType`；较新的 Unity 版本会在控制台给出告警，查找行为本身仍然可用。
 
+## 扩展：UnitySDK.BepInEx5
+
+在核心 UnitySDK 之上自动提供 BepInEx 5 游戏内桥接：SDK 自带通用 BepInEx 5 插件 shim（`DglabUnityBridge.dll`）与通用原生读取端（`dglab_unity_reader`），插件只声明读取项，不必自己写 BepInEx mod。扩展导出在 `dglab_plugin_sdk`（头文件 `UnitySDKBepInEx5.h`），CMake 链接目标 `dglab_sdk_unity_bepinex5`（自动带 `dglab_plugin_sdk`）。
+
+```c
+typedef struct DglabUnityBepInExRead {
+    const char* key;               // 上报键；为空或 type=指针时只作内部中转
+    const char* assembly;          // 读取成员所在程序集（带不带 .dll 均可）
+    const char* class_name;        // 读取成员所在类（短名）
+    const char* member;            // 字段名或方法名
+    const char* instance_assembly; // 对象来源程序集（空 = 同 assembly）
+    const char* instance_class;    // 对象来源类（空 = 同 class_name），取 FindObjectsOfType 第一个实例
+    const char* from_key;          // 非空：用该键读到的对象指针作为实例（如 PR.EpCon → EpManager）
+    int kind;                      // 0 读字段 / 1 调用无参方法
+    int type;                      // 0 int / 1 float / 2 bool / 3 对象指针（不输出）
+} DglabUnityBepInExRead;
+
+typedef struct DglabUnityBepInExDeploy {
+    const char* game_dir;
+    const char* plugin_id;
+    int port;
+    int interval_ms;               // 0 = 250
+    const DglabUnityBepInExRead* reads;
+    int read_count;
+} DglabUnityBepInExDeploy;
+
+int dglab_unity_bepinex_check(const char* game_dir, char* reason, int reason_size);
+int dglab_unity_bepinex_installed(const char* game_dir);
+int dglab_unity_bepinex_deploy(const DglabUnityBepInExDeploy* request, char* reason, int reason_size);
+int dglab_unity_bepinex_remove(const char* game_dir);
+```
+
+- `dglab_unity_bepinex_check`：平台与游戏后端适用表——Unity Mono Windows / macOS / Linux，Unity IL2CPP Windows / Linux，ARM 不支持；macOS 仅 Mono。返回 `DGLAB_UNITY_BEPINEX_OK` 或 `DGLAB_UNITY_BEPINEX_UNSUPPORTED`（原因写 `reason`）。
+- `dglab_unity_bepinex_installed`：复用 PathFinder 的 BepInEx 5 要求（Windows `winhttp.dll` / macOS `libdoorstop.dylib` / Linux `libdoorstop.so`），返回 1 已装 / 0 未装 / 负数错误。
+- `dglab_unity_bepinex_deploy`：校验适用性与 BepInEx → 复制 SDK 载荷（`<SDK 目录>/sdk/unity-bepinex5/`）到 `<游戏>/BepInEx/plugins/DglabUnityBridge/` 并写入 `bridge.json`（`plugin_id`、`port`、`interval_ms`、`reads`）；返回 `DGLAB_UNITY_BEPINEX_OK` 或 `ERROR_ARG/ERROR_IO/ERROR_REQUIRE/ERROR_PAYLOAD`。
+- `dglab_unity_bepinex_remove`：删除 `<游戏>/BepInEx/plugins/DglabUnityBridge/`。
+
+游戏侧：shim 在首个场景加载后自建常驻对象，加载通用读取端；读取端按 `bridge.json` 读字段 / 调无参方法，按 `interval_ms` 向 `127.0.0.1:<port>` POST `{"source":"<plugin_id>","type":"status","data":{...}}`。
+
 ## SDK：诊断日志回调
 
 SDK 不认识宿主日志系统（`dglab_plugin_sdk` 只依赖 Qt::Core 与 UnityResolve），它把内部诊断通过一个 C 回调交给宿主；宿主在启动时注册一次，转发成 `PluginSDK` 模块的主程序日志。

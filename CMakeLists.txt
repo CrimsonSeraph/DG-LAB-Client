@@ -1087,13 +1087,51 @@ add_library(dglab_plugin_sdk SHARED
 	src/plugin/PythonRunner.cpp
 	src/plugin/SdkLog.cpp
 	src/plugin/UnitySDK.cpp
+	src/plugin/UnitySDKBepInEx5.cpp
 )
 target_compile_definitions(dglab_plugin_sdk PRIVATE DGLAB_SDK_BUILD)
 target_include_directories(dglab_plugin_sdk
 	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 )
 
-target_link_libraries(dglab_plugin_sdk PRIVATE Qt::Core UnityResolve)
+target_link_libraries(dglab_plugin_sdk
+	PRIVATE
+		Qt::Core
+		UnityResolve
+		nlohmann_json
+)
+# UnitySDK.BepInEx5 扩展依赖：插件链接它即可获得 BepInEx 5 桥接（自动带核心 SDK）
+add_library(dglab_sdk_unity_bepinex5 INTERFACE)
+target_link_libraries(dglab_sdk_unity_bepinex5 INTERFACE dglab_plugin_sdk)
+
+# 扩展的通用游戏内读取端（链接 UnitySDK，不依赖 Qt）
+add_library(dglab_unity_reader SHARED
+	src/plugin/unity_bepinex5/UnityGenericReader.cpp
+	src/plugin/UnitySDK.cpp
+	src/plugin/SdkLog.cpp
+)
+target_compile_definitions(dglab_unity_reader PRIVATE DGLAB_SDK_BUILD)
+target_include_directories(dglab_unity_reader
+	PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
+)
+target_link_libraries(dglab_unity_reader PRIVATE UnityResolve nlohmann_json)
+if(WIN32)
+	target_link_libraries(dglab_unity_reader PRIVATE ws2_32)
+else()
+	target_link_libraries(dglab_unity_reader PRIVATE dl)
+endif()
+set_target_properties(dglab_unity_reader PROPERTIES PREFIX "")
+# 通用载荷与 SDK 同级：<sdk 目录>/sdk/unity-bepinex5/
+add_custom_command(
+	TARGET dglab_unity_reader
+	POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E make_directory
+		"$<TARGET_FILE_DIR:dglab_plugin_sdk>/sdk/unity-bepinex5"
+	COMMAND ${CMAKE_COMMAND} -E copy_if_different
+		"$<TARGET_FILE:dglab_unity_reader>"
+		"$<TARGET_FILE_DIR:dglab_plugin_sdk>/sdk/unity-bepinex5"
+	COMMENT "Copying generic Unity BepInEx5 payload next to the SDK"
+)
 if(WIN32)
 	target_link_libraries(dglab_plugin_sdk PRIVATE advapi32)
 endif()
@@ -1696,6 +1734,16 @@ else()
 		LIBRARY DESTINATION ${DGLAB_APP_DIR}
 	)
 endif()
+install(
+	FILES "$<TARGET_FILE:dglab_unity_reader>"
+	DESTINATION "${DGLAB_APP_DIR}/sdk/unity-bepinex5"
+)
+# 通用 BepInEx 5 插件 shim 由 dotnet 独立构建；产物在 build 树载荷目录时随安装包分发
+install(
+	FILES "$<TARGET_FILE_DIR:dglab_plugin_sdk>/sdk/unity-bepinex5/DglabUnityBridge.dll"
+	DESTINATION "${DGLAB_APP_DIR}/sdk/unity-bepinex5"
+	OPTIONAL
+)
 install(
 	DIRECTORY python/
 	DESTINATION "${DGLAB_RESOURCES_DIR}/python"
