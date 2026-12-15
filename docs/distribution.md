@@ -30,7 +30,7 @@
 
 ### 四个平台与产物结构
 
-每个插件出四个 zip：`windows-x64`、`linux-x64`、`macos-x64`、`macos-arm64`，资产名 `<插件>-<版本>-<平台>.zip`（如 `warthunder-0.1.0-macos-arm64.zip`）。
+每个插件最多出四个 zip：`windows-x64`、`linux-x64`、`macos-x64`、`macos-arm64`，资产名 `<插件>-<版本>-<平台>.zip`（如 `warthunder-0.1.0-macos-arm64.zip`）。实际平台取「扩展支持平台 ∩ 插件 `platforms`」：例如声明 `EXTENSIONS unity_bepinex5` 的插件只出 `windows-x64` / `linux-x64` / `macos-x64`（不出 macos-arm64）；交集为空则 resolve 阶段报错、不发起构建。
 
 zip 根目录是插件的 CMake 目标名，解压目标为宿主程序目录下的 `plugins/`：
 

@@ -27,6 +27,7 @@
 - **PathFinder 附加文件要求**: 新增 `DglabRequiredFile` / `DglabFileRequirement(s)`、`dglab_check_requirements()` 与内建 `dglab_bepinex5_requirements()`（Windows `winhttp.dll` / macOS `libdoorstop.dylib` / Linux `libdoorstop.so`，平台未写的文件三平台通用）；`DglabSearchProfile.requirements` 命中程序后自动在同目录校验，缺失返回 `DGLAB_SDK_ERROR_REQUIREMENT` 并在 `DglabFindResult.detail` 给出原因
 - **UnitySDK.BepInEx5 扩展**: 新增 `UnitySDKBepInEx5.h` 与 `dglab_sdk_unity_bepinex5` 接口目标；SDK 自带通用 BepInEx 5 插件 shim 与通用读取端 `dglab_unity_reader`，部署接口 `dglab_unity_bepinex_check/installed/deploy/remove` 按读取项声明生成 `bridge.json` 并复制到 `<游戏>/BepInEx/plugins/DglabUnityBridge/`；平台门禁按 BepInEx 5 支持矩阵（ARM 与 macOS IL2CPP 不支持）
 - **插件扩展与平台门禁**: `dgl_add_plugin` 新增 `EXTENSIONS unity_bepinex5`，构建期自动链接 `dglab_sdk_unity_bepinex5` 并向侧车注入 `extensions`、`platforms`（扩展支持平台与插件声明取交集，无交集时构建失败）与 `requires.paths[].files`（BepInEx 5 文件要求，按程序名去重合并）；侧车支持可选 `platforms`，宿主扫描/加载时平台不在列表内即标记「已禁用」并显示原因；路径校验接入 PathFinder 附加文件要求
+- **插件发布按适用平台裁剪**: `plugin-release.yml` 的 resolve 阶段按「扩展支持矩阵 ∩ 插件 `platforms`」算出适用平台，构建矩阵改为动态 JSON，产物校验与资产等待使用同一平台列表，不适用平台不再生成（如使用 `unity_bepinex5` 的插件不出 macos-arm64）
 - **插件独立配置**: 每个插件一份 `<配置目录>/plugins/<插件id>.json`，宿主为每个插件建立独立 `IPluginHost` 代理，短键读写该文件；`IPlugin` 新增 `on_config_changed()` 通知
 - **插件元数据扩展**: 侧车 `plugin.json` 新增 `sdk`（所需 SDK 版本）、`requires.paths`（所需外部程序与查找线索）与 `config`（配置默认值）字段
 - **插件路径输入框**: 插件中心卡片与详情页按 `requires.paths` 显示路径输入框（占位显示当前路径或「请输入插件所需程序路径」），「选择…」菜单可选目录或程序并校验后写入；多条路径收进「编辑插件所需文件路径」对话框

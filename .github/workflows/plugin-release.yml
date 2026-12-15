@@ -58,6 +58,8 @@ jobs:
       version: ${{ steps.verify.outputs.version }}
       tag: ${{ steps.verify.outputs.tag }}
       target: ${{ steps.verify.outputs.target }}
+      platforms: ${{ steps.platforms.outputs.platforms }}
+      matrix: ${{ steps.platforms.outputs.matrix }}
     steps:
       - name: 拉取源码
         uses: actions/checkout@v4
@@ -108,33 +110,74 @@ jobs:
           echo "target=$TARGET" >> "$GITHUB_OUTPUT"
           echo "校验通过：${PLUGIN} ${VERSION}（CMake 目标 ${TARGET}），发布标签 ${TAG}"
 
+      - name: 计算适用平台与构建矩阵
+        id: platforms
+        shell: bash
+        env:
+          PLUGIN: ${{ inputs.plugin }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re, sys
+
+          plugin = os.environ["PLUGIN"]
+          meta = json.load(open("plugins/%s/meta/plugin.json" % plugin, encoding="utf-8-sig"))
+          cmake_text = open("plugins/%s/CMakeLists.txt" % plugin, encoding="utf-8").read()
+
+          # 扩展支持矩阵（与 dgl_add_plugin EXTENSIONS / 宿主平台门禁同源）
+          extension_platforms = {
+              "unity_bepinex5": ["windows-x64", "linux-x64", "macos-x64"],
+          }
+          extensions = []
+          unknown = []
+          for match in re.finditer(r"EXTENSIONS\s+([^)]*)", cmake_text):
+              for token in match.group(1).split():
+                  # 下一个全大写参数名（如 META_DIR / QT_LIBS）表示 EXTENSIONS 列表结束
+                  if re.fullmatch(r"[A-Z_][A-Z0-9_]*", token):
+                      break
+                  if token not in extension_platforms:
+                      unknown.append(token)
+                  elif token not in extensions:
+                      extensions.append(token)
+          if unknown:
+              sys.stderr.write("::error title=未知扩展::%s\n" % " ".join(unknown))
+              raise SystemExit(1)
+
+          canonical = ["windows-x64", "linux-x64", "macos-x64", "macos-arm64"]
+          allowed = None
+          for ext in extensions:
+              ext_set = set(extension_platforms[ext])
+              allowed = ext_set if allowed is None else (allowed & ext_set)
+          declared = set(meta.get("platforms") or [])
+          if declared:
+              allowed = declared if allowed is None else (allowed & declared)
+          platforms = canonical if allowed is None else [p for p in canonical if p in allowed]
+          if not platforms:
+              sys.stderr.write("::error title=平台无交集::插件 platforms 与扩展支持平台无交集，无法发布\n")
+              raise SystemExit(1)
+
+          variants = {
+              "windows-x64": {"platform": "windows-x64", "os": "windows-latest", "qt_host": "windows",
+                              "qt_arch": "win64_msvc2022_64", "osx_arch": ""},
+              "linux-x64": {"platform": "linux-x64", "os": "ubuntu-22.04", "qt_host": "linux",
+                            "qt_arch": "linux_gcc_64", "osx_arch": ""},
+              "macos-arm64": {"platform": "macos-arm64", "os": "macos-latest", "qt_host": "mac",
+                              "qt_arch": "clang_64", "osx_arch": "arm64"},
+              "macos-x64": {"platform": "macos-x64", "os": "macos-latest", "qt_host": "mac",
+                            "qt_arch": "clang_64", "osx_arch": "x86_64"},
+          }
+          print("platforms=" + " ".join(platforms))
+          print("matrix=" + json.dumps({"include": [variants[p] for p in platforms]}))
+          sys.stderr.write("::notice title=适用平台::%s\n" % " / ".join(platforms))
+          PY
+
   build:
     name: 构建 ${{ matrix.platform }}
     needs: resolve
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: windows-x64
-            os: windows-latest
-            qt_host: windows
-            qt_arch: win64_msvc2022_64
-            osx_arch: ""
-          - platform: linux-x64
-            os: ubuntu-22.04
-            qt_host: linux
-            qt_arch: linux_gcc_64
-            osx_arch: ""
-          - platform: macos-arm64
-            os: macos-latest
-            qt_host: mac
-            qt_arch: clang_64
-            osx_arch: arm64
-          - platform: macos-x64
-            os: macos-latest
-            qt_host: mac
-            qt_arch: clang_64
-            osx_arch: x86_64
+      # 适用平台由 resolve 按扩展支持矩阵与插件 platforms 交集算出（不适用平台不生成）
+      matrix: ${{ fromJson(needs.resolve.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -387,9 +430,10 @@ jobs:
         env:
           PLUGIN: ${{ needs.resolve.outputs.plugin }}
           VERSION: ${{ needs.resolve.outputs.version }}
+          PLATFORMS: ${{ needs.resolve.outputs.platforms }}
         run: |
           set -euo pipefail
-          for platform in windows-x64 linux-x64 macos-x64 macos-arm64; do
+          for platform in $PLATFORMS; do
             asset="dist/${PLUGIN}-${VERSION}-${platform}.zip"
             if [ ! -f "$asset" ]; then
               echo "::error title=产物缺失::缺少 ${asset}"
@@ -541,9 +585,9 @@ jobs:
           PLUGIN: ${{ needs.resolve.outputs.plugin }}
           VERSION: ${{ needs.resolve.outputs.version }}
           TAG: ${{ needs.resolve.outputs.tag }}
+          PLATFORMS: ${{ needs.resolve.outputs.platforms }}
         run: |
           set -euo pipefail
-          PLATFORMS="windows-x64 linux-x64 macos-x64 macos-arm64"
           EXPECTED=0
           for _platform in $PLATFORMS; do EXPECTED=$((EXPECTED + 1)); done
           ATTEMPTS=${ASSET_WAIT_ATTEMPTS:-24}
@@ -693,6 +737,7 @@ jobs:
           PLUGIN_REPO: ${{ env.PLUGIN_REPO }}
           BANNER_BASE_URL: ${{ env.BANNER_BASE_URL }}
           SOURCE_COMMIT: ${{ github.sha }}
+          PLATFORMS: ${{ needs.resolve.outputs.platforms }}
         run: |
           {
             echo "### 插件发布结果"
@@ -702,6 +747,6 @@ jobs:
             echo "- 插件仓库标签：${TAG}（--target main，指向插件仓库自己的 main）"
             echo "- 插件仓库 Release：https://github.com/${PLUGIN_REPO}/releases/tag/${TAG}"
             echo "- 源码提交（主仓库）：${SOURCE_COMMIT}"
-            echo "- 各平台：windows-x64 / linux-x64 / macos-x64 / macos-arm64"
+            echo "- 各平台：${PLATFORMS// / / }"
             echo "- 封面：${BANNER_BASE_URL}/banners/（镜像自插件仓库 banners/，随本次部署上传到 Worker）"
           } >> "$GITHUB_STEP_SUMMARY"
