@@ -42,6 +42,20 @@ export {
     /// @return 后 4 个强度字节均值（0~100），非法帧返回 0
     int wave_envelope_percent(const QString& frame);
 
+    /// @brief 按输出数据类型把子选项数值折算成强度
+    /// @param data_type 输出数据类型（strength / percent / wave）
+    /// @param mode 子选项数值模式（value / percent）
+    /// @param value 子选项 value 字段
+    /// @param percent 子选项 percent 字段
+    /// @param min_value 触发数值下限（未注册时按 0）
+    /// @param max_value 触发数值上限（未注册时按通道上限）
+    /// @param limit 通道上限
+    /// @return 折算后的强度值（0~limit）
+    /// @note strength / wave：value 直接作强度；percent：value 按 min/max 映射到 0~100 再乘通道上限；
+    ///       mode=percent 时直接用 percent / 100
+    double fold_event_value(EventDataType data_type, OptionMode mode, int value, int percent,
+        int min_value, int max_value, int limit);
+
     // 通道输出合并状态：合并规则命令最近值与事件输出最近值，按通道上限钳制并按需下发
     struct ChannelOutputState {
         int rule_value = 0;  ///< 规则命令最近值

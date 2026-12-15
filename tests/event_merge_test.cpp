@@ -140,6 +140,22 @@ namespace {
         CHECK_INT(name, 3, ++dispatched);
     }
 
+    /// @brief 输出数据类型折算：strength / percent / wave 三种口径
+    void test_event_data_type_fold() {
+        const char* name = "datatype";
+        // strength：数值直接作强度，按通道上限夹取
+        CHECK_INT(name, 80, static_cast<int>(fold_event_value(EventDataType::STRENGTH, OptionMode::VALUE, 80, 0, 0, 150, 200)));
+        CHECK_INT(name, 200, static_cast<int>(fold_event_value(EventDataType::STRENGTH, OptionMode::VALUE, 300, 0, 0, 150, 200)));
+        // percent：value 按触发数值 min/max 映射到 0~100 再按通道上限折算
+        CHECK_INT(name, 100, static_cast<int>(fold_event_value(EventDataType::PERCENT, OptionMode::VALUE, 75, 0, 0, 150, 200)));
+        // wave：数值折算与 strength 同形
+        CHECK_INT(name, 80, static_cast<int>(fold_event_value(EventDataType::WAVE, OptionMode::VALUE, 80, 0, 0, 150, 200)));
+        // mode=percent：直接用 percent / 100 再乘通道上限
+        CHECK_INT(name, 100, static_cast<int>(fold_event_value(EventDataType::STRENGTH, OptionMode::PERCENT, 0, 50, 0, 150, 200)));
+        // 通道上限为 0 时恒为 0
+        CHECK_INT(name, 0, static_cast<int>(fold_event_value(EventDataType::STRENGTH, OptionMode::VALUE, 80, 0, 0, 150, 0)));
+    }
+
 } // namespace
 
 /// @brief 测试程序入口
@@ -149,6 +165,7 @@ int main() {
     test_rule_over_event();
     test_clamp_to_limit();
     test_no_duplicate_output();
+    test_event_data_type_fold();
     if (failures != 0) {
         std::printf("event_merge_test: %d assertion(s) failed\n", failures);
         return EXIT_FAILURE;

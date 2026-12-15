@@ -404,7 +404,7 @@ ramp 的目标值是该子选项按 `mode` 算出的值，每帧对累加器 ±`
 | `percent` | 百分比：数值先按该数值的 `min` / `max` 映射到 0~100，再按通道上限折算成强度（与 `option.mode=percent` 对应） |
 | `wave` | 波形：数值绑定的波形帧序列参与叠加，逐帧按下文「强度合成」的波形包络乘进结果，同时把波形帧下发到设备播放一次 |
 
-`percent` 的 0~100 映射区间取该事件触发数值的 `min` / `max`（数值未注册 `min` / `max` 时 `min` 按 0、`max` 按通道上限）。三种取值只改变数值的解释方式，不改变触发判定、「设为」互斥与激活窗口的规则。后端当前只做落盘与只读暴露（`EventBridge.events[].events[].dataType`）。
+`percent` 的 0~100 映射区间取该事件触发数值的 `min` / `max`（数值未注册 `min` / `max` 时 `min` 按 0、`max` 按通道上限）。三种取值只改变数值的解释方式，不改变触发判定、「设为」互斥与激活窗口的规则。引擎按 `dataType` 折算后写入通道输出（`EventBridge.channelA` / `channelB` 即合成结果）：`strength` / `wave` 的 `value` 直接作强度（按通道上限夹取），`percent` 先按 `min` / `max` 归一为 0~100 再乘通道上限；子选项 `mode=percent` 时直接用 `percent` 字段。
 
 `merge`：`multiply` 各路结果相乘；`max` 取最大值；`min` 取最小值；`weighted` 按 `weight` 加权合并（`Σ(weight_i × v_i) / Σ(weight_i)`，`weight` 缺省 1.0，`Σweight = 0` 时退化为算术平均）。
 

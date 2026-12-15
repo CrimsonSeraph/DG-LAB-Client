@@ -117,6 +117,25 @@ int wave_envelope_percent(const QString& frame) {
     return std::min(100, sum / 4);
 }
 
+double fold_event_value(EventDataType data_type, OptionMode mode, int value, int percent,
+    int min_value, int max_value, int limit) {
+    const double channel_limit = static_cast<double>(limit);
+    if (channel_limit <= 0.0) {
+        return 0.0;
+    }
+    if (mode == OptionMode::PERCENT) {
+        const double ratio = std::clamp(static_cast<double>(percent) / 100.0, 0.0, 1.0);
+        return ratio * channel_limit;
+    }
+    if (data_type == EventDataType::PERCENT) {
+        const int lower = min_value;
+        const int upper = max_value > lower ? max_value : limit;
+        return normalize_value(value, lower, upper) * channel_limit;
+    }
+    // strength / wave：数值直接作强度（按通道上限夹取，不再按触发数值上下限折算）
+    return std::clamp(static_cast<double>(value), 0.0, channel_limit);
+}
+
 int ChannelOutputState::final_value(int limit) const {
     return clamp_strength(std::max(rule_value, event_value), limit, limit);
 }

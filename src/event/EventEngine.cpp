@@ -183,7 +183,7 @@ void EventEngine::configure(const std::string& module_name, const std::vector<Ev
     }
     LOG_MODULE("EventEngine", "configure", LOG_DEBUG,
         "事件引擎已配置: " << module_name << "，事件数 " << module.events.size() << "，默认通道 "
-                          << module.default_channel);
+                           << module.default_channel);
     modules_[module_name] = module;
 }
 
@@ -412,13 +412,10 @@ int EventEngine::option_channels(const RuntimeOption& option, const ModuleState&
 }
 
 double EventEngine::option_mode_value(const RuntimeEvent& event, const OptionOutput& output, int limit) const {
-    const double channel_limit = static_cast<double>(limit);
-    if (output.mode == OptionMode::PERCENT) {
-        return static_cast<double>(output.percent) / 100.0 * channel_limit;
-    }
+    // dataType 决定数值解释口径：strength / wave 直接作强度，percent 按触发数值 min/max 折算百分比
     const int min_value = event.min_value.value_or(0);
     const int max_value = event.max_value.value_or(limit);
-    return normalize_value(output.value, min_value, max_value) * channel_limit;
+    return fold_event_value(event.data_type, output.mode, output.value, output.percent, min_value, max_value, limit);
 }
 
 void EventEngine::apply_option(ModuleState& module, RuntimeEvent& event, const RuntimeOption& option,
