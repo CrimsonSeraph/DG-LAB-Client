@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-16
+
 ### Changed
 
 - 游戏目录查找改用插件 SDK 的 `dglab_find_program`，线索由侧车 `requires.paths` 声明

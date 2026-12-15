@@ -4,6 +4,8 @@
 
 ## 未发布版本
 
+## 0.4.0 - 2026-12-16
+
 ### 改进
 
 - 插件配置改存 `config/plugins/warthunder.json`，旧 `user.json` 中的设置首次读取时自动迁移。

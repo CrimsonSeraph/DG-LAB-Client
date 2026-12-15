@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
 ### Changed
 
 - 配置键改为短键 `endpoint`、`period_ms`（存 `<配置目录>/plugins/warthunder.json`），旧 `app.module.warthunder.*` 首次读取时迁入

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 ### Added
 
 - 宿主插件：注册 `hp` / `maxhp` / `mp` / `maxmp` / `ep` / `orgasm` 六项数值，监听回环端口接收 status 信封

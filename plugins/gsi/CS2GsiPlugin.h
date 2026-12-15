@@ -22,7 +22,7 @@ public:
 
     /// @brief 获取插件版本号
     /// @return 版本号
-    std::string version() const override { return "0.7.0"; }
+    std::string version() const override { return "0.9.0"; }
 
     /// @brief 获取插件 API 版本
     /// @return API 版本号

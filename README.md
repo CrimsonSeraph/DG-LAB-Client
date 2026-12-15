@@ -9,7 +9,7 @@
 
 C++23 + Qt6/QML 的 DG-LAB 桌面客户端。插件把外部数据（游戏遥测、传感器、无线按钮）接入宿主，规则图与事件映射把数据换算成强度与波形，再经应用自托管的中转服务或蓝牙直连下发到设备。
 
-当前版本 `v2.6.0`，版本号唯一来源为 `config/main.json` 的 `app.version`；变更见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本 `v3.0.0`，版本号唯一来源为 `config/main.json` 的 `app.version`；变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 核心能力
 
