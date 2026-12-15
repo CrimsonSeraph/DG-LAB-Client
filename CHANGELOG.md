@@ -35,6 +35,7 @@
 - **通道波形实时相位**: 通道启用后波形卡按理论播放相位滚动（每帧 100 ms、32 帧窗口，右端为当前播放位置），曲线按「波形高度 × 当前强度」绘制、强度 0 时为横线；未启用时保持整条静态预览；主页与迷你窗共用同一数据源（`home.waveDisplayA/B`，量程 `home.waveDisplayMaxA/B`）
 - **事件输出数据类型折算**: 事件引擎按 `events.<事件>.dataType` 解释数值：`strength` / `wave` 的 `value` 直接作强度（按通道上限夹取），`percent` 按触发数值 `min` / `max` 归一到 0~100 再乘通道上限；子选项 `mode=percent` 时直接用 `percent` 字段
 - **自动日志清理**: 自动日志启动时按 `app.log.auto.export_retain_count` 清理旧日志（分片日志整组保留或删除），并留下一条删除 / 保留份数的计数日志
+- **UnitySDK.BepInEx5 · 同游戏多插件**: `bridge.json` 改为 `plugins[]` 条目（按 `plugin_id` 合并替换或追加），通用读取端按条目各自采样并回传各自端口，同游戏多个插件互不覆盖；读取端兼容旧单插件顶层格式
 
 ### Changed
 

@@ -257,30 +257,55 @@ int dglab_unity_bepinex_deploy(const DglabUnityBepInExDeploy* request, char* rea
             return DGLAB_UNITY_BEPINEX_ERROR_IO;
         }
 
+        // bridge.json 采用 plugins[] 条目承载同游戏的多个插件：读入现有条目（兼容旧单插件格式），
+        // 按 plugin_id 替换或追加，避免后部署的插件覆盖先部署插件的读取项与端口
         nlohmann::json spec;
-        spec["plugin_id"] = request->plugin_id;
-        spec["port"] = request->port;
-        spec["interval_ms"] = request->interval_ms > 0 ? request->interval_ms : kDefaultIntervalMs;
-        spec["reads"] = nlohmann::json::array();
+        spec["plugins"] = nlohmann::json::array();
+        {
+            std::ifstream existing(target / kSpecFile, std::ios::binary);
+            if (existing.is_open()) {
+                nlohmann::json old = nlohmann::json::parse(existing, nullptr, false);
+                if (!old.is_discarded() && old.is_object()) {
+                    if (old.contains("plugins") && old["plugins"].is_array()) {
+                        for (const auto& item : old["plugins"]) {
+                            if (item.is_object() && item.value("plugin_id", std::string()) != request->plugin_id) {
+                                spec["plugins"].push_back(item);
+                            }
+                        }
+                    }
+                    else if (old.contains("plugin_id")) {
+                        if (old.value("plugin_id", std::string()) != request->plugin_id) {
+                            spec["plugins"].push_back(old);
+                        }
+                    }
+                }
+            }
+        }
+        nlohmann::json entry;
+        entry["plugin_id"] = request->plugin_id;
+        entry["port"] = request->port;
+        entry["interval_ms"] = request->interval_ms > 0 ? request->interval_ms : kDefaultIntervalMs;
+        entry["reads"] = nlohmann::json::array();
         for (int index = 0; index < request->read_count; ++index) {
             const DglabUnityBepInExRead& item = request->reads[index];
             if (item.member == nullptr || item.member[0] == '\0') {
                 continue;
             }
-            nlohmann::json entry;
-            entry["key"] = item.key != nullptr ? item.key : "";
-            entry["assembly"] = item.assembly != nullptr ? item.assembly : "";
-            entry["class"] = item.class_name != nullptr ? item.class_name : "";
-            entry["member"] = item.member;
-            entry["instance_assembly"] = item.instance_assembly != nullptr ? item.instance_assembly : "";
-            entry["instance_class"] = item.instance_class != nullptr ? item.instance_class : "";
-            entry["from_key"] = item.from_key != nullptr ? item.from_key : "";
-            entry["kind"] = item.kind == 1 ? "method" : "field";
+            nlohmann::json read_entry;
+            read_entry["key"] = item.key != nullptr ? item.key : "";
+            read_entry["assembly"] = item.assembly != nullptr ? item.assembly : "";
+            read_entry["class"] = item.class_name != nullptr ? item.class_name : "";
+            read_entry["member"] = item.member;
+            read_entry["instance_assembly"] = item.instance_assembly != nullptr ? item.instance_assembly : "";
+            read_entry["instance_class"] = item.instance_class != nullptr ? item.instance_class : "";
+            read_entry["from_key"] = item.from_key != nullptr ? item.from_key : "";
+            read_entry["kind"] = item.kind == 1 ? "method" : "field";
             static const char* const type_names[] = {"int", "float", "bool", "ptr"};
             const int type_index = std::clamp(item.type, 0, 3);
-            entry["type"] = type_names[type_index];
-            spec["reads"].push_back(std::move(entry));
+            read_entry["type"] = type_names[type_index];
+            entry["reads"].push_back(std::move(read_entry));
         }
+        spec["plugins"].push_back(std::move(entry));
         std::ofstream file(target / kSpecFile, std::ios::binary | std::ios::trunc);
         if (!file.is_open()) {
             set_reason(reason, reason_size, "无法写入读取描述: " + to_utf8(target / kSpecFile));

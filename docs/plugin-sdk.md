@@ -311,10 +311,10 @@ int dglab_unity_bepinex_remove(const char* game_dir);
 
 - `dglab_unity_bepinex_check`：平台与游戏后端适用表——Unity Mono Windows / macOS / Linux，Unity IL2CPP Windows / Linux，ARM 不支持；macOS 仅 Mono。返回 `DGLAB_UNITY_BEPINEX_OK` 或 `DGLAB_UNITY_BEPINEX_UNSUPPORTED`（原因写 `reason`）。
 - `dglab_unity_bepinex_installed`：复用 PathFinder 的 BepInEx 5 要求（Windows `winhttp.dll` / macOS `libdoorstop.dylib` / Linux `libdoorstop.so`），返回 1 已装 / 0 未装 / 负数错误。
-- `dglab_unity_bepinex_deploy`：校验适用性与 BepInEx → 复制 SDK 载荷（`<SDK 目录>/sdk/unity-bepinex5/`）到 `<游戏>/BepInEx/plugins/DglabUnityBridge/` 并写入 `bridge.json`（`plugin_id`、`port`、`interval_ms`、`reads`）；返回 `DGLAB_UNITY_BEPINEX_OK` 或 `ERROR_ARG/ERROR_IO/ERROR_REQUIRE/ERROR_PAYLOAD`。
-- `dglab_unity_bepinex_remove`：删除 `<游戏>/BepInEx/plugins/DglabUnityBridge/`。
+- `dglab_unity_bepinex_deploy`：校验适用性与 BepInEx → 复制 SDK 载荷（`<SDK 目录>/sdk/unity-bepinex5/`）到 `<游戏>/BepInEx/plugins/DglabUnityBridge/` 并合并写入 `bridge.json`：`{"plugins":[{"plugin_id","port","interval_ms","reads"}, ...]}`，按 `plugin_id` 替换或追加条目（同游戏多个插件互不覆盖；读取端仍兼容旧的顶层单插件格式）；返回 `DGLAB_UNITY_BEPINEX_OK` 或 `ERROR_ARG/ERROR_IO/ERROR_REQUIRE/ERROR_PAYLOAD`。
+- `dglab_unity_bepinex_remove`：删除 `<游戏>/BepInEx/plugins/DglabUnityBridge/`（整份桥接目录，含所有插件的条目）。
 
-游戏侧：shim 在首个场景加载后自建常驻对象，加载通用读取端；读取端按 `bridge.json` 读字段 / 调无参方法，按 `interval_ms` 向 `127.0.0.1:<port>` POST `{"source":"<plugin_id>","type":"status","data":{...}}`。
+游戏侧：shim 在首个场景加载后自建常驻对象，加载通用读取端；读取端按 `bridge.json` 的每个插件条目各自读字段 / 调无参方法，按各自 `interval_ms` 向 `127.0.0.1:<port>` POST `{"source":"<plugin_id>","type":"status","data":{...}}`。
 
 ## SDK：诊断日志回调
 

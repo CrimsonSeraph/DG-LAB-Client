@@ -62,9 +62,8 @@ namespace {
         USdkType type = USDK_INT;
     };
 
-    // 读取端状态
-    struct ReaderState {
-        bool started = false;
+    // 单条通道：bridge.json 的 plugins[] 一项（对应一个插件一套读取项与回传端口）
+    struct ChannelState {
         std::string plugin_id;
         int port = 0;
         int interval_ms = kDefaultIntervalMs;
@@ -74,6 +73,12 @@ namespace {
         std::vector<void*> instances;
         std::unordered_map<std::string, void*> objects;
         std::chrono::steady_clock::time_point last_tick{};
+    };
+
+    // 读取端状态
+    struct ReaderState {
+        bool started = false;
+        std::vector<ChannelState> channels;
     };
 
     /// @brief 取读取端状态
@@ -182,24 +187,17 @@ namespace {
         return sent > 0;
     }
 
-    /// @brief 解析 bridge.json 到状态
-    /// @param file JSON 文本文件
-    /// @param st 读取端状态
+    /// @brief 解析单个通道对象（plugin_id / port / interval_ms / reads）
+    /// @param spec 通道 JSON 对象
+    /// @param channel 输出的通道状态
     /// @return 解析成功返回 true
-    bool parse_spec(std::ifstream& file, ReaderState& st) {
-        nlohmann::json spec;
-        try {
-            file >> spec;
-        }
-        catch (...) {
-            return false;
-        }
+    bool parse_channel(const nlohmann::json& spec, ChannelState& channel) {
         if (!spec.is_object()) return false;
-        st.plugin_id = json_string(spec, "plugin_id");
-        st.port = spec.value("port", 0);
-        st.interval_ms = spec.value("interval_ms", kDefaultIntervalMs);
-        if (st.port <= 0 || st.interval_ms <= 0) return false;
-        st.items.clear();
+        channel.plugin_id = json_string(spec, "plugin_id");
+        channel.port = spec.value("port", 0);
+        channel.interval_ms = spec.value("interval_ms", kDefaultIntervalMs);
+        if (channel.port <= 0) return false;
+        if (channel.interval_ms <= 0) channel.interval_ms = kDefaultIntervalMs;
         const auto reads = spec.find("reads");
         if (reads == spec.end() || !reads->is_array()) return true;
         for (const auto& entry : *reads) {
@@ -215,8 +213,38 @@ namespace {
             item.is_method = json_string(entry, "kind") == "method";
             item.type = parse_type(json_string(entry, "type"));
             if (item.member.empty() || item.class_name.empty()) continue;
-            st.items.push_back(std::move(item));
+            channel.items.push_back(std::move(item));
         }
+        return true;
+    }
+
+    /// @brief 解析 bridge.json 到状态：plugins[] 多插件条目，兼容旧顶层单插件格式
+    /// @param file JSON 文本文件
+    /// @param st 读取端状态
+    /// @return 解析成功返回 true
+    bool parse_spec(std::ifstream& file, ReaderState& st) {
+        nlohmann::json spec;
+        try {
+            file >> spec;
+        }
+        catch (...) {
+            return false;
+        }
+        if (!spec.is_object()) return false;
+        st.channels.clear();
+        const auto plugins = spec.find("plugins");
+        if (plugins != spec.end() && plugins->is_array()) {
+            for (const auto& entry : *plugins) {
+                ChannelState channel;
+                if (parse_channel(entry, channel)) {
+                    st.channels.push_back(std::move(channel));
+                }
+            }
+            return !st.channels.empty();
+        }
+        ChannelState channel;
+        if (!parse_channel(spec, channel)) return false;
+        st.channels.push_back(std::move(channel));
         return true;
     }
 
@@ -248,107 +276,111 @@ DGLAB_BRIDGE_EXPORT int dglab_unity_bridge_start(const char* spec_path) {
         return 0;
     }
 
-    st.member_classes.assign(st.items.size(), nullptr);
-    st.instance_classes.assign(st.items.size(), nullptr);
-    st.instances.assign(st.items.size(), nullptr);
-    st.objects.clear();
-    for (std::size_t index = 0; index < st.items.size(); ++index) {
-        const ReadItem& item = st.items[index];
-        USdkClass cls = nullptr;
-        if (unity_sdk_find_class(item.assembly.c_str(), item.class_name.c_str(), &cls) == USDK_OK) {
-            st.member_classes[index] = cls;
-        }
-        const std::string& inst_assembly = item.instance_assembly.empty() ? item.assembly : item.instance_assembly;
-        const std::string& inst_class = item.instance_class.empty() ? item.class_name : item.instance_class;
-        USdkClass inst_cls = nullptr;
-        if (unity_sdk_find_class(inst_assembly.c_str(), inst_class.c_str(), &inst_cls) == USDK_OK) {
-            st.instance_classes[index] = inst_cls;
+    for (ChannelState& ch : st.channels) {
+        ch.member_classes.assign(ch.items.size(), nullptr);
+        ch.instance_classes.assign(ch.items.size(), nullptr);
+        ch.instances.assign(ch.items.size(), nullptr);
+        ch.objects.clear();
+        ch.last_tick = {};
+        for (std::size_t index = 0; index < ch.items.size(); ++index) {
+            const ReadItem& item = ch.items[index];
+            USdkClass cls = nullptr;
+            if (unity_sdk_find_class(item.assembly.c_str(), item.class_name.c_str(), &cls) == USDK_OK) {
+                ch.member_classes[index] = cls;
+            }
+            const std::string& inst_assembly = item.instance_assembly.empty() ? item.assembly : item.instance_assembly;
+            const std::string& inst_class = item.instance_class.empty() ? item.class_name : item.instance_class;
+            USdkClass inst_cls = nullptr;
+            if (unity_sdk_find_class(inst_assembly.c_str(), inst_class.c_str(), &inst_cls) == USDK_OK) {
+                ch.instance_classes[index] = inst_cls;
+            }
         }
     }
-    st.last_tick = {};
     st.started = true;
     return 1;
 }
 
-/// @brief 推进一帧读取：按周期采样并回传宿主
+/// @brief 推进一帧读取：各通道按各自周期采样并回传宿主
 DGLAB_BRIDGE_EXPORT void dglab_unity_bridge_tick(void) {
     ReaderState& st = state();
     if (!st.started) return;
     const auto now = std::chrono::steady_clock::now();
-    if (st.last_tick.time_since_epoch().count() != 0 && now - st.last_tick < std::chrono::milliseconds(st.interval_ms)) {
-        return;
-    }
-    st.last_tick = now;
+    for (ChannelState& ch : st.channels) {
+        if (ch.last_tick.time_since_epoch().count() != 0 && now - ch.last_tick < std::chrono::milliseconds(ch.interval_ms)) {
+            continue;
+        }
+        ch.last_tick = now;
 
-    nlohmann::json data = nlohmann::json::object();
-    for (std::size_t index = 0; index < st.items.size(); ++index) {
-        const ReadItem& item = st.items[index];
-        if (st.member_classes[index] == nullptr) {
-            USdkClass cls = nullptr;
-            if (unity_sdk_find_class(item.assembly.c_str(), item.class_name.c_str(), &cls) != USDK_OK || cls == nullptr) {
+        nlohmann::json data = nlohmann::json::object();
+        for (std::size_t index = 0; index < ch.items.size(); ++index) {
+            const ReadItem& item = ch.items[index];
+            if (ch.member_classes[index] == nullptr) {
+                USdkClass cls = nullptr;
+                if (unity_sdk_find_class(item.assembly.c_str(), item.class_name.c_str(), &cls) != USDK_OK || cls == nullptr) {
+                    continue;
+                }
+                ch.member_classes[index] = cls;
+            }
+            void* obj = nullptr;
+            if (!item.from_key.empty()) {
+                const auto found = ch.objects.find(item.from_key);
+                if (found == ch.objects.end() || found->second == nullptr) continue;
+                obj = found->second;
+            }
+            else {
+                if (ch.instances[index] == nullptr) {
+                    if (ch.instance_classes[index] == nullptr) {
+                        const std::string& inst_assembly = item.instance_assembly.empty() ? item.assembly : item.instance_assembly;
+                        const std::string& inst_class = item.instance_class.empty() ? item.class_name : item.instance_class;
+                        USdkClass inst_cls = nullptr;
+                        if (unity_sdk_find_class(inst_assembly.c_str(), inst_class.c_str(), &inst_cls) == USDK_OK) {
+                            ch.instance_classes[index] = inst_cls;
+                        }
+                    }
+                    USdkObjects objects{};
+                    if (ch.instance_classes[index] != nullptr && unity_sdk_find_objects(ch.instance_classes[index], &objects) == USDK_OK && objects.count > 0) {
+                        ch.instances[index] = objects.items[0];
+                    }
+                    unity_sdk_free_objects(&objects);
+                }
+                obj = ch.instances[index];
+                if (obj == nullptr) continue;
+            }
+
+            USdkValue value{};
+            const int code = item.is_method
+                                 ? unity_sdk_invoke(ch.member_classes[index], obj, item.member.c_str(), item.type, nullptr, 0, &value)
+                                 : unity_sdk_read(ch.member_classes[index], obj, item.member.c_str(), item.type, &value);
+            if (code != USDK_OK) {
+                if (item.type == USDK_PTR && !item.key.empty()) {
+                    ch.objects.erase(item.key);
+                }
+                if (item.from_key.empty()) {
+                    ch.instances[index] = nullptr; // 实例失效：下一帧重找
+                }
                 continue;
             }
-            st.member_classes[index] = cls;
-        }
-        void* obj = nullptr;
-        if (!item.from_key.empty()) {
-            const auto found = st.objects.find(item.from_key);
-            if (found == st.objects.end() || found->second == nullptr) continue;
-            obj = found->second;
-        }
-        else {
-            if (st.instances[index] == nullptr) {
-                if (st.instance_classes[index] == nullptr) {
-                    const std::string& inst_assembly = item.instance_assembly.empty() ? item.assembly : item.instance_assembly;
-                    const std::string& inst_class = item.instance_class.empty() ? item.class_name : item.instance_class;
-                    USdkClass inst_cls = nullptr;
-                    if (unity_sdk_find_class(inst_assembly.c_str(), inst_class.c_str(), &inst_cls) == USDK_OK) {
-                        st.instance_classes[index] = inst_cls;
-                    }
+            if (item.type == USDK_PTR) {
+                if (!item.key.empty()) {
+                    ch.objects[item.key] = value.p;
                 }
-                USdkObjects objects{};
-                if (st.instance_classes[index] != nullptr && unity_sdk_find_objects(st.instance_classes[index], &objects) == USDK_OK && objects.count > 0) {
-                    st.instances[index] = objects.items[0];
-                }
-                unity_sdk_free_objects(&objects);
+                continue;
             }
-            obj = st.instances[index];
-            if (obj == nullptr) continue;
+            if (item.key.empty()) continue;
+            if (item.type == USDK_FLOAT)
+                data[item.key] = value.f;
+            else if (item.type == USDK_BOOL)
+                data[item.key] = value.b != 0;
+            else
+                data[item.key] = value.i;
         }
-
-        USdkValue value{};
-        const int code = item.is_method
-                             ? unity_sdk_invoke(st.member_classes[index], obj, item.member.c_str(), item.type, nullptr, 0, &value)
-                             : unity_sdk_read(st.member_classes[index], obj, item.member.c_str(), item.type, &value);
-        if (code != USDK_OK) {
-            if (item.type == USDK_PTR && !item.key.empty()) {
-                st.objects.erase(item.key);
-            }
-            if (item.from_key.empty()) {
-                st.instances[index] = nullptr; // 实例失效：下一帧重找
-            }
-            continue;
-        }
-        if (item.type == USDK_PTR) {
-            if (!item.key.empty()) {
-                st.objects[item.key] = value.p;
-            }
-            continue;
-        }
-        if (item.key.empty()) continue;
-        if (item.type == USDK_FLOAT)
-            data[item.key] = value.f;
-        else if (item.type == USDK_BOOL)
-            data[item.key] = value.b != 0;
-        else
-            data[item.key] = value.i;
+        if (data.empty()) continue;
+        nlohmann::json envelope;
+        envelope["source"] = ch.plugin_id;
+        envelope["type"] = "status";
+        envelope["data"] = std::move(data);
+        post_status(ch.port, envelope.dump());
     }
-    if (data.empty()) return;
-    nlohmann::json envelope;
-    envelope["source"] = st.plugin_id;
-    envelope["type"] = "status";
-    envelope["data"] = std::move(data);
-    post_status(st.port, envelope.dump());
 }
 
 /// @brief 停止读取端
@@ -356,11 +388,7 @@ DGLAB_BRIDGE_EXPORT void dglab_unity_bridge_stop(void) {
     ReaderState& st = state();
     if (!st.started) return;
     st.started = false;
-    st.items.clear();
-    st.member_classes.clear();
-    st.instance_classes.clear();
-    st.instances.clear();
-    st.objects.clear();
+    st.channels.clear();
     unity_sdk_shutdown();
 #if defined(_WIN32)
     ::WSACleanup();
