@@ -285,11 +285,8 @@ set(RULE
 
 # 数值模块（module）
 # 模块层：Module / PluginMeta / DataListener / ModuleManager 已迁到模块 Dglab.Module
-# ModuleValue 是**永久桥接**：普通头 + 常规 TU，且 src/module/ModuleValue.cpp 要被编进每个插件
-# cmake/Plugins.cmake 显式引用
+# ModuleValue 是**永久桥接**：宿主侧由 dglab_module_value 提供并随 dglab_modules 链接，插件侧由 cmake/Plugins.cmake 单独编入
 set(MODULE
-	# 源文件（仅永久桥接）
-	src/module/ModuleValue.cpp
 	# 头文件
 	include/module/DglabModuleHeaders.hpp
 	include/module/ModuleValue.h
@@ -812,6 +809,14 @@ target_include_directories(${PROJECT_NAME}
 		${CMAKE_CURRENT_SOURCE_DIR}/include/ui
 )
 
+# ModuleValue 是常驻桥接（非模块 TU）：单独成库，随 dglab_modules 传给宿主与测试
+add_library(dglab_module_value STATIC
+	src/module/ModuleValue.cpp
+)
+target_include_directories(dglab_module_value
+	PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include/module
+)
+
 # C++20 模块库：全部模块的单元
 add_library(dglab_modules STATIC)
 
@@ -928,6 +933,7 @@ target_link_libraries(dglab_modules
 		nlohmann_json
 		UnityResolve
 		miniz
+		dglab_module_value
 )
 target_link_libraries(dglab_modules
 	PRIVATE

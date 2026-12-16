@@ -72,7 +72,8 @@ env:
 jobs:
   build:
     name: macOS arm64
-    runs-on: macos-latest
+    # 固定 runner 镜像，避免 macos-latest 迁移导致 Xcode / Homebrew 工具链漂移
+    runs-on: macos-15
     timeout-minutes: 120
     steps:
       - name: 拉取源码

@@ -39,7 +39,7 @@ DG-LAB-Client 是单体桌面应用，C++23 + Qt6/QML，按层划分目录、依
 留在模块外的结构：
 
 - **Ui 层 16 个桥接类**：常规头 + 常规 TU，`Dglab.Ui` 不建立。含 AppBridge、EventBridge、LogBridge、NoticeBridge、ThemeManager、UpdateBridge、MarketBridge、ModuleBridge、ModuleBannerImageProvider 等。
-- **`ModuleValue`**：`include/module/ModuleValue.h` 与 `src/module/ModuleValue.cpp` 随每个插件一起编译，插件侧构造数值要用它。
+- **`ModuleValue`**：`include/module/ModuleValue.h` 是常驻声明头；`src/module/ModuleValue.cpp` 宿主侧编入独立静态库 `dglab_module_value` 并由 `dglab_modules` 公开链接，插件侧由 `dgl_add_plugin` 单独编入，两边各自持有实现。
 - **`RuleExpression`**：`include/rule/RuleExpression.hpp` 与 `src/rule/RuleExpression.cpp`，常规 TU。
 - **门面头**：`DebugLog.h`、`LogExporter.h`、`UpdateManager.h`、`RuleGraph.h`、`Wave.h`、`WaveLibrary.h`、`EventMath.h`、`IOutputDevice.h`、`device/DglabDevice.h` 的包含者是 Ui 层头 / 源与测试。门面头内容是「GMF 头集合 include → `import Dglab.<层>;`」，任何模块单元的 GMF 都不 include 它。
 

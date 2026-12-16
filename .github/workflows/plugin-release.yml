@@ -158,14 +158,16 @@ jobs:
               sys.stderr.write("::error title=平台无交集::插件 platforms 与扩展支持平台无交集，无法发布\n")
               raise SystemExit(1)
 
+          # macOS runner 固定版本，避免 macos-latest 迁移导致工具链与镜像漂移
+          macos_runner = "macos-15"
           variants = {
               "windows-x64": {"platform": "windows-x64", "os": "windows-latest", "qt_host": "windows",
                               "qt_arch": "win64_msvc2022_64", "osx_arch": ""},
               "linux-x64": {"platform": "linux-x64", "os": "ubuntu-22.04", "qt_host": "linux",
                             "qt_arch": "linux_gcc_64", "osx_arch": ""},
-              "macos-arm64": {"platform": "macos-arm64", "os": "macos-latest", "qt_host": "mac",
+              "macos-arm64": {"platform": "macos-arm64", "os": macos_runner, "qt_host": "mac",
                               "qt_arch": "clang_64", "osx_arch": "arm64"},
-              "macos-x64": {"platform": "macos-x64", "os": "macos-latest", "qt_host": "mac",
+              "macos-x64": {"platform": "macos-x64", "os": macos_runner, "qt_host": "mac",
                             "qt_arch": "clang_64", "osx_arch": "x86_64"},
           }
           print("platforms=" + " ".join(platforms))
