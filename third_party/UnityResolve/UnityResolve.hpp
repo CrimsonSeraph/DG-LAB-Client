@@ -1639,8 +1639,21 @@ namespace unity {
 
             public:
                 [[nodiscard]] auto local() const -> std::string {
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
                     static std::wstring_convert<std::codecvt_utf8<wchar_t>> converter;
-                    return converter.to_bytes(wchar_array.data());
+                    const auto result = converter.to_bytes(wchar_array.data());
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+                    return result;
                 }
 
                 auto data() -> wchar_t* {

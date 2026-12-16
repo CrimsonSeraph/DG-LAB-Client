@@ -181,10 +181,10 @@ jobs:
           set -euo pipefail
           # 完整安装日志落盘到 install_root 之外：失败时便于定位，事后可核对部署了哪些库
           DEPLOY_LOG="$PWD/install_root.deploy.log"
-          # 关掉 errexit 才能读到 PIPESTATUS：tee 让管道整体状态失真，这里显式判断 cmake 的返回值
+          # 关掉 errexit 后捕获管道状态；pipefail 仍生效，tee 不会掩盖 cmake 的失败
           set +e
-          cmake --install "$BUILD_DIR" --prefix install_root 2>&1 | tee "$DEPLOY_LOG"
-          INSTALL_STATUS=${PIPESTATUS[0]}
+          cmake --install "$BUILD_DIR" --prefix "$PWD/install_root" 2>&1 | tee "$DEPLOY_LOG"
+          INSTALL_STATUS=$?
           set -e
           if [ "$INSTALL_STATUS" -ne 0 ]; then
             echo "::error title=安装失败::cmake --install 返回 $INSTALL_STATUS，完整日志：$DEPLOY_LOG"

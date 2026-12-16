@@ -12,19 +12,23 @@ if(NOT DEFINED CMAKE_INSTALL_PREFIX OR "${CMAKE_INSTALL_PREFIX}" STREQUAL "")
 	message(FATAL_ERROR "prune: 缺少 CMAKE_INSTALL_PREFIX，无法定位安装前缀")
 endif()
 
-# 前缀拼法：install 执行时 CMAKE_INSTALL_PREFIX 已是 --prefix 解析后的绝对路径，
-# 但 DESTDIR 只存在于环境变量里，CMake 不会把它并进前缀，必须手动前置；
-# cmake -P 自测时同样由 -D 与环境变量传入，两条路径共用这一套拼法
+# 前缀拼法
+set(_prefix "${CMAKE_INSTALL_PREFIX}")
+if(NOT IS_ABSOLUTE "${_prefix}")
+	get_filename_component(_prefix "${_prefix}" ABSOLUTE)
+endif()
 if(NOT "$ENV{DESTDIR}" STREQUAL "")
-	set(_prefix "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}")
-else()
-	set(_prefix "${CMAKE_INSTALL_PREFIX}")
+	set(_prefix "$ENV{DESTDIR}${_prefix}")
 endif()
 
 # 去掉尾部斜杠，后续拼路径与 file(RELATIVE_PATH) 的根都按规范形式处理
 while(_prefix MATCHES "/$")
 	string(REGEX REPLACE "/$" "" _prefix "${_prefix}")
 endwhile()
+
+if(NOT IS_ABSOLUTE "${_prefix}")
+	get_filename_component(_prefix "${_prefix}" ABSOLUTE)
+endif()
 
 if(NOT IS_DIRECTORY "${_prefix}")
 	message(FATAL_ERROR "prune: 安装前缀不存在: ${_prefix}")
@@ -35,7 +39,8 @@ endif()
 function(dglab_prune_collect_qt_test out_var prefix)
 	set(_hits "")
 	# 文件：Windows Qt<major>*Test*.dll；Linux libQt<major>*Test*.so / .so.*；macOS libQt*Test*.dylib
-	file(GLOB_RECURSE _files LIST_DIRECTORIES false
+	file(GLOB_RECURSE _files
+		LIST_DIRECTORIES false
 		"${prefix}/Qt*Test*.dll"
 		"${prefix}/libQt*Test*.so"
 		"${prefix}/libQt*Test*.so.*"
@@ -47,7 +52,8 @@ function(dglab_prune_collect_qt_test out_var prefix)
 		endif()
 	endforeach()
 	# 目录：Qt*Test*.framework 框架，或父目录名为 qml 的 QtTest（QML 测试插件层）
-	file(GLOB_RECURSE _dirs LIST_DIRECTORIES true
+	file(GLOB_RECURSE _dirs
+		LIST_DIRECTORIES true
 		"${prefix}/Qt*Test*.framework"
 		"${prefix}/QtTest"
 	)
@@ -74,7 +80,8 @@ endfunction()
 
 # 硬断言：测试目标统一输出到 ${CMAKE_BINARY_DIR}/tests 且没有任何 install(TARGETS ..._test)，
 # 安装前缀下出现测试可执行文件说明安装规则泄漏了测试目标
-file(GLOB_RECURSE _test_exes LIST_DIRECTORIES false
+file(GLOB_RECURSE _test_exes
+	LIST_DIRECTORIES false
 	"${_prefix}/*_test"
 	"${_prefix}/*_test.exe"
 )
@@ -87,7 +94,8 @@ foreach(_f IN LISTS _test_exes)
 		# Unix 下同名文件可能只是数据文件，带可执行位才算测试程序
 		execute_process(
 			COMMAND /bin/sh -c "test -x \"$1\"" sh "${_f}"
-			OUTPUT_QUIET ERROR_QUIET RESULT_VARIABLE _exec_rc
+			OUTPUT_QUIET ERROR_QUIET
+			RESULT_VARIABLE _exec_rc
 		)
 		if(NOT _exec_rc EQUAL 0)
 			continue()
@@ -129,10 +137,18 @@ else()
 endif()
 
 # 断言插件 SDK 随应用分发：Windows 在 bin/，Linux 在前缀根，macOS 在 .app/Contents/MacOS
-set(_sdk_dirs "${_prefix}" "${_prefix}/bin" "${_prefix}/DG-LAB-Client.app/Contents/MacOS")
+set(_sdk_dirs
+	"${_prefix}"
+	"${_prefix}/bin"
+	"${_prefix}/DG-LAB-Client.app/Contents/MacOS"
+)
 set(_sdk_hits "")
 foreach(_dir IN LISTS _sdk_dirs)
-	foreach(_name dglab_plugin_sdk.dll libdglab_plugin_sdk.so libdglab_plugin_sdk.dylib)
+	foreach(_name
+		dglab_plugin_sdk.dll
+		libdglab_plugin_sdk.so
+		libdglab_plugin_sdk.dylib
+	)
 		if(EXISTS "${_dir}/${_name}")
 			list(APPEND _sdk_hits "${_dir}/${_name}")
 		endif()

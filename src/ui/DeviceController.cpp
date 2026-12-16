@@ -27,6 +27,8 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
+#include <vector>
 
 import Dglab.Ble;
 import Dglab.Core;
@@ -450,18 +452,31 @@ int DeviceController::default_device_index() const {
 
 QVariantList DeviceController::output_devices() const {
     QList<IOutputDevice*> devices = online_outputs();
-    // 列表顺序即评选顺序：先按类型优先级（郊狼 > 负鼠 > 其它），同类型按先连接优先
-    std::stable_sort(devices.begin(), devices.end(),
-        [this](const IOutputDevice* left, const IOutputDevice* right) {
-            const int left_priority = device_type_priority(left->device_type());
-            const int right_priority = device_type_priority(right->device_type());
+    // 列表顺序即评选顺序：先按类型优先级（郊狼 > 负鼠 > 其它），同类型按先连接优先。
+    // 用原始下标做最终 tie-break，保持稳定排序语义，同时避免触发 libstdc++ 12 对
+    // std::stable_sort 内部 get_temporary_buffer 的弃用警告。
+    std::vector<std::pair<IOutputDevice*, int>> ordered;
+    ordered.reserve(static_cast<std::size_t>(devices.size()));
+    for (int index = 0; index < devices.size(); ++index) {
+        ordered.emplace_back(devices.at(index), index);
+    }
+    std::sort(ordered.begin(), ordered.end(),
+        [this](const auto& left, const auto& right) {
+            const int left_priority = device_type_priority(left.first->device_type());
+            const int right_priority = device_type_priority(right.first->device_type());
             if (left_priority != right_priority) {
                 return left_priority < right_priority;
             }
-            return connection_order(left) < connection_order(right);
+            const int left_order = connection_order(left.first);
+            const int right_order = connection_order(right.first);
+            if (left_order != right_order) {
+                return left_order < right_order;
+            }
+            return left.second < right.second;
         });
     QVariantList list;
-    for (const IOutputDevice* device : devices) {
+    for (const auto& entry : ordered) {
+        const IOutputDevice* device = entry.first;
         const QString address = device->device_address();
         const QString label = device->device_label();
         QVariantMap item;

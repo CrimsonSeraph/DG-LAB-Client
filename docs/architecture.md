@@ -193,6 +193,7 @@ CI 的 Linux 任务装 `clang-20` 并设 `CC/CXX`，macOS 任务 `brew install l
     - 程序集名查找接受带或不带 `.dll` 后缀（Mono 的 image 名不带后缀，IL2CPP 带）。
     - `unload()` 一并清理类表。
     - 三处 `std::ranges::to<...>` 改为显式容器构造，兼容 Clang 20 搭配 Ubuntu 22.04 的 libstdc++ 12（尚无 C++23 `ranges::to`）。
+    - `String::local()` 的 `wstring_convert` 在 Clang / GCC 下局部屏蔽弃用警告，保留原有跨平台转换语义。
 
 四个组件均为 MIT，许可文本分别在其源码目录（`third_party/nlohmann/LICENSE.MIT`、`third_party/miniz/LICENSE`，qrcodegen 内嵌，glm 随子模块上游仓库自带）；Qt 的 LGPLv3 文本在 `licenses/LICENSE.LGPLv3`。完整清单见 [NOTICE.md](../NOTICE.md)。
 

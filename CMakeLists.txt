@@ -192,6 +192,8 @@ if(NOT EXISTS "${MINIZ_SRC}" OR NOT EXISTS "${MINIZ_HDR}")
 endif()
 add_library(miniz STATIC ${MINIZ_SRC} ${MINIZ_HDR})
 target_include_directories(miniz PUBLIC "${MINIZ_DIR}")
+# 项目只用内存 zip API，关闭未使用的文件 I/O 路径
+target_compile_definitions(miniz PRIVATE MINIZ_NO_STDIO)
 
 # qrcodegen（需编译，C++11，MIT）
 set(QRCODEGEN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen")

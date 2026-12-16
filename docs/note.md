@@ -69,32 +69,9 @@
 
 ## 2. Linux 专项
 
-### 2.1 `miniz.c` 大文件 I/O 警告
-
-**现象**
-
-```
-third_party/miniz/miniz.c:3185:9: warning: Using fopen, ftello, fseeko, stat() etc. path for file I/O - this path may not support large files.
-```
-
-**涉及文件**
-
-- `third_party/miniz/miniz.c`（第三方库，未修改）
-
-**为什么忽略**
-
-- miniz 使用标准文件 I/O 路径，在 32 位偏移下可能不支持 >2GB 文件。
-- 客户端压缩包（配置、波形、资源）远达不到 2GB 量级，无实际影响。
-- 修复需升级 miniz 到启用 large file 支持的版本，属于第三方库变更，收益不抵风险。
-
-**重审触发条件**
-
-- 项目开始打包/解压超过 2GB 的单个文件（例如大规模波形库、资源包）。
-- 升级 miniz 到新版本时，顺手确认 large file 支持是否已默认开启。
-
 ---
 
-### 2.2 `std::get_temporary_buffer` 弃用警告
+### 2.1 `std::get_temporary_buffer` 弃用警告
 
 **现象**
 
