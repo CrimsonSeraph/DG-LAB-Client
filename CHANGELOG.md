@@ -10,7 +10,7 @@
 
 > **变动**: [v3.0.0...HEAD](https://github.com/CrimsonSeraph/DG-LAB-Client/compare/v3.0.0...HEAD)
 
-## [v3.0.0] - 2026-12-16
+## [v3.0.0] - 2026-12-17
 
 > **变动**: [v2.6.0...v3.0.0](https://github.com/CrimsonSeraph/DG-LAB-Client/compare/v2.6.0...v3.0.0)
 

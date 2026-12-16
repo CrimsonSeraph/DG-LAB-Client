@@ -37,7 +37,7 @@
 
   <developer_name>CrimsonSeraph</developer_name>
 
-  <release version="3.0.0" date="2026-12-16" type="stable" urgency="medium">
+  <release version="3.0.0" date="2026-12-17" type="stable" urgency="medium">
     <description>
       <p>新增波形筛选、输出安全策略、插件路径与 SDK 版本要求等功能，并改进插件发布方式、配置存储与更新可靠性。</p>
       <p><strong>新增</strong></p>
