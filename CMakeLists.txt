@@ -812,15 +812,15 @@ target_include_directories(${PROJECT_NAME}
 		${CMAKE_CURRENT_SOURCE_DIR}/include/ui
 )
 
+# C++20 模块库：全部模块的单元
+add_library(dglab_modules STATIC)
+
 # 为 dglab_modules 目标全局禁用该警告
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 	target_compile_options(dglab_modules
 		PRIVATE -Wno-include-angled-in-module-purview
 	)
 endif()
-
-# C++20 模块库：全部模块的单元
-add_library(dglab_modules STATIC)
 target_sources(dglab_modules
 	PUBLIC
 	FILE_SET CXX_MODULES
@@ -1089,7 +1089,11 @@ add_library(dglab_plugin_sdk SHARED
 	src/plugin/UnitySDK.cpp
 	src/plugin/UnitySDKBepInEx5.cpp
 )
-target_compile_definitions(dglab_plugin_sdk PRIVATE DGLAB_SDK_BUILD UNITY_SDK_BUILD)
+target_compile_definitions(dglab_plugin_sdk
+	PRIVATE
+		DGLAB_SDK_BUILD
+		UNITY_SDK_BUILD
+)
 target_include_directories(dglab_plugin_sdk
 	PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 )
@@ -1110,7 +1114,11 @@ add_library(dglab_unity_reader SHARED
 	src/plugin/UnitySDK.cpp
 	src/plugin/SdkLog.cpp
 )
-target_compile_definitions(dglab_unity_reader PRIVATE DGLAB_SDK_BUILD UNITY_SDK_BUILD)
+target_compile_definitions(dglab_unity_reader
+	PRIVATE
+		DGLAB_SDK_BUILD
+		UNITY_SDK_BUILD
+)
 target_include_directories(dglab_unity_reader
 	PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include/plugin
 )

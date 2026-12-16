@@ -100,7 +100,9 @@ jobs:
             exit 1
           fi
           TARGET="dgl_${PLUGIN}_plugin"
-          if ! grep -q "dgl_add_plugin(${TARGET}" "plugins/${PLUGIN}/CMakeLists.txt"; then
+          # 先折叠换行
+          if ! tr '\n' ' ' < "plugins/${PLUGIN}/CMakeLists.txt" \
+              | grep -Eq "dgl_add_plugin\([[:space:]]*${TARGET}([[:space:]]|\))"; then
             echo "::error title=插件未注册::plugins/${PLUGIN}/CMakeLists.txt 里没有 dgl_add_plugin(${TARGET} ...)"
             exit 1
           fi
@@ -217,6 +219,48 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
+      - name: 安装 C++20 模块工具链（Linux / macOS）
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            # 根工程启用 C++20 模块：jammy 自带的 CMake / GCC 不满足门槛
+            wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/llvm.asc > /dev/null
+            echo "deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-20 main" | sudo tee /etc/apt/sources.list.d/llvm20.list > /dev/null
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends \
+              ninja-build clang-20 clang-tools-20 lld-20 \
+              libgl1 libglx-mesa0 libegl1 libopengl0 \
+              libxkbcommon0 libxkbcommon-x11-0 \
+              libxcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+              libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 \
+              libdbus-1-3 libfontconfig1 libfreetype6 libsqlite3-0 zlib1g
+            scan_deps=""
+            for c in clang-scan-deps-20 clang-scan-deps /usr/lib/llvm-20/bin/clang-scan-deps; do
+              if command -v "$c" > /dev/null 2>&1; then scan_deps="$(command -v "$c")"; break; fi
+            done
+            test -n "$scan_deps" || { echo "::error title=缺少 clang-scan-deps::clang-tools-20 未装完整"; exit 1; }
+            python3 -m pip install --user "cmake==4.3.2"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+            {
+              echo "CC=/usr/lib/llvm-20/bin/clang"
+              echo "CXX=/usr/lib/llvm-20/bin/clang++"
+              echo "CLANG_SCAN_DEPS=$scan_deps"
+            } >> "$GITHUB_ENV"
+            /usr/lib/llvm-20/bin/clang++ --version
+            "$HOME/.local/bin/cmake" --version
+          else
+            # AppleClang 不支持 CMake 的 C++20 模块扫描，必须使用 Homebrew LLVM
+            brew install llvm
+            llvm_prefix="$(brew --prefix llvm)"
+            "$llvm_prefix/bin/clang++" --version
+            {
+              echo "CC=$llvm_prefix/bin/clang"
+              echo "CXX=$llvm_prefix/bin/clang++"
+            } >> "$GITHUB_ENV"
+          fi
+
       - name: 导出 Qt 环境变量并自检
         shell: bash
         run: |
@@ -254,18 +298,21 @@ jobs:
           OSX_ARCH: ${{ matrix.osx_arch }}
         run: |
           set -euo pipefail
-          # macOS 两个平台各出一份单架构产物，契约里没有 universal 取值
-          EXTRA=""
-          if [ -n "${OSX_ARCH:-}" ]; then
-            EXTRA="-DCMAKE_OSX_ARCHITECTURES=$OSX_ARCH -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0"
-          fi
-          cmake -S . -B build \
+          # 用位置参数累积可选配置：macOS 自带 bash 3.2 在 set -u 下展开空数组会报错
+          set -- \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
             -DPython_ROOT_DIR="$pythonLocation" \
             -DDGLAB_BUILD_TESTS=OFF \
-            -DDGLAB_BUILD_PLUGINS=ON \
-            $EXTRA
+            -DDGLAB_BUILD_PLUGINS=ON
+          # macOS 两个平台各出一份单架构产物，契约里没有 universal 取值
+          if [ -n "${OSX_ARCH:-}" ]; then
+            set -- "$@" "-DCMAKE_OSX_ARCHITECTURES=$OSX_ARCH" "-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0"
+          fi
+          if [ -n "${CLANG_SCAN_DEPS:-}" ]; then
+            set -- "$@" "-DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS=$CLANG_SCAN_DEPS"
+          fi
+          cmake -S . -B build -G Ninja "$@"
 
       - name: 编译单个插件目标
         shell: bash
