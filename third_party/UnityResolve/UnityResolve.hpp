@@ -299,9 +299,11 @@ namespace unity {
         }
 
         inline auto split_str(const std::string_view str, const std::string_view delim) -> std::vector<std::string_view> {
-            return str | std::views::split(delim) | std::views::transform([](auto r) -> auto {
-                return std::string_view(r.begin(), r.end());
-            }) | std::ranges::to<std::vector>();
+            std::vector<std::string_view> parts;
+            for (auto part : str | std::views::split(delim)) {
+                parts.push_back(std::string_view(part.begin(), part.end()));
+            }
+            return parts;
         }
 
         inline auto has_flag(const std::bitset<32>& bits, std::uint32_t mask) noexcept -> bool {
@@ -802,10 +804,11 @@ namespace unity {
     inline UnityMethodArgs::~UnityMethodArgs() = default;
 
     inline UnityMethodArgs::UnityMethodArgs(const std::map<std::string_view, std::shared_ptr<UnityType>>& types, std::vector<std::pair<std::weak_ptr<UnityType>, std::string_view>>& params)
-        : args(types | std::views::transform([](const auto& pair) -> auto {
-            return std::pair{pair.first, std::weak_ptr<UnityType>(pair.second)};
-        }) | std::ranges::to<std::map>())
-        , param_vec{std::move(params)} {}
+        : param_vec{std::move(params)} {
+        for (const auto& [name, type] : types) {
+            args.emplace(name, std::weak_ptr<UnityType>(type));
+        }
+    }
 
     inline UnityMethodArgs::UnityMethodArgs(UnityMethodArgs&& other) noexcept
         : args(std::move(other.args))
@@ -1764,7 +1767,8 @@ namespace unity {
 
             public:
                 auto local() -> std::list<T> {
-                    return list->local() | std::ranges::to<std::list>();
+                    const auto values = list->local();
+                    return std::list<T>(values.begin(), values.end());
                 }
 
                 auto span() -> std::span<T> {
