@@ -204,7 +204,21 @@ jobs:
           else { throw "不支持的 Visual Studio 版本：$ver" }
           "generator=$gen" >> $env:GITHUB_OUTPUT
 
-      - name: 安装 Qt ${{ env.QT_VERSION }}
+      - name: 缓存 Qt ${{ env.QT_VERSION }}（Windows）
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/Qt
+          key: qt-windows-${{ env.QT_VERSION }}-win64_msvc2022_64-qtwebsockets-qtconnectivity
+
+      - name: 安装 Qt ${{ env.QT_VERSION }}（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/install_qt_windows.ps1 -Version '${{ env.QT_VERSION }}' -Arch '${{ matrix.qt_arch }}' -TargetDir '${{ github.workspace }}/Qt' -Modules qtwebsockets,qtconnectivity
+
+      - name: 安装 Qt ${{ env.QT_VERSION }}（Linux / macOS）
+        if: runner.os != 'Windows'
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
@@ -263,11 +277,29 @@ jobs:
             } >> "$GITHUB_ENV"
           fi
 
-      - name: 导出 Qt 环境变量并自检
+      - name: 导出 Qt 环境变量并自检（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "QTDIR=$env:QT_ROOT_DIR" >> $env:GITHUB_ENV
+          & "$env:QT_ROOT_DIR\bin\qmake.exe" -query QT_VERSION
+          if (-not (Test-Path "$env:QT_ROOT_DIR\lib\cmake\Qt6WebSockets\Qt6WebSocketsConfig.cmake")) {
+            Write-Host "::error title=缺少 qtwebsockets::Qt6WebSocketsConfig.cmake 不存在"
+            exit 1
+          }
+          if (-not (Test-Path "$env:QT_ROOT_DIR\lib\cmake\Qt6Bluetooth\Qt6BluetoothConfig.cmake")) {
+            Write-Host "::error title=缺少 qtconnectivity::Qt6BluetoothConfig.cmake 不存在"
+            exit 1
+          }
+          Write-Host "Qt 套件目录：$env:QT_ROOT_DIR"
+
+      - name: 导出 Qt 环境变量并自检（Linux / macOS）
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
           echo "QTDIR=$QT_ROOT_DIR" >> "$GITHUB_ENV"
+          "$QT_ROOT_DIR/bin/qmake" -query QT_VERSION
           # 整仓配置需要全部 Qt 模块，缺 qtwebsockets 或 qtconnectivity 时提前给出明确错误
           test -d "$QT_ROOT_DIR/lib/cmake/Qt6WebSockets" || { echo "::error title=缺少 qtwebsockets::Qt6WebSockets 不在 $QT_ROOT_DIR"; exit 1; }
           test -d "$QT_ROOT_DIR/lib/cmake/Qt6Bluetooth" || { echo "::error title=缺少 qtconnectivity::Qt6Bluetooth 不在 $QT_ROOT_DIR"; exit 1; }
