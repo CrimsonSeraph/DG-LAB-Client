@@ -44,7 +44,7 @@ C++23 + Qt6/QML 的 DG-LAB 桌面客户端。插件把外部数据（游戏遥�
 
 | 文件 | 说明 |
 | --- | --- |
-| `DG-LAB-Client-<version>-win64.exe` | 安装程序，推荐大多数用户使用。 |
+| `DG-LAB-Client-<version>-win64-setup.exe` | 安装程序，推荐大多数用户使用。 |
 | `DG-LAB-Client-<version>-win64.zip` | 便携版，解压即用，适合免安装或多版本共存场景。 |
 | `DG-LAB-Client-<version>-windows-x64.zip` | Windows x64 便携版，与 `win64.zip` 内容相近，任选其一即可。 |
 | `DG-LAB-Client-<version>-windows-x64-without-Python.zip` | 精简便携版，不含内置 Python 环境，体积更小；适合系统已装 Python 或不需要依赖 Python 功能的用户。 |

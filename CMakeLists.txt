@@ -1990,9 +1990,11 @@ set(CPACK_PACKAGE_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_CONTACT "your-email@example.com")
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
-set(CPACK_PACKAGE_FILE_NAME "DG-LAB-Client-${APP_VERSION}-windows-x64-setup")
 
 if(WIN32)
+	set(CPACK_PACKAGE_FILE_NAME "DG-LAB-Client-${APP_VERSION}-win64-setup")
+	# ZIP 单独去掉 setup 后缀
+	set(CPACK_ARCHIVE_FILE_NAME "DG-LAB-Client-${APP_VERSION}-win64")
 	set(CPACK_GENERATOR "NSIS;ZIP")
 
 	# Windows NSIS 安装包视觉定制
@@ -2021,6 +2023,7 @@ if(WIN32)
 		"Delete \\\"$DESKTOP\\\\DG-LAB Client.lnk\\\""
 	)
 elseif(APPLE)
+	set(CPACK_PACKAGE_FILE_NAME "DG-LAB-Client-${APP_VERSION}-macos-arm64")
 	set(CPACK_GENERATOR "DragNDrop;TGZ")
 
 	# macOS DMG 视觉定制
@@ -2032,6 +2035,7 @@ elseif(APPLE)
 		"${CMAKE_CURRENT_SOURCE_DIR}/packaging/dmg_setup.applescript"
 	)
 else()
+	set(CPACK_PACKAGE_FILE_NAME "DG-LAB-Client-${APP_VERSION}-Linux")
 	set(CPACK_GENERATOR "DEB;RPM;TGZ")
 	set(CPACK_RPM_PACKAGE_REQUIRES "libc.so.6, libstdc++.so.6")
 	set(CPACK_DEBIAN_PACKAGE_DEPENDS "libc6 (>= 2.17), libstdc++6 (>= 5)")
